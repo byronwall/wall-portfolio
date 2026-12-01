@@ -1,0 +1,81 @@
+---
+title: Procedural tube crafts were not good enough, fast enough
+publishedAt: 2026-11-30
+summary: 'I tried to generate hundreds of kids cardboard-tube crafts from one parametric model. After five iterations the plumbing worked, but the critters still did not look good enough, so I stopped.'
+image: "/images/posts/tube-critters-procedural-crafts/05-pattern-book-v3.jpg"
+type: failure
+---
+
+This started with a few ChatGPT threads where I had it draw contact sheets of kids crafts: animals made from toilet-paper tubes, then Christmas designs with felt over the tubes. I liked them a lot.
+
+![ChatGPT contact sheet of cat and critter tube crafts](/images/posts/tube-critters-procedural-crafts/00-chatgpt-cat-sheet.jpg)
+
+![ChatGPT contact sheet of Christmas tube crafts in paper](/images/posts/tube-critters-procedural-crafts/00-chatgpt-christmas-paper.jpg)
+
+![The same Christmas designs in felt over tubes](/images/posts/tube-critters-procedural-crafts/00-chatgpt-christmas-felt.jpg)
+
+These set the bar. Proportions look right, the materials read as paper and felt, and every one is obviously the thing it is meant to be. The question was whether a playful site could generate hundreds or thousands of these procedurally, instead of one image at a time.
+
+A craft site has a higher bar than a picture. Each design needs a supply list, steps, and a cut sheet that prints at real size. A kid has to be able to build it, and the result has to look like the thing it is named after. A craft, but still respectable.
+
+I gave it one evening and one overnight run. Claude ran the work and handed the bigger pieces to Codex sessions.
+
+## A random critter generator
+
+The first proof was a single HTML file. One parametric tube, a set of slots (ears, eyes, wings, feet, tails, hats), and a seeded random number generator. Click a critter and you get its cut sheet.
+
+![Twenty random critters from one parametric tube](/images/posts/tube-critters-procedural-crafts/01-random-proof.jpg)
+
+The page claims about 476 million combinations. That number is the problem. Nobody wants to build "Wobflu the Three-eyed Dragonling." Random parts on a tube give you variety, not things a kid recognizes and asks for.
+
+## A pattern book of known things
+
+The second pass flipped it around. Codex built an inventory of 342 known things (animals, vehicles, food, fairy tales), marked 40 of them as a poor fit for a tube, and looked for shared parts so each design stays small. 88 shared parts cover all 302 buildable designs, and the top 60 cover 267 of them. The median design spec is 6 lines.
+
+![The first pattern book, 342 designs grouped by category](/images/posts/tube-critters-procedural-crafts/02-pattern-book-v1.jpg)
+
+This looked a lot better. An AI naming check got 55 of 60 designs right. But the drawings are flat front views of a rectangle. You only see the top of the tube, and nothing reads as felt or paper.
+
+## Grading the animals
+
+Before building more, I had a cheaper model grade a sample of 30 animals. Believability averaged 2.6 out of 5. Zero of 30 were ready to ship.
+
+Two more problems came out of that pass. Proportions were off: parts that would be too small to cut, eyes and ears at odd sizes for a tube that is 1.75 inches across. And every design wrapped the whole tube in felt. That gets expensive fast. I changed the rule so the base is bare cardboard, crayon, marker, or construction paper, and felt is only for the small parts. For the 30 sample animals, felt dropped from about 514 to 81 square inches.
+
+## Better renderers
+
+The next round tried two renderers. An SVG study gave the tube a rounded body, a rim, a shadow, and a texture per material. It draws 300 thumbnails in about 41 ms.
+
+![SVG renderer study, current versus new](/images/posts/tube-critters-procedural-crafts/03-svg-renderer-study.jpg)
+
+A WebGL spike made it a real cylinder you can turn, with domed googly eyes and face pieces that bend around the curve. The owl looks good.
+
+![SVG thumbnails beside the WebGL spike](/images/posts/tube-critters-procedural-crafts/04-webgl-spike.jpg)
+
+I picked SVG for the index and WebGL for each design page.
+
+## The overnight build
+
+The last iteration ran while I slept: one Codex session built it, a second tested it without reading the code, and the first fixed what the tester found.
+
+By morning it was a working pattern book. 302 designs have a thumbnail, a 3D view, supplies, steps, and a real-size cut sheet. The validator reports zero errors. Chrome loads every design page with zero console or WebGL errors. The printed one-inch mark measures one inch.
+
+![The overnight pattern book](/images/posts/tube-critters-procedural-crafts/05-pattern-book-v3.jpg)
+
+![The owl in SVG and WebGL](/images/posts/tube-critters-procedural-crafts/06-owl-svg-vs-webgl.jpg)
+
+The tester scored 30 pages at 3.28 out of 5 overall, and 2.37 for proportion and believability. The toucan is the clearest example. Its beak sat behind the wing:
+
+![Toucan before the fix round](/images/posts/tube-critters-procedural-crafts/07-toucan-before.jpg)
+
+The fix round moved the beak to the face. It is better. It is still a penguin with an orange beak:
+
+![Toucan after the fix round](/images/posts/tube-critters-procedural-crafts/08-toucan-after.jpg)
+
+## Why I stopped
+
+The data model, renderer, validator, and cut sheets all work. The part that does not work is the part that matters: does it look like a toucan, and would a kid want to make it?
+
+Each round fixed real defects, and believability moved from 2.6 to around 3. Getting from there to "respectable" means per-animal shape work on a lot of animals, and every fix is a judgment call on the look. That is slow.
+
+So it was not good enough, fast enough. Not worth more time.
