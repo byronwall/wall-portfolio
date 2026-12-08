@@ -1,0 +1,108 @@
+---
+title: "A nightly sweep that turns merged PRs into issues"
+publishedAt: 2026-12-07
+summary: 'My PRs merge with review findings still open, and nothing read them again. A scheduled agent now reads every PR merged since its last run, keeps the findings the merged code still has, and files them as GitHub issues by morning. In ten runs it filed 119 issues; 15 are already closed by fix PRs.'
+image: "/images/posts/a-nightly-sweep-that-turns-merged-prs-into-issues/sweep.png"
+type: tooling
+articleHero: false
+---
+
+My PRs that change core logic get a Codex review before they merge, often two or three rounds. The agent fixes what it can. What it doesn't fix ends up in the PR body: a P2 it left open, a finding it declined, a bug that was already on main before the PR, a target the PR missed. Then the PR merges, and nothing ever reads that body again.
+
+The explorEDA and draftably PRs from Nov 27 left 15 such findings in their bodies, and no GitHub issue held any of them. The review skill also told the agent to add open P1s as steps in the planning task. That didn't happen either: one task had no step for six round-3 P1s.
+
+If you merge faster than you review, bugs end up there, found and written down in a PR nobody opens again.
+
+So I added a scheduled task. Every morning at 6:30 it reads the PRs merged since its last run, keeps the findings that the merged code still has, and files each one as a GitHub issue. When an open issue already covers a finding, it adds a comment instead. It doesn't ask first. I read its report in the daily plan afterward.
+
+![The nightly findings sweep. During the day, Codex review rounds write every finding to a ledger with file, line, input and fix, and the merged PR body lists what is still open. At 06:30 the sweep gathers the PRs merged since the last run, keeps or drops each finding (the body decides, the ledger adds file:line), then groups findings by cause and matches them to open issues. In the morning there are new issues (at most 20 a run), comments on open issues, and a run report in the daily plan.](/images/posts/a-nightly-sweep-that-turns-merged-prs-into-issues/sweep.png)
+
+## The PR body and the review log
+
+There are two places a finding lives.
+
+The PR body knows the final state. It is the only thing that knows what the agent fixed after the last review round. In explorEDA#697, three of the four round-3 findings were fixed after round 3. The review log still shows all four as open.
+
+The review log knows the details. My review script appends every finding of every round to one JSONL file, with the repo, the commit, the severity, the file and line, the input that shows the bug, and a suggested fix. It has 1,902 rows today. It doesn't know which findings got fixed, or which PR a review became.
+
+So the sweep reads the body to decide what to keep, and joins each kept finding to the log for `file:line`, the input and the fix.
+
+The body had to get more regular first. The findings were there, but in every shape: a table in one PR, nested bullets in the next, a paragraph in a third. I changed the PR description skill so every PR lists them under one `## Open findings` heading, one bullet each. These two are from [srcly#655](https://github.com/byronwall/srcly/pull/655):
+
+```md
+- P1 · base · server/app/services/findings/reachability.py:524 — With
+  `export * from "./api"` in a package entry, `srcly fix` offers to drop
+  `export` from a function in `api.ts` that only its own file calls. That
+  removes it from the package's public surface. Pre-existing: needs star
+  re-exports followed from entries.
+- P2 · diff · server/app/services/findings/fixes.py:139 — For
+  `export { option as renamed }` the manual list repeats the rule's message
+  "drop `export`"; the right edit is to delete the specifier. Open.
+```
+
+The next morning those became [srcly#671](https://github.com/byronwall/srcly/issues/671) and [srcly#686](https://github.com/byronwall/srcly/issues/686). Each issue has the symptom, the PR's own words, the input, a link to the line at the merge commit, the severity, and the fix. It ends with one line: "If this is not a real bug, close it as not planned with a reason."
+
+## What it keeps
+
+A finding has to say the merged code gives a wrong result, crashes, loses data, or misses a stated target. The sweep keeps P0 to P2 findings the body lists as open, declined findings unless the reason says the behavior is intended, pre-existing bugs, and `## Limits` lines that describe wrong behavior.
+
+It drops anything the body says is fixed, P3s, scope notes, design choices, and follow-up steps. Test gaps and architecture notes go in the report, not in an issue. So does a finding that is in the log but that no PR body mentions. The agent may have fixed it without saying so, and I don't want issues for those.
+
+After that it checks whether a later PR already fixed the finding, groups findings that share one cause into one issue, and matches them to open issues. A finding I closed before as "not planned" is never filed again. The report just says I declined it. Each issue carries a hidden marker with the PR and the finding's key, so a second run doesn't file it twice.
+
+## Results from ten runs
+
+The first real run was Nov 28. Through Dec 7 there were ten runs. One read no PRs. The other nine filed 119 issues and added 5 comments to issues that already existed.
+
+| Repo | Filed | Fixed |
+| --- | --- | --- |
+| srcly | 72 | 13 |
+| draftably | 30 | 1 |
+| explorEDA | 15 | 1 |
+| visual-notes | 2 | 0 |
+
+The first run read 51 PRs. Four of the ten runs hit the cap of 20 new issues and left the rest for the next morning.
+
+Two P0s came out of the first run, both from explorEDA#713: [a queued save could overwrite an outside edit after a reload](https://github.com/byronwall/explorEDA/issues/715), and ["Start this view's charts over" crashed the folder app](https://github.com/byronwall/explorEDA/issues/716). The second is now fixed by [explorEDA#732](https://github.com/byronwall/explorEDA/pull/732).
+
+The issues also get used. The Dec 5 run filed six srcly issues about code flows. The same day, [srcly#651](https://github.com/byronwall/srcly/pull/651) opened with a `Fixes` line for each of them, and it merged before the Dec 7 run. Its own Codex review then found a pre-existing bug: a mixin's `super().__init__()` doesn't follow the class's method resolution order. The Dec 7 run filed that as [srcly#677](https://github.com/byronwall/srcly/issues/677), with `Related: #646`. [srcly#558](https://github.com/byronwall/srcly/pull/558) closed four sweep issues in one PR.
+
+## Auto-file from day one
+
+The plan recommended a propose-first gate: list each finding in the daily plan, have me check it, and only switch to auto-filing after about two weeks. I picked auto-file from day one.
+
+To keep a wrong issue cheap, each one says where it came from and how to close it, and a finding closed as not planned is never filed again.
+
+So far none of the 119 has been closed as not planned. That doesn't prove they are all right. I haven't checked each issue against its PR body yet, and that check is still an open step.
+
+## What needed tuning
+
+Before the first real run, a dry run on 33 PRs proposed 34 issues and caught a set of problems:
+
+- Line numbers in the log come from the reviewed commit, and later commits move them. Some links pointed at the wrong code. The sweep now reads the file at the merge commit before it links a line.
+- A loose "fixed" sentence in a body hid findings. Now the body has to name the symptom.
+- "Declined" and "by design" overlapped. A declined finding is now dropped only when the reason says the behavior is intended.
+- `gh search prs --merged ">=<date>"` ignores the date, because `--merged` is a flag. It needs `--merged-at`.
+- Joining log rows to PRs by commit SHA missed most stacked and rebased PRs. The gather script now also matches by commit subject.
+- The gather step took more than 3 minutes. It now takes about 30 seconds.
+
+One limit came from the scheduler itself. It has no model setting, so the scheduled task starts on whatever model it gets and hands the run to a Sonnet agent.
+
+## Limits
+
+119 issues in ten days is a lot to own. srcly alone has 59 open. The sweep makes the findings visible. It doesn't fix them, and it doesn't decide which ones are worth fixing.
+
+The issues are only as good as the PR bodies. A finding the agent fixed but never mentioned gets reported, not filed. A finding the body forgot and the review log never saw is still lost.
+
+## How to try it
+
+You need three things you may already have: a review step that writes findings down, a PR body with one fixed section for what is still open, and an agent that can run `gh` on a schedule. The rest is rules:
+
+- Read only merged PRs, and let the body decide what is still open.
+- Keep a state file with the last run time and the PRs already handled.
+- Put a hidden marker in each issue, so a rerun doesn't file twice.
+- Cap the issues per run, and let the rest wait a day.
+- Treat "closed as not planned" as an answer, and never file that finding again.
+- Write a short report of what was filed, what was skipped, and why.
+
+Start with a dry run on one day of PRs, and compare its list with what you would have filed by hand. My first dry run held all 15 findings from the hand-made list, and the differences showed which rules to fix.
