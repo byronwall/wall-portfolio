@@ -22,6 +22,7 @@ import { VaultwardenUpdatePath } from 'app/blog/components/vaultwarden-update-pa
 import { DiagramReviewSkillSource } from 'app/blog/components/diagram-review-skill-source'
 import { DateTableEmbed } from 'app/blog/components/date-table-embed'
 import { TweetEmbed } from 'app/blog/components/tweet-embed'
+import { RtlPitfall, TruncationExplorer } from 'app/blog/components/middle-truncation-explorer'
 import {
   CodeFileBrowser,
   OxAlphaSkillFileBrowser,
@@ -179,6 +180,8 @@ let components = {
   DiagramReviewSkillSource,
   DateTableEmbed,
   TweetEmbed,
+  TruncationExplorer,
+  RtlPitfall,
   CodeFileBrowser,
   OxAlphaSkillFileBrowser,
 }

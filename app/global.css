@@ -482,6 +482,8 @@ a.project-card-link:hover {
   border: 1px solid var(--border-quiet);
   background: var(--surface-chip);
   color: var(--ink-primary);
+  /* A long path or hash has no break points; let it wrap instead of widening the page. */
+  overflow-wrap: anywhere;
 }
 
 /* Base code styling (includes highlighted spans); keep it neutral */

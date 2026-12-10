@@ -1,0 +1,100 @@
+---
+title: Cutting long names in the middle, with a rule for each data type
+publishedAt: 2026-12-10
+summary: 'An end ellipsis hides the part of a file path you scan for. A middle cut fixes that, but a hash, a branch, a URL and a sentence each want a different cut. This post builds one label that measures text with canvas, cuts it with a rule per data type, colors the ellipsis, and copies the whole value.'
+image: "/images/posts/cutting-long-names-in-the-middle/explorer.png"
+type: experiment
+layout: interactive
+articleHero: false
+interactionTime: "8 min interactive"
+---
+
+A file list in srcly cuts a long path at the end, the way CSS `text-overflow: ellipsis` does. `client/src/components/CodeModal/CodeModalHeader.tsx` in a narrow column becomes `client/src/components/Cod…`. The file name is the part you scan for, and it is the part that is gone.
+
+This started from a [post by Michael Filipiuk](https://x.com/MichaelFilipiuk/status/2129564538362290230) that shows `Q4-board-deck…v4-notes.pdf`, cut in the middle so the version and extension stay. My note on it was that middle truncation nearly always looks nicer. A first survey ran 14 real paths from srcly and Plan Viewer at 7 widths. The end cut lost the file extension in 77 of those 98 rows.
+
+Nearly always, though. A commit hash, a git branch, a URL and a sentence are all long strings, and they do not want the same cut.
+
+## Drag the width
+
+Each row below is a different kind of value. Drag the bar on the right edge of the shaded box (or use the slider), then switch the cut rule.
+
+<TruncationExplorer view="rules" initialWidth="250" />
+
+With **End**, the path loses its file name and the URL loses the page it points to. **Start** fixes the path and breaks the sentence. **Middle** cuts every value in the same place, half on each side of one `…`. That is predictable, and predictable counts for a lot when you scan a column. **Rule for the type** is the middle cut with some knowledge of what the value is.
+
+Every rule runs through the same engine, and the text is measured with canvas, so each row fills its box to the character. Switch off **Mono** to see the same thing with a proportional font, where counting characters cannot tell you how wide the text is.
+
+## Why the data type changes the cut
+
+Here each value gets three cuts at the same width: end, plain middle, and the rule for its type.
+
+<TruncationExplorer view="compare" initialWidth="190" />
+
+- **File path.** The file name is what you look for, so folders give up space first. The name keeps its extension and the 3 characters before it, which is enough to tell `TreemapTooltip.tsx` from `TreemapTooltip.test.ts`.
+- **Versioned file.** The version is what tells the files apart. A plain middle cut keeps `v4` only when the string happens to split in the right place. A first version of the rule kept a fixed tail of 9 characters and printed `Q4-board-deck-f…-notes.pdf`, which lost `v4`. The rule has to find the version (`-v4`). It keeps the version and the extension, and the note after the version gives only once the name before it is short.
+- **Commit hash.** All or `7…4`. Git's short form starts at 7 characters, and 19 characters of a hash tell you nothing that 11 do not. Drag the width and the hash jumps between the two forms; it never shows a size in between.
+- **Git branch.** Branches that Claude Code makes all start with `claude/`. The prefix goes first, with no mark, and then the middle of the topic. The worktree suffix (`98fefa`) stays.
+- **URL.** The scheme goes first, then the folders. The host and the last segment shrink last.
+- **Email.** The domain says whose address it is, so the name gives first.
+- **Prose.** A sentence cut in the middle reads like two half sentences. It gets an end cut that backs up to a space.
+
+The plain middle cut is the default when you know nothing about the value. Once you know the type, a rule of a few lines puts the cut where it hides the least.
+
+## Paths: collapse a folder or keep more characters
+
+A path has a second choice inside it. You can drop whole folders, which gives clean cuts at `/` and wastes some width. Or you can cut inside a folder name and fill the box to the character. These are real srcly and Plan Viewer paths.
+
+<TruncationExplorer view="paths" initialWidth="230" />
+
+- **Whole folders** drops the folders nearest the middle first, so the root and the folder that holds the file stay longest. Several dropped folders merge into one `…`.
+- **Folder initials** is how the fish shell shortens a path: `c/s/v/t/c/TreemapTooltip.tsx`. It keeps the depth, which is sometimes the thing you want.
+- **Folders, then name** cuts the folders as one string and fills every pixel. It also produces cuts like `cli…al/`.
+
+A path-aware cut feels good when you know you have a path, and the plain middle cut is the fallback when you do not. In a list, both miss one idea: collapse what the neighbors share first. The three Treemap rows above all start with `client/src/viz/treemap/`, and that is the part least worth showing. A rule for one value cannot know that. It needs the list, and it is not built yet.
+
+## How the engine works
+
+A rule splits the value into parts. Each part says when it gives up width, how many characters it keeps, and how it shrinks. Here are two of the rules:
+
+```ts
+// part(text, give, keep, at): give is the order it shrinks in (0 = never)
+hash: s => [part(s.slice(0, 7)), part(s.slice(7, -4), 1, 0, 'collapse'), part(s.slice(-4))],
+versions: s => {
+  const [, base, version, note, ext = ''] = s.match(/^(.*?)(-v\d+)(.*?)(\.[^.]*)?$/)
+  return [part(base.slice(0, 6), 3, 2, 'end'), part(base.slice(6), 1, 0, 'end'),
+          part(version), part(note, 2, 0), part(ext)]
+},
+```
+
+The fit squeezes the parts in `give` order. For each part it binary-searches the most characters that still fit, measuring the joined string with `measureText` on one shared canvas. If every part is at its floor and the text is still too wide, the whole string gets a plain middle cut. A `ResizeObserver` on each label runs the fit after layout and before paint, so an uncut frame never shows.
+
+Press **Fit 1,000 values** in the first box to time the engine on your machine. In the earlier survey, canvas resized 1,000 rows in 19 ms and a CSS-only path label in 6 ms. Both are far below the 100 ms where a click starts to feel slow. One version measured with a hidden DOM span instead of canvas and took 2,906 ms.
+
+## The colored ellipsis
+
+Toggle **Color the …** in any box above. A `…` in the same color as the text is easy to read as part of the name. In its own color, you can see at a glance which values are cut and where.
+
+With canvas the `…` is a character the engine wrote, so it goes in its own `<span>`. CSS `text-overflow` can do it too, with a trick: it paints the ellipsis in the color of the clipping box. Give the box the marker color and wrap the text in an inner `<span>` with the text color.
+
+## Copy returns the whole value
+
+A cut label has thrown characters away, so a plain copy would give you `2eeea84…1f75`. Each label keeps the full value in a `data-full` attribute. A `copy` handler swaps every label in the selection for its full value, so a selection across several rows copies whole values, one per line. Select some rows above and copy; the box shows what landed on the clipboard.
+
+The full value also sits in the label as visually hidden text for screen readers, with the cut text marked `aria-hidden`, and in the `title` tooltip.
+
+## What did not work
+
+`direction: rtl` is the common CSS trick to cut at the start. It also treats the leading dot of `.github` as punctuation and moves it to the other end. Wrapping the text in `<bdi>` fixes the dot.
+
+<RtlPitfall />
+
+A CSS-only middle cut puts the head and tail in two spans. That works on screen, but a selection copies it as `head`, a newline, then `tail`, so it needs a copy handler too. CSS also cuts whole characters, so it leaves a gap of up to one character after the `…`.
+
+Fading the middle out instead of drawing a `…` looks soft, but you cannot tell that characters are missing.
+
+## Where this goes next
+
+There is no native middle ellipsis in CSS yet. The CSS Working Group [agreed in 2024](https://lists.w3.org/Archives/Public/public-css-archive/2024Apr/0819.html) to work on one. [`@pierre/truncate`](https://cdn.jsdelivr.net/npm/@pierre/truncate@0.0.2/README.md) does a CSS-only version with a path split, for React.
+
+The engine on this page is under 200 lines of TypeScript with no dependencies. The next step is to put it into the path lists in srcly (SolidJS) and Plan Viewer (plain modules), and then try the shared-prefix rule on a real list.
