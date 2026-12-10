@@ -1,0 +1,316 @@
+.shell {
+  --mark: #c0562b;
+  --row: 26px;
+  width: min(100%, 860px);
+  margin: 1.75rem auto;
+  padding: 12px;
+  border: 1px solid var(--border-quiet);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-quiet) 72%, white);
+  color: var(--ink-primary);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+:global([data-theme='dark']) .shell {
+  --mark: #f08a5d;
+  background: var(--surface-quiet);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tab {
+  padding: 4px 9px;
+  border: 1px solid var(--border-quiet);
+  border-radius: 6px;
+  background: var(--surface-paper);
+  color: var(--ink-body);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.tab:hover {
+  border-color: var(--action-border);
+}
+
+.tab[aria-checked='true'] {
+  border-color: var(--action-fill);
+  background: var(--action-fill);
+  color: var(--on-action);
+}
+
+.width {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+}
+
+.width input {
+  width: 140px;
+  accent-color: var(--action-fill);
+}
+
+.width output {
+  min-width: 4.5em;
+  color: var(--ink-primary);
+  font-family: var(--font-geist-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.toggles {
+  display: flex;
+  gap: 12px;
+  color: var(--ink-body);
+  font-size: 12.5px;
+}
+
+.toggles label {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  cursor: pointer;
+}
+
+.toggles input {
+  accent-color: var(--action-fill);
+}
+
+/* Tags on the left, the resizable frame on the right. Both lists use the same row height. */
+.stage {
+  display: flex;
+  min-width: 0;
+  padding: 8px 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--surface-paper);
+  border: 1px solid var(--border-quiet);
+}
+
+.tags {
+  flex: none;
+  width: 7.5rem;
+  padding: 0 10px;
+  color: var(--ink-muted);
+  font-size: 11.5px;
+  user-select: none;
+}
+
+.tagRow,
+.row {
+  position: relative;
+  height: var(--row);
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.tagRow[data-group],
+.row[data-group] {
+  height: calc(var(--row) + 22px);
+  padding-top: 22px;
+}
+
+.tagRow[data-group]:not(:first-child),
+.row[data-group]:not(:first-child) {
+  height: calc(var(--row) + 30px);
+  padding-top: 30px;
+}
+
+.tagRow b {
+  position: absolute;
+  bottom: calc(var(--row) + 2px);
+  left: 0;
+  color: var(--ink-primary);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.tagRow span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.frame {
+  position: relative;
+  flex: none;
+  min-width: 0;
+  padding-right: 2px;
+  background: color-mix(in srgb, var(--action-fill) 5%, transparent);
+  box-shadow: inset -1px 0 0 color-mix(in srgb, var(--action-fill) 45%, transparent);
+}
+
+.shell[data-font='mono'] .frame {
+  font-family: var(--font-geist-mono);
+  font-size: 12.5px;
+}
+
+.shell[data-font='sans'] .frame {
+  font-family: var(--font-geist-sans);
+  font-size: 13.5px;
+}
+
+.handle {
+  position: absolute;
+  top: -8px;
+  right: -9px;
+  bottom: -8px;
+  width: 18px;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.handle::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  width: 6px;
+  height: 36px;
+  margin-top: -18px;
+  border-radius: 3px;
+  background: var(--action-fill);
+}
+
+.handle:hover::after,
+.handle:focus-visible::after {
+  background: var(--action-fill-hover);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--action-fill) 25%, transparent);
+}
+
+.handle:focus-visible {
+  outline: none;
+}
+
+/* The label: a block that takes the width its parent gives it. */
+.label {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  white-space: pre;
+  color: var(--ink-primary);
+}
+
+.label[data-pending] {
+  text-overflow: ellipsis;
+}
+
+.sr {
+  position: absolute;
+  user-select: none;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.vis {
+  white-space: pre;
+}
+
+.shell[data-colored] .mark {
+  color: var(--mark);
+  font-weight: 700;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+}
+
+.copyOut {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.copyOut code {
+  white-space: pre-wrap;
+  color: var(--ink-primary);
+}
+
+.bench {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.copyBox {
+  white-space: normal;
+}
+
+.copyBox [data-full] {
+  display: block;
+}
+
+.rtlGrid {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 12px;
+  align-items: center;
+}
+
+.rtlTag {
+  color: var(--ink-muted);
+  font-family: var(--font-geist-mono);
+  font-size: 12px;
+}
+
+.rtl {
+  display: block;
+  width: 150px;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 2px 6px;
+  border: 1px solid var(--border-quiet);
+  border-radius: 4px;
+  background: var(--surface-paper);
+  direction: rtl;
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-geist-mono);
+  font-size: 12.5px;
+}
+
+.rtlWide {
+  width: 280px;
+}
+
+@media (max-width: 520px) {
+  .tags {
+    width: 6.25rem;
+    padding: 0 6px 0 8px;
+    font-size: 11px;
+  }
+
+  .width input {
+    width: 110px;
+  }
+}
