@@ -460,6 +460,11 @@ a.project-card-link:hover {
   outline: none;
 }
 
+.code-copy-button:active {
+  background: var(--surface-chip);
+  transform: scale(0.95);
+}
+
 .code-copy-button svg {
   width: 15px;
   height: 15px;

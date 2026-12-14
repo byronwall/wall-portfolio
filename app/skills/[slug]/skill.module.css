@@ -1,17 +1,46 @@
-.folder { display: block; width: fit-content; font-size: 13px; white-space: nowrap; }
+.folder { display: block; width: fit-content; font-size: 13px; }
 a.folder { color: var(--action-primary); }
 .prose :global(table) { font-size: 14px; }
 .prose :global(pre) { font-size: 13px; }
 /* The project page styles its first child as a lead paragraph; here the story starts with a heading. */
 .prose > :global(h2:first-child) { margin-bottom: 0 !important; font-size: 27px; line-height: 1.25; }
 .prose :global(img) { cursor: zoom-in; }
-/* The skill files get the full page width, so long lines and file names have room. */
-.files { max-width: 1120px; margin: 0 auto; padding: 8px var(--page-gutter) 48px; }
-.files h2 { margin: 0; color: var(--ink-primary); font-size: 27px; font-weight: var(--heading-weight); letter-spacing: -.025em; }
-/* Room for nested file names such as evals/regression-shape-readability.md. */
-@media (min-width: 701px) { .files :global([class*="workspace"]) { grid-template-columns: 300px minmax(0, 1fr); } }
-.files > p { max-width: 720px; margin: 10px 0 0; color: var(--ink-body); font-size: 15px; line-height: 1.6; }
-.files :global(pre) { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The one-command install, directly under the summary. */
+.install { margin-top: 20px; color: var(--ink-body); }
+.install :global(.code-block) { margin: 0; }
+.install :global(pre) { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; }
+.install :global(.code-copy-button) { top: 4px; right: 4px; opacity: .8; }
+.install .flag { white-space: nowrap; }
+.install p { margin: 7px 0 0; color: var(--ink-muted); font-size: 12.5px; }
+
+/* The skill itself: its frontmatter as a tinted block, then SKILL.md as a document. */
+.doc { margin-top: 16px; }
+.frontMatter { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0; padding: 16px 18px; border-radius: 8px; background: var(--surface-quiet); font-size: 13.5px; line-height: 1.55; }
+.frontMatter dt { color: var(--ink-muted); font-size: 11.5px; font-weight: 630; letter-spacing: .06em; line-height: 1.85; text-transform: uppercase; }
+.frontMatter dd { margin: 0; color: var(--ink-body); overflow-wrap: anywhere; }
+.docBody { font-size: 14px; overflow-wrap: anywhere; }
+.docBody :global(h3) { margin: 28px 0 10px; font-size: 19px; }
+.docBody :global(h4) { margin: 26px 0 8px; color: var(--ink-primary); font-size: 16px; }
+.docBody :global(h5) { margin: 20px 0 6px; color: var(--ink-primary); font-size: 14px; font-weight: var(--heading-weight); }
+.docBody :global(pre) { white-space: pre-wrap; }
+/* Skill tables carry four or five columns of prose: let them fit the column, not scroll. */
+.doc .docBody :global(.mdx-table-scroll) :is(th, td) { min-width: 0; padding: 6px 8px; overflow-wrap: break-word; font-size: 12.5px; }
+.doc .docBody :global(.mdx-table-scroll) code { white-space: normal; }
+.docFoot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 20px; margin-top: 28px; font-size: 13px; }
+.docFoot a { color: var(--action-primary); text-decoration: none; }
+.docFoot a:hover { text-decoration: underline; }
+.docFoot button { display: inline-grid; padding: 4px 10px; border: 1px solid var(--border-quiet); border-radius: 6px; background: var(--surface-paper); color: var(--action-primary); font: inherit; cursor: pointer; }
+.docFoot button span { grid-area: 1 / 1; }
+.docFoot button span + span, .docFoot button[data-copied] span:first-child { visibility: hidden; }
+.docFoot button[data-copied] span + span { visibility: visible; }
+.docFoot button:hover { border-color: var(--action-border); background: var(--surface-quiet); }
+.docFoot button:active { background: var(--surface-chip); transform: scale(.97); }
+.docFoot a:active { color: var(--ink-primary); }
+.docFoot a:focus-visible, .docFoot button:focus-visible { outline: 2px solid var(--action-border); outline-offset: 2px; }
+@media (max-width: 560px) {
+  .frontMatter { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .frontMatter dd { margin-bottom: 8px; }
+}
 
 /* Facts under the summary: a label column and values, every row one line where it fits. */
 .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 22px 0 0; font-size: 13.5px; line-height: 1.45; }
@@ -19,6 +48,9 @@ a.folder { color: var(--action-primary); }
 .facts dd { margin: 0; color: var(--ink-body); }
 .facts a { color: var(--action-primary); text-decoration: none; white-space: nowrap; }
 .facts a:hover { text-decoration: underline; }
+.facts a.folder { white-space: normal; overflow-wrap: anywhere; }
+.facts a:active, .pager a:active { color: var(--ink-primary); }
+.pager .pagerAll:active { text-decoration: underline; }
 .factRow { display: contents; }
 
 /* Previous and next skill, in list order. */
