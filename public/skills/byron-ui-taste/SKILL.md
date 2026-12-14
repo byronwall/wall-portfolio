@@ -1,17 +1,34 @@
 ---
 name: byron-ui-taste
-description: Byron Wall's recurring UI and diagram preferences — density, borders, layout stability, links, truncation, hierarchy, interaction, control states and design tokens, and diagram layout. Use before designing, restyling, "punching up", or reviewing any interface or technical diagram for Byron (planning viewers, data apps, dialogs, dashboards), and compose it with `impeccable`, `high-quality-application-ui-design`, and `emil-design-eng`. These are corrections Byron has given repeatedly; apply them by default instead of waiting for him to ask again.
+description: "Byron Wall's UI and diagram preferences: ten hard rules (no layout shift, dense, summary first, true counts, one look per entity, 100ms clicks, clean type) plus detail. Use before designing, restyling, \"punching up\" or reviewing any interface or diagram for Byron; `10x`/`100x` audit against it."
 ---
 
 # Byron UI Taste
 
-Byron reviews UI on a large monitor and works through it quickly. He wants calm, dense, stable screens where the most useful thing is obvious. Each rule below is a correction he has made more than once. Treat a violation as a bug.
+Byron reviews UI on a large monitor and works through it quickly. He wants calm, dense, stable screens where the most useful thing is obvious. Each rule below is a correction he has made more than once.
 
-## Density
+**How to use this skill.** Load it in full before you design, build or review. The hard rules come first: check every screen you change against each one, and treat a miss as a defect, not a preference. The sections after them hold the detail and the patterns he has approved. When the repository has its own design guide (`DESIGN.md`, frontend standards), read it first. It overrides a rule here only where it says so and gives a reason in writing; where it is silent, these rules apply.
 
-- Default to dense. "Over-padded", "airy", "floaty", "too cardy" and "over drop-shadowed" are his most frequent complaints. Tighten padding before adding anything.
-- Group with sections and whitespace, not with stacked cards. Never nest cards or borders; find an inline treatment instead.
-- Keep buttons sized to their job. Large generic buttons (search, open draft) read as wasted space.
+## Hard rules
+
+1. **Nothing moves when I interact.** No click, toggle, filter, search, hover, expand, select, data load, count change, badge, icon, toast or scrollbar may move or resize anything else on the screen. Why: he works fast, and a target that jumps makes him misclick ("very gross", Dec 2026, when toggling a filter made counts change width and the toolbar slide).
+   - Reserve space for the largest value: counts keep room for the most digits they can show, with `tabular-nums`. Controls whose label changes (a picker showing "Authors", then "you" plus an avatar) get a fixed width and an ellipsis. Table columns take their width from the unfiltered data, not from the rows a filter left.
+   - Show detail in an overlay (popover, hover card, peek) or in space reserved before it is needed, never by pushing content down. Loading reserves the final height. Use `scrollbar-gutter: stable` where a scrollbar can appear. A state never changes a control's size (see "Controls and states").
+   - The only allowed change is a whole view replaced by another, such as an empty state in place of a table.
+   - Check: in the browser, record `getBoundingClientRect()` of every toolbar control, column header and first-row cell, do each interaction, and compare. Any move over 0.5px is a defect. Do this with real data, not by eye.
+2. **Dense by default.** "Over-padded", "airy", "floaty", "too cardy" and "over drop-shadowed" are his most frequent complaints. Why: on a large monitor, idle space hides the content he came for. Tighten padding before adding anything. Group with sections and whitespace, not stacked cards; never nest cards or borders. Size buttons to their job. Check: real content fills the first viewport, and no card sits inside a card.
+3. **Summary first, detail one step away.** Show the few items that matter, ranked, and put the rest behind one hover or click. Why: a long list "just goes on and on", and detail shown inline for every row buries the summary (Dec 2026).
+   - Rank a long list by relevance first (the canonical item, such as the task whose title names this PR), then by most recent edit. Show about 8 rows, then **Show N more**, which stays open for that item.
+   - Per-row detail (where a document mentions the item, evidence, sub-sections) goes in a hover card or popover on the row, not under it. Each entry in that card links straight to its place.
+   - Never more than one step: no detail behind three clicks, and no hover card that only repeats what the row shows.
+   - Check: no list on the screen shows more than about 8 rows before a "Show more", and no row expands inline to show its detail.
+4. **Every number is true for what is on screen.** A count reflects every filter, search and scope currently applied. Why: "it says 6, but there's only 3" (Dec 2026); one wrong count makes him distrust the rest. Compute each count from the same list the view renders, under the filters already set. Check: try each filter alone and together, and compare each count to the rows shown.
+5. **I can read state and order at a glance.** Show the facts he scans for on every row: who (an avatar), how big (`+120 −40`), and the state he acts on (draft or ready, failing, approved), with the same icon everywhere the item appears. When a list has a direction, show its anchor, such as the base branch at the top of a commit list, so nobody has to guess which end is newest. Why: "I can't tell which direction these go"; "something can be reviewed but still a draft" (Dec 2026). Check: a newcomer can answer "which is newest?" and "is this ready?" without hovering.
+6. **One thing, one look.** The same entity (a commit, a PR, a task) renders through one shared component everywhere it appears, with the same icons, facts and actions. Why: he asked for commits to be "consistent across everywhere that we display commits" (Dec 2026). Check: search the code for every place the entity renders, and confirm they share the component.
+7. **Keep my place.** Opening something from a peek, hover card or link lands on the exact section, not the top of the page, and a refresh keeps the selection (put it in the URL). An investigatory click opens a peek over the page instead of navigating. Why: "I lose the section reference, and so I have to go scroll again" (Dec 2026). Check: open a deep item from each entry point (click, Enter, the Open button) and confirm it lands on the section.
+8. **Every control shows its states.** Hover, pressed, focus ring and pointer cursor on every interactive element. Why: "table stakes" (Nov 2026). Check: `audit-states.mjs` exits 0 (see "Interaction" and "Working method").
+9. **A click answers in about 100ms.** Why: a 2–3s click is "terrible" (Nov 2026). Check: measure click to paint (see "Speed").
+10. **Clean structure and type.** Each region has one clear hierarchy: one row per entity, a title, then one muted meta line. No grab-bag of mixed sizes, weights and pills. Why: a list he called "messy… poorly structured and the typography is kind of gross" (Dec 2026). Check: at most 3–4 type sizes and 2 weights in a view, and each row in a list has the same shape.
 
 ## Borders, pills, and color
 
@@ -22,14 +39,6 @@ Byron reviews UI on a large monitor and works through it quickly. He wants calm,
 - Code blocks are light, not black, and wrap by default.
 - Never dump raw text into an unstyled monospace `<pre>` box. Prose such as an agent prompt, a message or a note renders as Markdown on its own surface (a pale tint or a raised panel), so it reads as something special. Real code (SQL, a rule, a command) gets a highlighted code block. ("Just dumping raw text monospaced… that's pretty much never good", Nov 2026.)
 - Fills are soft and low-chroma: panel, row, node and group backgrounds use pale tints, never saturated color. Save saturated color for data marks (a metric's value, an edge, a status dot). Text on a tint must read easily; blue text on a blue fill is a common miss. ("Background colors are too strong and saturated"; "too saturated… almost look like nodes".)
-
-## Layout stability
-
-- Zero layout shift. Results arriving, an icon appearing, a confirmation showing, or a toast firing must not move other content. Reserve space and use fixed heights.
-- Toasts go in a corner, not as a banner.
-- Use popovers instead of disclosures that expand content at the bottom of the page.
-- Progressive columns get a fixed width each; widths must not change as content changes.
-- A copy action confirms with a subtle animation on the clicked element, not with inserted text.
 
 ## Links
 
@@ -43,7 +52,26 @@ Byron reviews UI on a large monitor and works through it quickly. He wants calm,
 - In lists, show the full text. Lists are for reading, not inline references.
 - Truncate only inline references, around 28–48 characters, and back them with a hover card (not a `title` attribute) that adds information beyond the name.
 - Every truncation needs a way to see the full content.
+- A list pane never scrolls sideways. Set `overflow-x: hidden` on list panes, cap every chip to the row width (`max-width: 100%` with an ellipsis), and give long values a short form. One sentence-long chip (684px) made a whole list scroll sideways (Nov 2026).
 - Hover cards sit close to the trigger and above everything else. Remove hover cards that only repeat what is visible; Byron finds them annoying.
+
+## Worst-case data
+
+Before you report a data screen as done, show it with hostile data.
+
+- Text columns in flex or grid get `min-width: 0` (`minmax(0, 1fr)`). Icons,
+  avatars and row actions get `flex-shrink: 0`.
+- Emails and URLs get `overflow-wrap: anywhere`.
+- Never truncate a number, amount, date or other compared value.
+- When names differ at the end (paths, hashes, files), truncate in the middle.
+- Numbers that change or line up use `tabular-nums`. Format numbers and plurals
+  with `Intl`. Guard `null` and `NaN`.
+- Test 0, 1, page size + 1 and 1,000+ items, the longest value the schema
+  allows, and 200% zoom. Report a field with no length limit.
+- Swap fixtures where data enters, behind a dev toggle in the URL. Do not edit
+  markup to force a break.
+
+(Adapted from Emil Kowalski's `break-ui` skill, MIT.)
 
 ## Entity hover cards
 
@@ -80,14 +108,94 @@ Byron called the result of these rules "awesome" and "really nice" (Nov 2026). S
 - When items in a one-line summary may not fit, let them wrap onto a hidden second line (`flex-wrap` with a fixed height and `overflow: hidden`), so an item drops out whole instead of being cut mid-word.
 - Replace a guessed signal when better data exists. Rows that guessed role and location from the title went away once model answers from the full text were available. Do not show both.
 
+## Detail panes and sticky headers
+
+Byron called the result of these rules "really nice" (Nov 2026, on a master/detail app with record and entity panes). Apply them to any detail pane beside a list.
+
+### The sticky header
+
+- The header holds everything needed to act on the record, in three fixed-height lines, and sticks to the top of the pane:
+  1. Logo, the name, and the actions at the top right. Long names clamp to two lines; never cut a title to one line with an ellipsis.
+  2. The description directly under the name (one line, cut with an ellipsis), or the key facts joined with ` · ` (place, pay, date, a link out). Facts that don't fit drop out whole (the hidden-wrap rule above).
+  3. Section links.
+- Put the description in the header, under the name. Byron asked for this twice; a description lower in the body is not enough. Show the full description in the body only when the header line is cut. Measure the cut with a `ResizeObserver`, not a character count.
+- Actions sit at the top right of line 1, not in a row of their own. Keep only the actions for the job at hand (for triage, two buttons). Move the other actions next to the section they act on.
+- The header spans the full pane width and has no gap above it. Remove the pane's top padding when the header is present (`.pane:has(> .doc > .head)`); a negative margin on a sticky element does not work. Show a soft shadow only after the pane scrolls.
+- Shared panes share one header component. When a second pane needs a sticky header, extract it, so a fix to scrolling or marking reaches both.
+
+### Section links
+
+- Each link reads `Label count · hint`: `Checks 12 · 5 partial`. Put a dot between two values; never let two numbers touch.
+- The hint says what the count does not. Leave it out when it repeats the count (`Tasks 13 · 13 open` becomes `Tasks 13`) or only adds a unit (`9 runs` becomes `9`).
+- Color a hint only when it needs attention: red for a failure, amber for a weak spot. Draft or unverified data stays neutral, never green.
+- Mark the section in view. A section counts as "in view" once its top passes a line about 30% down the visible pane (at most 200px under the header). The header's bottom edge as the line marks the section above the one being read.
+- At the end of the pane, mark the last section.
+- After a link click, keep that section marked until the user's own wheel, touch, key, or pointer input. Otherwise the end-of-pane rule marks a different section.
+- Scroll with a computed `pane.scrollTo` that subtracts the header's measured bottom plus a small gap. `scrollIntoView` hides the section under a sticky header, and it fails on a section inside a `display: contents` parent.
+- Hide hints when the pane is narrow, with container queries on the pane (`container-type: inline-size`), not media queries. The pane's width depends on the list beside it, not on the window.
+
+### The body
+
+- Order sections by the next decision: what blocks or fails first, then what to do next, then reference text.
+- Sort a checklist worst first: gaps, then weak evidence, then partial, then met. Fold the met rows to one line each and put their evidence in a popover.
+- Put an action next to the thing it acts on: a "copy prompt" button in the heading of the section the prompt is for, a stage select in the heading of the stage section.
+- A button is primary only when the record's state makes it the next step. The same button on a record that is new or rejected is secondary.
+- A section is one of: a heading plus content with one shared gap token. No card box around a section that already has a heading.
+- Keep the source's own headings. Do not put one added heading ("Full text") over a body that holds several sections; it mislabels the others. Style the source's headings to match the pane's section labels.
+- Counts in a section label take the label's size, at a lighter weight.
+
+### Structure and density
+
+- Use section links, not tabs, for a long detail pane. Tabs hide content; links keep everything readable in one scroll and still give one-click access.
+- Each fact appears once. A summary row that repeats a section below it scrolls to that section instead of opening its own copy. One action has one home: remove a header copy of a button that its section already has.
+- Merge small related blocks into one line. Red flags joined the "why this fit" line, in red, instead of taking a block of their own.
+- Secondary facts and link-out lines (website, profiles, founding data, funding) go in one profile popover opened from the header. Do not add a facts panel to the body.
+- An empty section shows `–` in its section link and takes at most one line in the body. Do not give it a full box.
+- Group a list inside a pane by state: in progress first, then open, then closed. Dim the closed group with one opacity on the group, not on each row as well; nested opacity compounds.
+- On a wide pane, put short sibling sections side by side in bands. Collapse to one column under about 600px of pane width.
+- As the pane narrows, drop facts in order of value, lowest first (a badge, a website link), with container queries. Never let the important facts wrap into a second header line.
+- A popover anchored near the right edge of the pane opens leftward, so it stays inside the pane.
+- Filter segments use short labels (`None`, `Unchecked`) with the count in a lighter span after the label.
+
+### List heads and task lists
+
+- A list pane's head (tabs with counts, then the filter and toggles on one line) sticks to the top of the list, like a data table's header. Two lines at most. Shorten a tab label before you let the tab row cut off its last tab, and measure that the last tab fits.
+- In a task list, put an item's reason under its title at full width. A narrow side column for the reason turned one-line items into five-line items.
+- List open items before done ones, but set that order once per load. Re-sorting when a box is ticked moves rows under the pointer.
+- Mark data that is out of date where it shows: a daily brief from yesterday says so in its header.
+
+### Names and values
+
+- Show a human name, never a slug or file name, when one exists. When the linked record is missing, fall back to the item's own title, its short description, or then its file name. Never show a blank title.
+- Trim a trailing period from each item before you join items with ` · ` or `, `. Otherwise a joined line ends in `..`.
+- A link inside a meta line inherits the line's font size. It may keep its weight.
+- Values that can be a full sentence (a free-text "stage" or "status" field) need a short form for chips and headers. Drop the value from the chip when no short form exists, and keep the full value in the detail view.
+
 ## Interaction
 
 - Never use `window.alert`, `window.confirm`, or `window.prompt`. Ask for input (a reason, a note, a name) in a popover anchored to the control that started the action, with an auto-sized text area, Enter to submit, and Esc or Cancel to back out. Confirm a destructive action in that popover or with an undo. Show an error as an inline message or a toast. ("Very gross … just terrible", Nov 2026, about a `prompt` dialog.)
-- Every interactive element has a visible hover and pressed state (see "Controls and states"). Use `emil-design-eng` motion: short color fades of 120–160ms, no `transition: all`, respect reduced motion.
+- Interactive states are a must-have, not polish. A UI that lacks them is not complete; do not report it as done. ("Table stakes", Nov 2026.) Every interactive element (button, link, clickable row, tile, toggle, chip, tab, menu item, icon button) has all four:
+  - A visible hover under `@media (hover: hover)`. A one-shade text color shift on small text does not count. Fill the row or the control, or change the color clearly. (Nov 2026: Srcly file links went blue-600 to blue-700 on hover, and Byron saw no hover.)
+  - A pressed state (`:active`).
+  - A `:focus-visible` ring.
+  - The pointer cursor, or a cursor that names the action (`zoom-in`, `grab`, `move`).
+- Tailwind 4 gives `button` `cursor: default`. Every button then looks inert. In a Tailwind 4 app, add `button:not(:disabled) { cursor: pointer; }` to the base layer.
+- When a link sits in a row, the whole row is the hover target and gets the fill. A small standalone text link gets an underline instead.
+- The current tab or radio does nothing on click, so it needs no hover, pressed state, or pointer.
+- A control that appears on row hover also shows on `:focus-within` and under `@media (hover: none)`. Otherwise keyboard and touch users never see it.
+- Write the states once, on the shared component, in the app's own system:
+  - Raw CSS: in the "Controls" section. Start from [references/controls-layer.css](references/controls-layer.css).
+  - Tailwind 4: `cursor-pointer hover:bg-(--hover) active:bg-(--press) active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2` on the component, not on each use. Tailwind 4 `hover:` already applies only under `@media (hover: hover)`.
+  - Panda: `_hover`, `_active`, `_focusVisible`, and `cursor: "pointer"` in the recipe base, and in each variant whose fill differs. A variant with `_hover` but no `_active` is the usual miss.
+- Prove the states with `audit-states.mjs` (see "Working method"), not by eye.
+- Use `emil-design-eng` motion: short color fades of 120–160ms, no `transition: all`, respect reduced motion. Rows and menu items that the pointer sweeps across get no hover fade; their hover fill switches at once.
 - A dialog containing typed text does not close on a backdrop click; require Cancel. An empty dialog may close on any outside click.
 - A dialog or menu with a text filter focuses it on open, and only Esc (or ×) closes it. No letter key closes or toggles it while the filter has focus, including the key that opened it; every letter must be searchable.
 - An investigatory click never navigates. Clicking a row, step, or reference to find out what it is opens a modal, popover, or peek over the current page, with the selection in the URL; leaving the page takes an explicit "Open" action. ("An investigatory click is jumping you around, which is not what we want", Nov 2026.)
 - Text areas auto-size so the full contents are visible.
+- Toasts go in a corner, not as a banner.
+- A copy action confirms with a subtle animation on the clicked element, not with inserted text.
+- Columns revealed progressively (a rail that discloses child lists) get a fixed width each.
 - Graphs get an expand control that opens a full-viewport view with drag-to-pan and wheel zoom. Zoom keeps the focal point under the cursor stable, and the view opens fitted to the whole image.
 - Save actions clear the previous status or error immediately so stale messages never imply progress.
 - Status text uses real names users recognize, not internal IDs.
@@ -101,7 +209,7 @@ Byron called the result of a controls pass with these rules much better than bef
 - Use one state model everywhere:
   - Hover is one step stronger, and only under `@media (hover: hover)`.
   - Press is two steps stronger, plus `scale(0.97)` on compact controls. It snaps in at the instant duration.
-  - Selected uses the accent tint and switches at once. Only hover fades.
+  - Selected uses the accent tint and switches at once. Only hover fades, and not on rows or menu items.
   - Focus shows only for the keyboard (`:focus-visible`). Compact controls get a 2px ring outside. Rows get the ring inside, because scroll containers clip an outside ring. Fields get a border and a soft halo.
   - Disabled is 45% opacity with a not-allowed cursor.
 - A state must never change a control's size. Selected tabs, tags, segments, and buttons keep the rest font weight, border width, and padding. Bold selection made controls 1–5px wider and reflowed tag rows.
@@ -112,14 +220,42 @@ Byron called the result of a controls pass with these rules much better than bef
 - Style native checkboxes and selects into the system. Never hide a switch's input with `display: none`, because the keyboard can't reach it.
 - On touch screens (`@media (hover: none)`), show anything that hover reveals.
 
+## Speed
+
+A click must change the screen in about 100ms. Byron called a 2–3s click "terrible" (Nov 2026). Treat a slow click as an S1 bug, and measure it; do not guess.
+
+- Time click to paint with a script: click, then poll with `setTimeout` until the new content is in the DOM. Do not poll with `requestAnimationFrame`: a background or throttled tab runs it at about 1 frame per second and every click looks like 1s.
+- Read long tasks with a `PerformanceObserver` (`longtask`). A slow click with no long task is waiting: on a fetch, a lazy module, or a transition.
+- Ignore the first visit to each route in a dev server. It compiles the module (up to several seconds). Measure the second visit.
+- Reactive stores are slow to scan. In SolidJS, each read through a store proxy cost about 40x a plain read, so a page that filtered 1,900 items once per row took 900ms. Build lookups (by path, by kind, by parent) in one memo per data change, and read those. The same rule holds for any proxied or observable store.
+- Keep a memo from rerunning on unrelated URL changes. Wrap each search param in its own memo, so a new `?sel=` does not regroup the whole list.
+- A detail request reads only the files it needs. A server route that loaded every file to rank related items took 475ms per click; reading three folders took 12ms.
+
+## Advanced: page transitions (100x pass)
+
+Byron asked for "buttery smooth" page changes: panes that change width between pages must not "flash" into their new size (Nov 2026). This is a `100x` craft item, not a `10x` one. Do it after the structure is final, because pane names depend on the layout.
+
+- Use the View Transitions API for route changes in a single-page app. Wrap the router's navigation in `document.startViewTransition`.
+- Name the stable regions with `view-transition-name`: the nav rail, the list column, and the detail column. Each name must be on one element per page; a duplicate name aborts the transition. Give the same name to the list column on every page (`list`) and to the detail column (`side`), so one grows or shrinks into the other.
+- Stop the contents from stretching while a column resizes: on `::view-transition-old/new(<name>)` set `height: 100%; object-fit: none; object-position: left top`, and set `overflow: clip` on the group.
+- Keep it short: about 240ms for the group with an ease-out curve, and about 140ms for the old snapshot's fade.
+- Animate only a change of path. A query change (selecting a row, a filter, a tab) is not a page change and must stay instant.
+- Settle the transition from the router's own location signal (an effect on the pathname). Do not wait for `requestAnimationFrame` inside the update callback: the browser holds frames until the callback ends, so it waits for your timeout on every click. Keep a timeout (about 800ms) only as a cap for a slow page.
+- Cover Back and Forward too. A router handles `popstate` itself, so add your own listener when the module loads, before the router adds its own. On a change of path, stop the event and dispatch a copy to the router inside the transition. A capturing listener added later does not run first.
+- Skip all of it under `prefers-reduced-motion`, and for clicks with a modifier key, `target="_blank"`, or another origin.
+- Prove it with numbers: patch `startViewTransition` to log `updateCallbackDone` and `finished` times, then click through every page and press Back and Forward. The update time is the page's render time; it must not equal your timeout.
+
 ## Diagrams
 
+- Never use a radial layout: no onion, sunburst, ring, chord, radial tree or pie for structure. Use rectangles on a grid: a treemap, a table or a matrix. Why: he called an onion layout "terrible" (Dec 2026); angles hide size, and the labels do not fit.
 - Prefer wide, left-to-right layouts over tall ones.
 - Run the core path as a straight spine down the center.
 - Arrows land on node edges, not in the middle of a shape, and avoid crossing.
 - Keep decision diamonds close to square with the text inside.
 - Do not bake tables or checklists into diagram images.
 - Choose a palette for the context instead of fixed hard-coded colors.
+- Color accents; it doesn't organize. Use it on the one line, edge or value the reader must notice, and leave groups and sections neutral. Never fill a whole section with color ("we should not color whole sections", November 24).
+- When a diagram uses notation you invented (a condensed form, a shorthand), the title or subtitle says so, so nobody hunts for it in the library ("this is not a thing in the library", November 24).
 - Group labels must not collide with group borders.
 - Titles, subtitles, labels and notes in a diagram meant for others are Byron's prose: run them through `write-byron-voice` before rendering.
 
@@ -135,18 +271,55 @@ Byron rewrites generated diagram copy on sight ("that subtitle is just slop"; "n
 
 Real rewrites:
 
-- Subtitle "The happy path first, then the three edge cases that break it" became "Models deployed before Sep 15 have no identity marker, and teardown refuses them".
+- Subtitle "The happy path first, then the three edge cases that break it" became "Uploads from before the change have no owner, and cleanup skips them".
 - Title "Every handoff is a gate a human or agent can pass" with subtitle "One process, run by people today and agents more over time" became "Who moves a bug along" with "A person or an agent can do each step, and any handoff can stop for a person".
 
 Where a repo has a diagram copy lint (`npm run lint -- <file.draft>` in some planning repos), it rejects the worst of these (layout narration, the drawing talking about itself, brief leftovers, filler, hedges) in titles, subtitles, group titles and legends. Passing lint is the floor, not the voice pass.
+
+## Polish pass (AI-look tells)
+
+Run this last on any screen an agent built or restyled. A blind eval in 2026-11 restyled five AI-generated screens with five skills. This skill alone beat `unslop`, `impeccable`, `clean-copy` and no skill. Only `make-interfaces-feel-better` edged it, through small detail polish. The other skills lost in the same ways, so check those first.
+
+Never do these while polishing:
+
+- Hide content. Do not collapse "Done" rows, tips or descriptions out of a view that claims to show everything ("All 14").
+- Delete real copy because it looks wordy. A welcome line, a row description and a hint that names a consequence all stay. Cut only a caption that restates its label.
+- Break mobile. At 390px nothing scrolls sideways, and save buttons, toggles and table actions stay reachable.
+- Change the product's words: the headline, the title or the punctuation.
+- Add sections, features, stats or claims the screen did not have.
+
+Remove these tells (adapted from `unslop` by Damir Sokolovsky, heydamir.design/unslop, CC BY 4.0):
+
+- Decoration with no job: colored dots on KPI labels, tinted change pills on every number, glows, gradient text, gradient blobs, filled sparklines with end dots.
+- Shouting labels: uppercase tracked eyebrows over every section, a "New ·" or "New ✨" badge, emoji in labels.
+- Template sections: a fake logo wall, "Loved by 48,000+" claims, three numbered step cards, an italic accent word in the hero.
+- Pulsing, floating or shimmering elements that show no state.
+
+Add these details (adapted from `make-interfaces-feel-better` by Jakub Krehel, MIT):
+
+- `font-variant-numeric: tabular-nums` on numbers that change or line up in columns.
+- `text-wrap: balance` on headings and `text-wrap: pretty` on body text.
+- Concentric radius: outer radius = inner radius + padding.
+- Name the properties in a transition. Never `transition: all`.
+- Icons beside text match the text's stroke weight, and they use `currentColor` for states.
 
 ## Working method
 
 - For open-ended "make it better" requests, use `consider-contrast`: sketch 5–10 directions, then combine the best into one.
 - Get the change working end to end in the UI first, then simplify. Prefer the least new code.
+- After a fix lands, offer the sweep. Search for the other places the same pattern lives (the same component, class, markup or behavior on other pages) and end with one line naming them and asking whether to fix them all the same way. Byron often asks for this himself ("is this solved across the app in a durable way?"), but he decides when to widen the change, so offer it rather than doing it unasked.
 - Verify in the browser at Byron's wide-monitor size before reporting.
-- Audit controls with scripts, not by eye. Use the `state-sheet` skill for a contact sheet of every control at rest, on hover, with focus, and pressed. Then run `node ~/.agents/skills/byron-ui-taste/scripts/audit-controls.mjs --base <url> --pages /,/list`. It lists targets under 24px, missing pointer cursors and focus styles, mixed heights in a toolbar row, and selections that change font weight. Run it before and after.
+- Gate interactive states with a script. Run `node ~/.agents/skills/byron-ui-taste/scripts/audit-states.mjs <url> [<url> ...]` on every screen you changed. It hovers each control with the real mouse and compares computed styles. Per component, it reports: no visible hover (or a weak text-only one), no pointer cursor, no `:active` rule, no focus ring or a clipped one, no keyboard access, a hover or focus that moves layout, and a row-hover control that stays hidden on focus or touch. Each miss has a selector and a hovered screenshot in `tmp/audit-states/`. Exit 0 is the gate. It works on raw CSS, Tailwind, and Panda.
+  - Read "NOT CHECKED" first. It lists controls in closed menus, dialogs, and tabs. Open each with `--open '<css>'` (or `--open 'text=Label'`) and run again. A pass does not cover what it did not check.
+  - Apply "root cause" lines first. One base rule can fix many misses.
+  - "suggested fix" uses the app's own tokens and syntax: CSS rules, Tailwind classes, or a Panda recipe change. Move it into the shared component or the Controls section, look at it, then run again.
+  - `--within <css>` checks one region. `--ready <css>` waits for a selector first, for an app that loads or scans (Srcly: `--ready '[data-scan-state=ready]'`). The page loads normally; after load, the script blocks non-GET requests and prints them.
+- Audit control geometry with `node ~/.agents/skills/byron-ui-taste/scripts/audit-controls.mjs --base <url> --pages /,/list`. It lists targets under 24px, mixed heights in a toolbar row, and selections that change font weight. For a visual check, use the `state-sheet` skill: a contact sheet of every control at rest, on hover, with focus, and pressed.
 - Before adding a rule for a selector, search the stylesheet for it. Earlier passes may define the same selector again further down, and the later rule wins. Fix the existing rules in place instead of adding a third.
 - Prove a popover with numbers: the next element's `top` is the same before and after open, and `elementFromPoint` inside the popover hits the popover. A screenshot taken too early can miss it.
 - Audit scripts must not change data. Block every non-GET request. Release a held mouse button away from the control, so no click fires. A press in an early screenshot run changed real records. After each run, check `git status` for data the app writes.
 - Disable transitions before you read computed styles. A style read in mid-transition reports the old value and gives a false miss.
+- Before you add a class name, search the stylesheet for it. A generic name (`.rail-row`, `.co-why`) matched list rows elsewhere and picked up their clamp and padding. Prefix new classes per component.
+- Prove "no sideways scroll" by measurement on every list page, not only the one in the report: `scrollWidth > clientWidth` on each pane and row, with the longest real values.
+- Test a detail pane on at least three records that differ in shape: one with full data, one with only draft data and a failure, and one with almost nothing. Each shape found defects the others hid.
+- Test section-link marking by scrolling, not only by clicking. Check that the marked link matches the heading at the top of the view at four or five scroll positions.

@@ -29,7 +29,7 @@
 /* Fallback thumbnail: the skill's file name, so the tile still says what it is. */
 .fileTile { display: flex; width: 100%; height: 100%; box-sizing: border-box; align-items: flex-end; padding: 10px 12px; color: var(--ink-muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; line-height: 1.3; overflow-wrap: anywhere; }
 .pickImage .fileTile { font-size: 13px; padding: 14px 16px; }
-.picks { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
+.picks { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px; }
 
 /* Skills that ship inside projects. */
 .projectSkills { padding-top: 44px; }

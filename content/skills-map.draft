@@ -12,7 +12,8 @@ node orch "Queued Orchestrator" in=build href="https://byroni.us/skills/queued-o
 node tenx "10x" in=build href="https://byroni.us/skills/10x"
 node hundredx "100x" in=build href="https://byroni.us/skills/100x"
 node taste "Byron UI Taste" in=build href="https://byroni.us/skills/byron-ui-taste"
-node solid "SolidJS SSR" in=build href="https://byroni.us/skills/solid-ssr"
+node proto "Prototype Run" in=build href="https://byroni.us/skills/prototype-run"
+node breakit "Break It" in=build href="https://byroni.us/skills/break-it"
 
 group learn "Learn" color=amber
 node recorder "Context Recorder Breakdown" in=learn href="https://byroni.us/skills/context-recorder-breakdown"
@@ -33,9 +34,18 @@ edge u3 tenx -> cc kind=async
 edge u4 tenx -> taste kind=async
 edge u5 hundredx -> taste kind=async
 edge u6 retro -> cc kind=async
+edge u7 brief -> taste kind=async
+edge p1 proto -> sleuth kind=async
+edge p2 proto -> cc kind=async
+edge p3 proto -> taste kind=async
+edge p4 proto -> tenx kind=async
+edge p5 proto -> hundredx kind=async
+edge p6 proto -> breakit kind=async
+edge p7 proto -> recorder kind=async
 
 order root plan build learn
 layout root row gap=72
 layout plan column gap=16
 layout build column gap=16
 layout learn column gap=16
+order build orch proto tenx hundredx taste breakit

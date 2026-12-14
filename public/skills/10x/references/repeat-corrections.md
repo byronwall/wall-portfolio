@@ -1,6 +1,6 @@
 # Repeat corrections after "make it amazing" passes
 
-These are follow-ups Byron sent *after* an agent finished a 10x, punch-up, or impeccable pass, gathered from Claude and Codex threads between July and October 2026. Each one cost an extra round trip. Check every after-screenshot against this list before reporting. `byron-ui-taste` holds the general rules; this list is what still slipped through.
+These are follow-ups Byron sent *after* an agent finished a 10x, punch-up, or impeccable pass, gathered from Claude and Codex threads between July and October 2026. Each one cost an extra round trip. Check every after-screenshot against this list before reporting. `byron-ui-taste` holds the general rules, led by its hard rules; check those first. This list is what still slipped through.
 
 ## Vertical space and chrome
 
@@ -20,6 +20,7 @@ These are follow-ups Byron sent *after* an agent finished a 10x, punch-up, or im
 - [ ] No blue-on-blue or other low-contrast pairs in a hero or highlighted area.
 - [ ] No ugly focus ring around a whole chart or canvas. Show focus on the element being operated on.
 - [ ] Filter pills don't overflow into a horizontal scroll. Use a menu, a popover, or wrapping.
+- [ ] No list pane scrolls sideways. Measure `scrollWidth` on every list page with the longest real values. (Nov 2026: one long chip made a whole list scroll.)
 
 ## Information architecture
 
@@ -28,11 +29,17 @@ These are follow-ups Byron sent *after* an agent finished a 10x, punch-up, or im
 - [ ] The user never sees raw JSON, internal IDs, or dev or debug copy ("Traveler", coverage tooling, placeholder text). Turn logs and AI activity into a readable timeline.
 - [ ] Large inputs collapse once their job is done, so the review or result can take the space.
 - [ ] Calculated, derived, or inferred values are marked as such, and the user can inspect them in place.
+- [ ] A detail pane's sticky header puts the description directly under the name and the actions at the top right. (Nov 2026: "desc below the company name… interactive things to be top right.")
 
 ## Stability and interaction
 
+- [ ] Every interactive element shows a visible hover, a pressed state, a focus ring, and the pointer cursor. `audit-states.mjs` exits 0 on each changed screen. (Nov 2026, Srcly Capabilities rail: file links and toggles had no visible hover, and Tailwind 4 gave every button the arrow cursor. "Table stakes … a MUST HAVE.")
+
 - [ ] Switching views away and back (Charts → Rows → Charts) leaves the layout intact.
 - [ ] Opening an overlay, mode, or toggle (for example "show all x-ray moves") doesn't shift the layout.
+- [ ] Toggling a filter doesn't move the toolbar or the table. Counts keep room for their widest value, a picker whose label changes has a fixed width, and columns take their width from the unfiltered data. (Dec 2026: a filter toggle shrank "All 134" to "All 6" and slid every control after it. "There should be no layout shift when I toggle a checkbox.")
+- [ ] Counts match the rows shown under the filters already set. (Dec 2026: "it says 6, but there's only 3.")
+- [ ] A long related-items list is ranked and capped at about 8 with "Show N more", and its per-row detail lives in a hover card. (Dec 2026: "it just goes on and on.")
 - [ ] Filtering, brushing, and cross-highlighting still work after the redesign. Test them; don't assume.
 - [ ] Clicking to pan or zoom never selects text inside an SVG or canvas.
 - [ ] Search highlights the part that matched.
