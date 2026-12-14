@@ -5,6 +5,9 @@ import manifest from "../../content/skills-manifest.json";
 
 export const SKILLS_REPO = "https://github.com/byronwall/.agents/tree/main/skills";
 
+/** Followed by `--skill <name>`: the `skills` CLI matches the frontmatter name, which can differ from the folder. */
+export const INSTALL_FROM = "npx skills add byronwall/.agents ";
+
 /** The three stages of the loop, in order, with one line each. */
 export const STAGES = [
   { name: "Plan", line: "Work out what to build and how, before any code." },
@@ -64,6 +67,19 @@ export function getSkillFiles(folder: string) {
       name: file,
       language: languageFor(file),
     }));
+}
+
+export type SkillSource = { folder: string; name: string; description: string; text: string; otherFiles: number };
+
+/** A skill's SKILL.md, with the two frontmatter values the page shows. */
+export function getSkillSource(folder: string): SkillSource {
+  const text = fs.readFileSync(path.join(process.cwd(), "public/skills", folder, "SKILL.md"), "utf8");
+  const value = (key: string) => {
+    const raw = text.match(new RegExp(`^${key}: *(.+)$`, "m"))?.[1].trim();
+    if (!raw) throw new Error(`${folder}/SKILL.md has no one-line ${key}`);
+    return raw.startsWith('"') ? (JSON.parse(raw) as string) : raw;
+  };
+  return { folder, name: value("name"), description: value("description"), text, otherFiles: getSkillFiles(folder).length - 1 };
 }
 
 function languageFor(file: string) {

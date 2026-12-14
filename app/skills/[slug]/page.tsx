@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSkills } from "app/blog/utils";
-import { CodeFileBrowser } from "app/components/code-file-browser";
+import { CodeBlock } from "app/components/code-block";
 import { CustomMDX } from "app/components/mdx";
 import { ViewerScope } from "app/components/image-viewer";
 import { getOgImageUrl } from "app/og-image";
 import { baseUrl } from "app/sitemap";
 import projectStyles from "../../projects/projects.module.css";
 import { ProjectGallery } from "../../projects/[slug]/project-gallery";
-import { formatDay, getSkillFiles, getSkillItems, SKILLS_REPO, toSkillItem, type SkillLink } from "../data";
+import { formatDay, getSkillItems, getSkillSource, INSTALL_FROM, SKILLS_REPO, toSkillItem, type SkillLink } from "../data";
+import { SkillDoc } from "./skill-doc";
 import styles from "./skill.module.css";
 
 type SkillPageProps = { params: Promise<{ slug: string }> };
@@ -56,6 +57,7 @@ export default async function SkillPage({ params }: SkillPageProps) {
   const at = all.findIndex((entry) => entry.slug === slug);
   const prev = all[at - 1];
   const next = all[at + 1];
+  const sources = item.folders.map(getSkillSource);
   const relations: Array<[string, SkillLink[]]> = [
     ["Calls", item.uses],
     ["Hands off to", item.feeds],
@@ -71,6 +73,19 @@ export default async function SkillPage({ params }: SkillPageProps) {
           <div className={projectStyles.heroCopy}>
             <h1 className={projectStyles.heroTitle}>{item.title}</h1>
             <p>{item.summary}</p>
+            <div className={`prose ${styles.install}`}>
+              {sources.map((source) => (
+                <CodeBlock key={source.folder}>
+                  <code>
+                    {INSTALL_FROM}
+                    <span className={styles.flag}>--skill {source.name}</span>
+                  </code>
+                </CodeBlock>
+              ))}
+              <p>
+                Installs into the current project. Add <code>-g</code> for every project.
+              </p>
+            </div>
             <dl className={styles.facts}>
               <dt>Stage</dt>
               <dd>
@@ -131,27 +146,15 @@ export default async function SkillPage({ params }: SkillPageProps) {
           </aside>
           <article className={`prose ${projectStyles.prose} ${styles.prose}`}>
             <CustomMDX source={skill.content} />
+            <section aria-labelledby="read-the-skill">
+              <h2 id="read-the-skill">Read the skill</h2>
+              {sources.map((source) => (
+                <SkillDoc key={source.folder} source={source} />
+              ))}
+            </section>
           </article>
         </div>
       </ViewerScope>
-
-      <section className={styles.files} aria-labelledby="read-the-skill">
-        <h2 id="read-the-skill">Read the skill</h2>
-        <p>
-          These are the files the agent loads, copied from{" "}
-          <a href="https://github.com/byronwall/.agents" target="_blank" rel="noreferrer">byronwall/.agents</a>. Copy one file, or
-          download the folder as a ZIP and drop it into your own skills folder.
-        </p>
-        {item.folders.map((folder) => (
-          <CodeFileBrowser
-            key={folder}
-            title={folder}
-            archiveName={`${folder}.zip`}
-            rootFolder={folder}
-            files={getSkillFiles(folder)}
-          />
-        ))}
-      </section>
 
       <nav className={styles.pager} aria-label="Other skills">
         {prev ? (
