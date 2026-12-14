@@ -214,7 +214,14 @@ export default async function Home() {
             <li key={experience.slug}>
               <Link className="experience-ledger-link" href={`/experience/${experience.slug}`}>
                 <span className="experience-ledger-dates">{yearSpan(experience.dates)}</span>
-                <span className="experience-ledger-company">{experience.company}</span>
+                <span className="experience-ledger-company">
+                  <span
+                    className="experience-ledger-logo"
+                    style={{ maskImage: `url(${experience.icon})` }}
+                    aria-hidden="true"
+                  />
+                  {experience.company}
+                </span>
                 <span className="experience-ledger-role">{experience.role}</span>
               </Link>
             </li>

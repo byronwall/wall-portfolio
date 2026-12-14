@@ -2,6 +2,8 @@ export type Experience = {
   slug: string;
   company: string;
   mark: string;
+  /** One-color mark for the home page ledger, drawn in the theme color. */
+  icon: string;
   logoUrl?: string;
   role: string;
   dates: string;
@@ -23,6 +25,7 @@ export const experiences: Experience[] = [
       { src: "/images/experience/rai-docs.jpg", alt: "The RelationalAI documentation home page, with a small semantic-model diagram of customers, orders, products, shipments, and carriers", caption: "The RelationalAI docs home page, for context on the product. I did not build the docs site. (docs.relational.ai)" }],
     company: "RelationalAI",
     mark: "RAI",
+    icon: "/images/experience/logos/relationalai.svg",
     logoUrl: "https://cdn.prod.website-files.com/68c66131e7dc76329c719913/68c81ce60b127fb633e554aa_relationalai-lockup-blue.svg",
     role: "Full Stack Engineer",
     dates: "April 2025 – Present",
@@ -45,6 +48,7 @@ export const experiences: Experience[] = [
     map: "/images/experience/allison-map.png",
     company: "Allison Transmission",
     mark: "AT",
+    icon: "/images/experience/logos/allison.svg",
     logoUrl: "https://allisontransmission.bynder.com/transform/8149412d-f2e2-457c-beb4-928e6ae38ca4/ATI_Header_Logo-png?io=transform:fill,width:418,height:103,gravity:center",
     role: "Senior Software Engineer, Engineering Systems",
     dates: "February 2023 – April 2025",
@@ -66,6 +70,7 @@ export const experiences: Experience[] = [
     map: "/images/experience/allison-map.png",
     company: "Allison Transmission",
     mark: "AT",
+    icon: "/images/experience/logos/allison.svg",
     logoUrl: "https://allisontransmission.bynder.com/transform/8149412d-f2e2-457c-beb4-928e6ae38ca4/ATI_Header_Logo-png?io=transform:fill,width:418,height:103,gravity:center",
     role: "Senior, then Staff Product Engineer, Hydraulic Systems",
     dates: "November 2017 – January 2023",
@@ -91,6 +96,7 @@ export const experiences: Experience[] = [
     ],
     company: "TDA Research",
     mark: "TDA",
+    icon: "/images/experience/logos/tda.svg",
     logoUrl: "https://images.squarespace-cdn.com/content/v1/67d84de53503701949732b2d/2375c654-0370-4aad-87ed-8c9325f97d9c/TDA-Logo-Color-PNG.png",
     role: "Process Engineer",
     dates: "August 2015 – October 2017",
@@ -116,6 +122,7 @@ export const experiences: Experience[] = [
     map: "/images/experience/continental-map.png",
     company: "Continental Technologies",
     mark: "CT",
+    icon: "/images/experience/logos/continental.svg",
     role: "Project Engineer",
     dates: "November 2014 – July 2015",
     location: "Boulder, Colorado",
@@ -138,6 +145,7 @@ export const experiences: Experience[] = [
     map: "/images/experience/cpchem-map.png",
     company: "Chevron Phillips Chemical",
     mark: "CPChem",
+    icon: "/images/experience/logos/cpchem.svg",
     logoUrl: "/images/experience/cpchem.svg",
     role: "Process Engineer, then Operations Engineer",
     dates: "June 2010 – July 2014",
