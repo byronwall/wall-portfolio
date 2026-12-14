@@ -224,11 +224,13 @@ body {
 /* Home: experience as one compact timeline, newest first */
 .experience-ledger { display: grid; max-width: 860px; margin: 0; padding: 0; list-style: none; }
 .experience-ledger-link,
-.experience-ledger-link:visited { display: grid; grid-template-columns: 112px minmax(0, 200px) minmax(0, 1fr); gap: 18px; align-items: baseline; padding: 7px 2px; color: var(--ink-primary); text-decoration: none; }
+.experience-ledger-link:visited { display: grid; grid-template-columns: 112px minmax(0, 250px) minmax(0, 1fr); gap: 18px; align-items: baseline; padding: 7px 2px; color: var(--ink-primary); text-decoration: none; }
 .experience-ledger-link:hover { color: var(--ink-primary); text-decoration: none; }
 .experience-ledger-link:hover .experience-ledger-company { color: var(--action-primary); }
 .experience-ledger-dates { color: var(--ink-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.experience-ledger-company { font-size: 15px; font-weight: 580; transition: color 140ms ease; }
+.experience-ledger-company { position: relative; padding-left: 44px; font-size: 15px; font-weight: 580; transition: color 140ms ease; }
+.experience-ledger-logo { position: absolute; top: .15em; left: 0; width: 32px; height: 18px; background: var(--ink-muted); mask: center / contain no-repeat; transition: background-color 140ms ease; }
+.experience-ledger-link:hover .experience-ledger-logo { background: var(--action-primary); }
 .experience-ledger-role { color: var(--ink-body); font-size: 14px; line-height: 1.4; }
 .company-logo-text { color: var(--ink-muted); font-size: 15px; font-weight: 750; letter-spacing: .02em; }
 
@@ -275,7 +277,7 @@ body {
   .content-preview-card { grid-template-columns: 112px minmax(0, 1fr); gap: 14px; }
   .content-preview-copy p { -webkit-line-clamp: 2; }
   .experience-ledger-link { grid-template-columns: 92px minmax(0, 1fr); gap: 2px 14px; }
-  .experience-ledger-role { grid-column: 2; font-size: 13px; }
+  .experience-ledger-role { grid-column: 2; padding-left: 44px; font-size: 13px; }
   .latest-link { grid-template-columns: 52px minmax(0, 1fr); gap: 10px; }
 }
 
