@@ -1,4 +1,4 @@
-/* /projects rows and featured picks. The header and controls come from
+/* /projects cards and compact list, and /projects/all rows. The header and controls come from
    app/components/list-page.module.css. */
 .rows { margin: 8px 0 0; padding: 0; list-style: none; }
 .rows li + li { border-top: 1px solid var(--border-quiet); }
@@ -24,19 +24,47 @@
 .meta { display: flex; flex-wrap: wrap; gap: 3px 16px; margin: 2px 0 0; color: var(--ink-muted); font-size: 12.5px; line-height: 1.4; }
 .meta a { color: var(--action-primary); text-decoration: none; white-space: nowrap; }
 .meta a:hover { text-decoration: underline; }
+.meta a:active { color: var(--action-hover); }
 
-/* Featured: two across, label and title above the image. */
-.featuredGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 36px; padding-bottom: 8px; }
-.featuredPick { display: flex; min-width: 0; flex-direction: column; gap: 14px; }
-.featuredTitle { margin: 0; color: var(--ink-primary); font-size: 24px; font-weight: var(--title-weight); line-height: 1.15; letter-spacing: -.025em; }
-.featuredTitle a { color: inherit; text-decoration: none; transition: color 140ms ease; }
-.featuredPick:hover .featuredTitle a, .featuredTitle a:focus-visible { color: var(--action-primary); }
-.featuredImage { display: block; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--border-quiet); border-radius: 8px; background: var(--surface-quiet); }
-.featuredImage img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; transition: transform 200ms ease; }
-.featuredPick:hover .featuredImage img { transform: scale(1.02); }
-.featuredPick .summary { font-size: 15px; }
+/* Featured: four across. The eighth cell links to every project. */
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 20px; padding-bottom: 8px; }
+.card { position: relative; display: flex; min-width: 0; flex-direction: column; gap: 7px; }
+.cardImage { aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--border-quiet); border-radius: 8px; background: var(--surface-quiet); transition: border-color 140ms ease; }
+.cardImage img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+.cardTitle { margin: 3px 0 0; color: var(--ink-primary); font-size: 17px; font-weight: var(--heading-weight); line-height: 1.25; letter-spacing: -.015em; }
+.cardTitle a { color: inherit; text-decoration: none; transition: color 140ms ease; }
+/* The title link covers the card, so the image and text open the project too. */
+.cardTitle a::after { position: absolute; inset: 0; border-radius: 8px; content: ""; }
+.cardTitle a:focus-visible { outline: none; }
+.cardTitle a:focus-visible::after { outline: 2px solid var(--action-primary); outline-offset: 3px; }
+.card:has(.cardTitle a:hover) .cardImage { border-color: var(--action-border); }
+.card:has(.cardTitle a:hover) .cardTitle a, .cardTitle a:focus-visible { color: var(--action-primary); }
+.cardTitle a:active { color: var(--action-hover); }
+.card:has(.cardTitle a:active) .cardImage { opacity: .82; }
+.cardSummary { margin: 0; color: var(--ink-body); font-size: 13.5px; line-height: 1.5; text-wrap: pretty; }
+.card .meta { position: relative; z-index: 1; width: fit-content; }
+.allCard { display: flex; aspect-ratio: 16 / 10; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px; border: 1px solid var(--border-quiet); border-radius: 8px; background: var(--surface-quiet); color: var(--ink-muted); font-size: 13px; text-align: center; text-decoration: none; transition: border-color 140ms ease, background-color 140ms ease; }
+.allCard strong { color: var(--action-primary); font-size: 17px; font-weight: var(--heading-weight); }
+.allCard:hover { border-color: var(--action-border); background: var(--surface-chip); text-decoration: none; }
+.allCard:active { border-color: var(--action-primary); }
+
+/* Other projects: one short entry each. */
+.otherCount { color: var(--ink-tertiary); font-variant-numeric: tabular-nums; }
+.compact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 36px; margin: 0; padding: 0; list-style: none; }
+.compact li { min-width: 0; border-top: 1px solid var(--border-quiet); }
+.compact a { display: block; height: 100%; padding: 9px 8px; color: var(--ink-muted); font-size: 13px; line-height: 1.45; text-decoration: none; }
+.compact a:hover { background: var(--surface-quiet); text-decoration: none; }
+.compact a:active { background: var(--surface-chip); }
+.compact strong { color: var(--ink-primary); font-size: 14.5px; font-weight: var(--heading-weight); }
+.compact a:hover strong { color: var(--action-primary); }
+.compact em { margin-left: 8px; font-size: 12px; font-style: normal; }
+.compact span { display: block; text-wrap: pretty; }
 
 :global([data-theme="dark"]) .titleLogo, :global([data-theme="dark"]) .thumbLogo { padding: 2px; border-radius: 5px; background: var(--surface-plate); }
+
+@media (max-width: 960px) {
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 @media (max-width: 600px) {
   .row { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; padding: 14px 0; }
@@ -45,10 +73,10 @@
   .title { font-size: 16.5px; }
   .summary { font-size: 13.5px; }
   .meta { gap: 2px 12px; font-size: 12px; }
-  .featuredGrid { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-  .featuredTitle { font-size: 22px; }
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  .compact { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .thumb img, .featuredImage img { transition: none; }
+  .thumb img { transition: none; }
 }

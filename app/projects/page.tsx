@@ -1,7 +1,10 @@
+import Link from "next/link";
+import { ListHeader } from "../components/list-page";
+import ui from "../components/list-page.module.css";
 import { indexMetadata } from "../og-image";
-import { getProjectIndexTier, getProjects, getProjectYears, sortProjectsForIndex } from "app/blog/utils";
-import { ProjectsIndex, type ProjectItem } from "./projects-index";
-import { getProjectStatus } from "./status";
+import type { ProjectItem } from "./all/projects-index";
+import styles from "./index.module.css";
+import { getProjectItems } from "./items";
 
 export const metadata = indexMetadata(
   "Projects",
@@ -9,48 +12,73 @@ export const metadata = indexMetadata(
   "/projects",
 );
 
-type Project = ReturnType<typeof getProjects>[number];
-
-function text(value: string | string[] | undefined) {
-  return typeof value === "string" && value.trim() ? value.trim() : undefined;
-}
-
-function getLinks(project: Project) {
-  const links: Array<[string, string | undefined]> = [
-    ["Website", text(project.metadata.site)],
-    ["Live demo", text(project.metadata.demo)],
-    ["Source", text(project.metadata.repo)],
-    ["Docs", text(project.metadata.docs)],
-    ["Package", text(project.metadata.package)],
-  ];
-  return links.filter((link): link is [string, string] => Boolean(link[1])).slice(0, 2);
-}
-
-function toItem(project: Project): ProjectItem {
-  const featured = getProjectIndexTier(project.metadata) === "featured";
-  const status = getProjectStatus(project.metadata.status);
-  const year = (value: unknown) => (typeof value === "string" ? value.match(/\d{4}/)?.[0] : undefined);
-  const started = year(project.metadata.started) ?? year(project.metadata.date) ?? "0000";
-  return {
-    slug: project.slug,
-    title: project.metadata.title?.trim() || project.slug,
-    description: text(project.metadata.description) ?? text(project.metadata.summary),
-    logo: text(project.metadata.logo),
-    image: project.thumbnail && project.metadata.indexImage !== "placeholder" ? project.thumbnail : undefined,
-    featured,
-    archived: Boolean(text(project.metadata.ended)) || status?.toLowerCase() === "archived",
-    facts: [featured ? "Featured" : undefined, status, getProjectYears(project.metadata)].filter((fact): fact is string => Boolean(fact)),
-    tags: Array.isArray(project.metadata.tags) ? project.metadata.tags.filter(Boolean) : [],
-    links: getLinks(project),
-    sortDate: `${started} ${project.metadata.date ?? ""}`,
-  };
+function FeaturedCard({ project }: { project: ProjectItem }) {
+  return (
+    <article className={styles.card}>
+      <div className={styles.cardImage}>{project.image && <img src={project.image} alt="" />}</div>
+      <h3 className={styles.cardTitle}>
+        <Link href={`/projects/${project.slug}`}>
+          {project.logo && <img className={styles.titleLogo} src={project.logo} alt="" />}
+          {project.title}
+        </Link>
+      </h3>
+      {project.description && <p className={styles.cardSummary}>{project.description}</p>}
+      {project.links.length > 0 && (
+        <p className={styles.meta}>
+          {project.links.map(([label, url]) => (
+            <a key={label} href={url} target="_blank" rel="noreferrer">
+              {label} <span aria-hidden="true">↗</span>
+            </a>
+          ))}
+        </p>
+      )}
+    </article>
+  );
 }
 
 export default function ProjectsPage() {
-  const projects = sortProjectsForIndex(getProjects()).map(toItem);
+  const projects = getProjectItems();
+  const featured = projects.filter((project) => project.featured);
+  const others = projects.filter((project) => !project.featured);
+
   return (
     <main>
-      <ProjectsIndex projects={projects} />
+      <div className={ui.page}>
+        <ListHeader
+          title="Projects"
+          lede="Products, experiments, and developer tools built to make complex work easier to understand."
+        />
+
+        <section className={ui.section} aria-labelledby="featured-heading">
+          <h2 className={ui.sectionLabel} id="featured-heading">Featured</h2>
+          <div className={styles.cards}>
+            {featured.map((project) => (
+              <FeaturedCard key={project.slug} project={project} />
+            ))}
+            <Link className={styles.allCard} href="/projects/all">
+              <strong>All {projects.length} projects →</strong>
+              <span>Search, filter by technology, and sort.</span>
+            </Link>
+          </div>
+        </section>
+
+        <section className={ui.section} aria-labelledby="other-heading">
+          <h2 className={ui.sectionLabel} id="other-heading">
+            Other projects <span className={styles.otherCount}>{others.length}</span>
+          </h2>
+          <ul className={styles.compact}>
+            {others.map((project) => (
+              <li key={project.slug}>
+                <Link href={`/projects/${project.slug}`}>
+                  <strong>{project.title}</strong>
+                  {project.archived && <em>archived</em>}
+                  {project.description && <span>{project.description}</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </main>
   );
 }
