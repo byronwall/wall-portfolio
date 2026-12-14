@@ -11,8 +11,8 @@ import {
   SearchBox,
   Select,
   useUrlFilters,
-} from "../components/list-page";
-import styles from "./index.module.css";
+} from "../../components/list-page";
+import styles from "../index.module.css";
 
 export type ProjectItem = {
   slug: string;
@@ -67,12 +67,11 @@ function ProjectRow({ project, needle, eager }: { project: ProjectItem; needle: 
   );
 }
 
-function Facts({ project, hideFeatured }: { project: ProjectItem; hideFeatured?: boolean }) {
-  const facts = hideFeatured ? project.facts.filter((fact) => fact !== "Featured") : project.facts;
-  if (facts.length === 0) return null;
+function Facts({ project }: { project: ProjectItem }) {
+  if (project.facts.length === 0) return null;
   return (
     <p className={styles.facts}>
-      {facts.map((fact) => (
+      {project.facts.map((fact) => (
         <span key={fact} className={fact === "Featured" ? styles.featured : undefined}>{fact}</span>
       ))}
     </p>
@@ -90,29 +89,6 @@ function Meta({ project }: { project: ProjectItem }) {
         </a>
       ))}
     </p>
-  );
-}
-
-/** A featured project: label and title above its image. */
-function FeaturedPick({ project }: { project: ProjectItem }) {
-  const href = `/projects/${project.slug}`;
-  return (
-    <article className={styles.featuredPick}>
-      <div className={styles.copy}>
-        <Facts project={project} hideFeatured />
-        <h2 className={styles.featuredTitle}>
-          <Link href={href}>
-            {project.logo && <img className={styles.titleLogo} src={project.logo} alt="" />}
-            {project.title}
-          </Link>
-        </h2>
-        {project.description && <p className={styles.summary}>{project.description}</p>}
-      </div>
-      <Link className={styles.featuredImage} href={href} aria-hidden="true" tabIndex={-1}>
-        {project.image && <img src={project.image} alt="" />}
-      </Link>
-      <Meta project={project} />
-    </article>
   );
 }
 
@@ -141,16 +117,17 @@ export function ProjectsIndex({ projects }: { projects: ProjectItem[] }) {
   if (sort === "name") visible.sort((a, b) => a.title.localeCompare(b.title));
 
   const isFiltered = Boolean(needle || tag || status);
-  const showFeatured = !isFiltered && !sort;
-  const featured = showFeatured ? visible.filter((p) => p.featured) : [];
-  const rows = showFeatured ? visible.filter((p) => !p.featured) : visible;
   const sortLabel = sort === "newest" ? "newest first" : sort === "name" ? "by name" : "featured and current work first";
 
   return (
     <div className={ui.page}>
       <ListHeader
-        title="Projects"
-        lede="Products, experiments, and developer tools built to make complex work easier to understand."
+        title="All projects"
+        lede={
+          <>
+            Every project, including experiments and archived work. <Link href="/projects">Featured projects →</Link>
+          </>
+        }
       />
 
       <div className={ui.controls}>
@@ -190,17 +167,6 @@ export function ProjectsIndex({ projects }: { projects: ProjectItem[] }) {
         </div>
       </div>
 
-      {featured.length > 0 && (
-        <section className={ui.section} aria-labelledby="featured-heading">
-          <h2 className={ui.sectionLabel} id="featured-heading">Featured</h2>
-          <div className={styles.featuredGrid}>
-            {featured.map((project) => (
-              <FeaturedPick key={project.slug} project={project} />
-            ))}
-          </div>
-        </section>
-      )}
-
       <p className={ui.resultLine} aria-live="polite">
         {isFiltered ? (
           <>
@@ -217,7 +183,7 @@ export function ProjectsIndex({ projects }: { projects: ProjectItem[] }) {
       {visible.length === 0 && <p className={ui.empty}>No projects match. Try a shorter search or clear the filters.</p>}
 
       <ul className={styles.rows}>
-        {rows.map((project, i) => (
+        {visible.map((project, i) => (
           <li key={project.slug}>
             <ProjectRow project={project} needle={needle} eager={i < 3} />
           </li>
