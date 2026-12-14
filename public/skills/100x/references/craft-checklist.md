@@ -28,9 +28,9 @@ Inspect each zoomed region against this list. Each item describes something you 
 
 ## States
 
-- Every interactive element has hover and pressed states plus a visible `:focus-visible` style, and the cursor matches what it does.
+- **Gate:** every interactive element (button, link, clickable row, tile, toggle, chip, tab, menu item, icon button) has a visible hover, a pressed state, a `:focus-visible` ring, and the pointer cursor or an action cursor. Run `node ~/.agents/skills/byron-ui-taste/scripts/audit-states.mjs <url>`; it must exit 0, with each "NOT CHECKED" group opened by `--open` and run again. Each miss is an S1, because the UI is not complete without these states. Controls that appear on row hover also show on keyboard focus and on touch screens.
 - Empty states say what goes here and offer the one action that fills it.
-- Loading reserves the final layout with skeletons or fixed heights, so nothing jumps when data arrives.
+- **Gate: no layout shift.** Nothing moves or resizes when data arrives, a filter or toggle changes counts, a control's label changes, a badge or icon appears, a row is hovered or expanded, or a scrollbar appears. Measure element boxes before and after each interaction; any move over 0.5px is an S1. Loading reserves the final layout with skeletons or fixed heights.
 - Error states say what happened and what to do, sit next to the cause, and clear once it's fixed.
 - Disabled controls explain why on hover, or are hidden if they're never usable in that context.
 - Extreme data holds up: 0 items, 1 item, 10k items, 200-character names, and negative, null, or huge values.
@@ -39,6 +39,7 @@ Inspect each zoomed region against this list. Each item describes something you 
 
 - Hover cards and tooltips appear in about 150–300 ms, sit next to the trigger, and never cover the thing being read.
 - Transitions run on specific properties for about 120–200 ms and respect reduced motion. Nothing animates its layout on load.
+- Page changes do not flash: panes that change size between pages grow or shrink into place (view transitions), Back and Forward included, and a click changes the screen in about 100 ms.
 - Keyboard: a logical tab order, Esc closes the top layer, Enter confirms, arrow keys move through lists and tables, and shortcuts are shown in hints.
 - Click targets are at least 24 px (44 px on touch). Hit areas aren't smaller than the visible control.
 - A copy action confirms with a subtle animation in place. Destructive actions offer undo or a confirmation that names the item.

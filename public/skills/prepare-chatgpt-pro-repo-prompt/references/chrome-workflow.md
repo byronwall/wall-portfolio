@@ -2,7 +2,7 @@
 
 Use this reference for Pro submission, follow-up, and collection on Byron's Mac.
 Use Google Chrome's existing signed-in profile unless Byron requests another browser.
-The profile observed on 2026-10-12 was **Byron (byroni.us)**. Verify the current profile; do not hard-code a profile directory.
+Verify the current profile; do not hard-code a profile directory.
 
 The steps are the same for both agents. Only the tools differ:
 
@@ -38,6 +38,9 @@ Load the tools in one `ToolSearch` call: `tabs_context_mcp`, `navigate`, `comput
 Use `browser_batch` for each predictable run of steps (click, type, zoom).
 
 ### Check and collect
+
+- Collect the moment the run ends. A file link is tied to the message that created it and stops working within minutes: on 2026-11-24 every link returned `404 File not available` about 6 minutes after the final message, while the files still existed in Pro's sandbox. Check every 5 minutes near the expected end, download first, and always save the chat text, which never expires.
+- If the links already fail, ask Pro in the same chat to re-link the files in a new message, and download from that message at once. Don't ask it to redo the work.
 
 - The tab group from submission is usually gone by the next check. Call `navigate` with the URL and no `tabId`: it makes a new tab group. Close the tab with `tabs_close_mcp` when done.
 - Wait about 4 seconds, then take a screenshot. A square Stop button in the composer or progress lines ("Edited a file", "Read files") mean it is still running. Don't rely on DOM selectors such as `data-testid` or `data-message-author-role`; on 2026-10-28 they matched nothing.

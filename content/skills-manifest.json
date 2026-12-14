@@ -1,80 +1,80 @@
 {
   "100x": {
-    "revisions": 3,
+    "revisions": 8,
     "first": "2026-10-16",
-    "last": "2026-11-02",
-    "lines": 98
+    "last": "2026-12-05",
+    "lines": 101
   },
   "10x": {
-    "revisions": 5,
+    "revisions": 10,
     "first": "2026-10-16",
-    "last": "2026-10-26",
-    "lines": 120
+    "last": "2026-12-05",
+    "lines": 124
   },
   "analyze-codex-threads": {
-    "revisions": 1,
+    "revisions": 2,
     "first": "2026-09-11",
-    "last": "2026-09-11",
+    "last": "2026-12-05",
     "lines": 150
   },
+  "break-it": {
+    "revisions": 22,
+    "first": "2026-11-20",
+    "last": "2026-12-11",
+    "lines": 175
+  },
   "byron-ui-taste": {
-    "revisions": 13,
+    "revisions": 32,
     "first": "2026-10-14",
-    "last": "2026-11-19",
-    "lines": 153
+    "last": "2026-12-10",
+    "lines": 326
   },
   "consider-contrast": {
-    "revisions": 1,
+    "revisions": 2,
     "first": "2026-09-11",
-    "last": "2026-09-11",
+    "last": "2026-12-05",
     "lines": 70
   },
   "context-recorder-breakdown": {
     "revisions": 5,
     "first": "2026-11-03",
-    "last": "2026-11-19",
-    "lines": 72
+    "last": "2026-12-05",
+    "lines": 74
   },
   "diagram-led-technical-brief": {
-    "revisions": 3,
+    "revisions": 4,
     "first": "2026-10-14",
-    "last": "2026-11-17",
+    "last": "2026-12-05",
     "lines": 323
   },
   "prepare-chatgpt-pro-repo-prompt": {
-    "revisions": 5,
+    "revisions": 8,
     "first": "2026-09-11",
-    "last": "2026-10-28",
-    "lines": 88
+    "last": "2026-12-05",
+    "lines": 89
+  },
+  "prototype-run": {
+    "revisions": 10,
+    "first": "2026-11-30",
+    "last": "2026-12-09",
+    "lines": 222
   },
   "queued-orchestrator": {
-    "revisions": 6,
+    "revisions": 8,
     "first": "2026-10-21",
-    "last": "2026-11-12",
-    "lines": 244
+    "last": "2026-12-05",
+    "lines": 247
   },
   "retro": {
-    "revisions": 6,
+    "revisions": 12,
     "first": "2026-10-21",
-    "last": "2026-11-17",
-    "lines": 88
+    "last": "2026-12-10",
+    "lines": 93
   },
   "software-design-sleuth-full": {
-    "revisions": 9,
+    "revisions": 11,
     "first": "2026-09-11",
-    "last": "2026-11-19",
+    "last": "2026-12-05",
     "lines": 394
-  },
-  "solid-ssr-change-safety": {
-    "revisions": 1,
-    "first": "2026-09-11",
-    "last": "2026-09-11",
-    "lines": 83
-  },
-  "solid-ssr-hydration-debug-playbook": {
-    "revisions": 1,
-    "first": "2026-09-11",
-    "last": "2026-09-11",
-    "lines": 94
   }
 }

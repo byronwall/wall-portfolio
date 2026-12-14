@@ -1,0 +1,30 @@
+---
+title: Break It
+skills: [break-it]
+category: Build
+summary: A pass that tries to break a change on purpose, spends the effort where a real person would get hurt, and writes up what held and what broke.
+order: 10
+---
+
+## What it does
+
+Poking at edge cases finds a lot of breakages that no one will ever hit. This skill makes the agent triage first. Each candidate is a story: who does what, which defenses have a hole, and what that person sees when it goes wrong. The ones close enough to harm get reproduced. The rest are written down as accepted risk.
+
+It is also the basis of every review I run on core logic: analysis, merging data, concurrency, caching, or two code paths that must agree.
+
+## How it works
+
+1. **Inspect.** Walk outward from the change until there is a real entry point on one side and an output someone can observe on the other.
+2. **Triage.** For each candidate, list the holes, say how often each one happens, and name the harm, from cosmetic to data loss.
+3. **Test** the close ones at the real entry point: a click in the running app, a request to a running server, the real CLI.
+4. **Verify** each break against the base, to separate what this change introduced from what was already there.
+5. **Explain** with diagrams: one for the boundary, and one for each serious break.
+6. **Summarize** with a fix list first.
+
+A result of "held" only counts when the same probe fails with the defense removed. A probe that can't fail proves nothing.
+
+## It's working if
+
+- The verdict says in ten seconds whether anything matters.
+- Every break names who hits it and what they see.
+- Only the fix list blocks the merge.

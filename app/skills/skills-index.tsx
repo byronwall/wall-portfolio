@@ -75,7 +75,7 @@ export function SkillsIndex({
         lede={
           <>
             The agent skills I use the most, in the order a piece of work uses them: plan, build, then learn from the run.
-            Each page shows real output, and you can read every file. They all live in{" "}
+            Most pages show real output, and you can read every file. They all live in{" "}
             <a href="https://github.com/byronwall/.agents" target="_blank" rel="noreferrer">
               byronwall/.agents
             </a>

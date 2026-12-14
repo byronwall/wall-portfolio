@@ -3,9 +3,9 @@ title: Byron UI Taste
 skills: [byron-ui-taste]
 category: Build
 summary: The UI corrections I keep making, written down once, so agents apply them before I have to say it again.
-pick: 3
+pick: 4
 why: Locks in my UI preferences, so agents apply them before I have to ask again.
-order: 8
+order: 9
 image: /images/skills/ui-taste-signal-popover.jpg
 ---
 
@@ -15,14 +15,20 @@ Every rule in this skill is a correction I gave an agent more than once. Too muc
 
 Other UI skills ([10x](/skills/10x), [100x](/skills/100x)) read it first. It shows up a lot.
 
-## A few of the rules
+## Ten hard rules
 
-- **Dense by default.** "Over-padded" and "too cardy" are my most common complaints. Tighten before you add.
-- **Zero layout shift.** Results arriving, a toast, or a copy confirmation must not move other content.
-- **Links are colored text.** Same weight as body text, no underline, one shared hover.
-- **Show full text in lists.** Truncate only inline references, and back each one with a hover card that adds information.
-- **Remove low-value things** instead of restyling them.
-- **Diagrams** get soft, low-chroma fills, and saturated color only on the data.
+They come first, and a miss is a defect, not a preference.
+
+- **Nothing moves when I interact.** A filter, a toast, or a new count must not shift anything else.
+- **Dense by default.** "Over-padded" and "too cardy" are my most common complaints.
+- **Summary first, detail one step away.** Show the few items that matter, ranked.
+- **Every number is true for what is on screen.**
+- **I can read state and order at a glance.**
+- **One thing, one look.** The same entity renders through one shared component.
+- **Keep my place.** A link lands on the exact section, and a refresh keeps the selection.
+- **Every control shows its states:** hover, pressed, focus ring, and pointer.
+- **A click answers in about 100ms.**
+- **Clean structure and type.**
 
 ## What it made
 
@@ -34,7 +40,9 @@ Other UI skills ([10x](/skills/10x), [100x](/skills/100x)) read it first. It sho
 
 ## How it works
 
-It is mostly a rule list, grouped by density, borders, layout stability, links, truncation, hierarchy, and controls. It also has a small control-states CSS layer to copy and an audit script that captures every control at rest, hover, focus, and pressed without changing any data.
+Below the hard rules is the detail: borders and color, links, truncation, hover cards, detail panes, control states, diagrams. Each rule says why, usually with the thing I said when an agent broke it.
+
+It also ships two audit scripts. `audit-states.mjs` hovers every control with the real mouse and fails when a state is missing, so "every control shows its states" is a check and not an opinion.
 
 ## It's working if
 

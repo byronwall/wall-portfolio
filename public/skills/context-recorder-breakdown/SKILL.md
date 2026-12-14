@@ -1,6 +1,6 @@
 ---
 name: context-recorder-breakdown
-description: Break down a Context Recorder session (a folder under ~/Movies/ContextRecorder/ with recording.mp4, marks, transcript, browser events and saved MHTML pages) into actionable output — an exhaustive categorized feedback list, fix-now changes plus a future-ideas doc, intent documents, or one tracker issue with annotated images. One command (`recorder.py prep`) builds an evidence pack — a ledger of every sentence and mark with the on-screen dialog text, browser errors and, when telemetry is configured, the spans and errors from that moment, plus the deployed revision, code anchors for what Byron pointed at, and the mark images — and `recorder.py check` proves every comment and mark was covered. Use when Byron gives a ContextRecorder path ("Path = …/ContextRecorder/2026-…", "I recorded a session", "process my voiceover", "usability run", "walkthrough feedback") or a context-recorder-cloud link.
+description: "Break down a Context Recorder session (~/Movies/ContextRecorder/) into a categorized feedback list, fixes plus future ideas, intent docs, or one tracker issue. Use for a ContextRecorder path, \"I recorded a session\", \"process my voiceover\", \"usability run\", \"walkthrough feedback\"."
 ---
 
 # Context Recorder breakdown
@@ -41,12 +41,14 @@ Spot tools: `recorder.py frame SESSION 2:11 [--burst 2] -o DIR` pulls frames fro
 5. Fold in other feedback if Byron asked for it (teammates' PR reviews, chat threads, tracker comments). Dedupe it against his items and credit each source.
 6. Run `check` until it exits 0, then write the output from the filled ledger. End with the coverage line `check` printed.
 
-For sessions over ~15 minutes, split the ledger's blocks among subagents. Give each the pack path and its block range, and have it fill only those `Items:` sections. You merge, dedupe and run `check`.
+For sessions over ~40 minutes or 60 marks, split the ledger's blocks among subagents; one agent covered a 22-minute, 38-mark recording in five minutes. Give each the pack path and its block range, and have it fill only those `Items:` sections. You merge, dedupe and run `check`.
 
 ## Output shapes
 
 - **Exhaustive feedback list** (usability run): numbered items grouped as broken, polish, unfinished, stop doing, start doing, found in telemetry, telemetry gaps, and what worked (keep these working). Each item: a bold one-line problem, one or two sentences of detail and cause, the offsets, image links, the source credit, and any existing PR or issue that already covers it.
-- **Fix now + future ideas** (feedback on work in progress): implement the actionable items in the target repo, and collect the forward-looking ones in one future-ideas doc. Cite marks as `R<MMDD>-NNN @m:ss`.
+- **Fix now + future ideas** (feedback on work in progress): implement the actionable items in the target repo, and collect the forward-looking ones in one future-ideas doc. Cite marks as `R<MMDD>-NNN @m:ss`. Before building, show the decisions and clarifications the recording raises in one list and wait for answers; when Byron says not to ask, take the recommended option for each and say which you took. Keep the existing UI elements: fix in place and don't replace or redesign controls the feedback didn't mention. When the recording reviews a prototype (a "Wave" or `prototype-run` build), run that skill's Phase 10 feedback round rather than this shape alone.
+  - **Asks are never quiet future ideas.** Anything Byron asks for or says is missing ("I want…", "what's missing is…", a ledger item tagged start doing) becomes a fix-now item or a decision with a recommendation. Future ideas hold only what he framed as later. If you move an ask there, say so in the decisions list.
+  - **Recommendations start from the intent.** Read the task's Intent section (or intent brief) before writing decisions, and quote the intent line each recommended option rests on. When an ask needs a surface no mockup shows, recommend it as a change to the closest praised mockup or existing view, never a new layout read literally from a passing phrase, and say it gets one quick mockup (`ui-mockups`) before it is built.
 - **Intent documents:** pass the filled ledger to `software-design-sleuth-full` as a raw source.
 - **One issue** (the tracker skill named in `notes.md`, if any): a standalone body with no local paths or task IDs, and only the most useful images, each annotated:
 

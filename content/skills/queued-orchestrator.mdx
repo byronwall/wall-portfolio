@@ -25,7 +25,7 @@ At the end, the orchestrator assembles every branch into one stack of pull reque
 
 1. **Ground and decide.** The orchestrator reads just enough code to name files and root causes. Workers get facts, not "go investigate."
 2. **Split by file ownership.** Draw the work as a dependency graph. Each worker gets the files it owns and a list of files it must not touch.
-3. **Launch** independent workers in parallel with a full brief: the change, owned files, which skills apply, how to verify, and "commit as you go, don't push."
+3. **Launch** independent workers in parallel, each on a model that fits its task, with a full brief: the change, owned files, which skills apply, how to verify, and "commit as you go, don't push."
 4. **Queue** dependent pieces. Start each one when its parent reports back.
 5. **Assemble** the branches into a stack, check each layer, and submit.
 

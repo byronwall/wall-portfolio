@@ -1,0 +1,31 @@
+---
+title: Prototype Run
+skills: [prototype-run]
+category: Build
+summary: Takes a UI idea from intent to a working, measured prototype. I answer questions, react to mockups, approve the shape, and record feedback. The rest runs unattended.
+order: 6
+uses: [software-design-sleuth, consider-contrast, byron-ui-taste, 10x, 100x, break-it, context-recorder-breakdown]
+---
+
+## What it does
+
+This is the playbook for taking a UI idea all the way to a prototype I can review. My part is small and fixed: name the scope, answer questions by voice-over, react to mockups by voice-over, approve the shape, and record feedback on the result.
+
+A run is several sessions, never one. The thread that gets my request coordinates and does no major work itself. Each prototype gets its own design session, and each milestone gets its own build session.
+
+## The phases
+
+1. **Questions** with the [sleuth](/skills/software-design-sleuth), written up as an intent brief.
+2. **Mockups** built inside the running app with its own components and data. First three to five different directions, then blends of the ones I keep.
+3. **Shape and plan**, with a written list of where the build stops. I approve it before anything is built.
+4. **Build**, milestone by milestone, against a fixture that lives in the repository. Each milestone is tested, evaled, reviewed, and proven in the browser.
+5. **Polish** with [10x](/skills/10x) and [100x](/skills/100x), then one draft PR per prototype.
+6. **Review.** An explainer page shows the mockups next to what got built. I record a walk-through, and [Context Recorder Breakdown](/skills/context-recorder-breakdown) turns it into fixes.
+
+A second pass with [Break It](/skills/break-it) runs when I ask for it.
+
+## It's working if
+
+- The built screen looks like the mockup I picked, or the task says why not.
+- I never have to type the same instruction twice.
+- Anyone can pull the branch and reproduce the prototype without my files or accounts.
