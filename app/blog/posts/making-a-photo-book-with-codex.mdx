@@ -1,0 +1,77 @@
+---
+title: Making a Shutterfly photo book with Codex
+publishedAt: 2026-12-17
+summary: 'This year I had Codex build a tool to help us pick the pictures for our annual family photo book and lay out the pages before we put them in Shutterfly.'
+type: tooling
+articleHero: false
+---
+
+Every year my wife and I put together a photo book in Shutterfly with pictures of the kids and the various things we did throughout the year. This year I wanted to spend a little more time on the layout and see if we could get a nicer book.
+
+I had Codex available to do quite a bit of the work. One of the first things I asked it to do was go through my photos for the year and pick out 100 or so that would be good to include in the book.
+
+My wife was going through her photos and doing basically the same thing. I figured we'd each have 100 to 120 pictures. I didn't have a particularly good feel for how many pictures we could actually put in the book. So I had Codex look at the last couple of books we'd done in Shutterfly.
+
+In 2024 we had 149 pictures on 34 pages. In 2025 we had 114 on 27 pages. Figure four pictures per page and a 36 page book and we could each have about 72 pictures.
+
+We ended up with 120 from me and 262 from my wife.
+
+## Laying out the book
+
+I had Codex add my 100 picks and another 20 runners-up to an album in Apple Photos. I also had it mark all 120 as favorites so I could see them alongside the pictures I'd already tagged throughout the year.
+
+While my wife was still picking pictures, I had Codex put together a few different layouts using just my photos. I wanted to be able to flip through an entire book and get a feel for what it would look like to have three pictures on a page vs. four or five.
+
+One of the things I liked about doing this in HTML was that I could have four complete versions of the same book. I could look at the pictures in chronological order, decide I wanted to group them by trips and seasons and have Codex lay out the whole book again. The GPS data on the photos was enough to figure out which ones went with which trip.
+
+I generally like very little text in these books. I'd like the pictures to make sense as a group when you open the book to any given page.
+
+## Picking pictures in the context of the book
+
+By the time we had both sets of photos, I had a slightly different idea of how I wanted to go about picking the pictures.
+
+Say my wife and I both took pictures of one of the kids on a boat. Looking through my photos, I pick mine. Looking through hers, she picks hers. Open the book and there's basically the same picture of the same kid on the same boat on facing pages.
+
+What I'd like to see at that point is the page with one of the pictures on it and the other picture available to swap in. I can make a pretty quick decision about which one I like better. It'd be nice if somebody had already gone through all 382 pictures and figured out which ones I ought to be comparing.
+
+So I had Codex do that and build a little UI for us to go through the book. It put 116 pictures in the book and had another 112 available as alternatives, already grouped by where they'd go. We could try a different picture in place and see how it looked with everything else on the two pages.
+
+![Our two sets of photos go through layout, review and a PDF proof. After revisions, 38 pages go to Shutterfly as whole-page JPEGs. Four pages and both covers use individual photos.](/images/posts/making-a-photo-book-with-codex/process.png)
+
+There were quite a few cases where the extent of the feedback I wanted to give was "I want this picture in the book." I didn't particularly care where it went or which picture came out to make room for it.
+
+We added a star for that. We also added a page called **Unpicked favs** so we could go through the rest of the pictures and pull any of those back into consideration.
+
+I tested this by starring one picture and asking Codex which one I'd starred. It couldn't tell me. I had an HTML file open in Chrome and I was going to have to export my picks for Codex to do anything with them. So we ended up with a little web server running on my Mac saving the changes to disk as we went.
+
+We spent some time on the cropping UI too. I could draw a rectangle on the original photo and drag it around. A lot of times all I wanted to do was take a little off the top or bottom of a picture. For that I wanted a horizontal line I could grab and drag down from the top of the picture.
+
+## Reviewing the PDF
+
+Once we'd gone through page 11, I had Codex take another pass at laying out just those pages and give us a PDF proof. We'd starred 13 pictures and cropped five. I wanted to see what the book looked like given that feedback before we went through the other 31 pages.
+
+We ended up with 36 stars between the two of us. Codex got all 36 into the book. We had pictures from each of the kids' birthday parties and devoted four pages to the professional family photos.
+
+My last change to the PDF was pretty simple.
+
+> On page 9, please remove the top left shot and go to 3 vertical panes that are side by side for the remaining. All else is good.
+
+## Getting the book into Shutterfly
+
+At this point we had an entire 11 × 14 photo book laid out, including the front and back covers. We still had to make the book in Shutterfly.
+
+I had Codex drive Chrome and start putting the book together. It uploaded the pictures and did the covers and the first page. One of the issues it ran into was that the three picture layouts in Shutterfly had different proportions than the ones we'd used. So we'd have to crop the pictures again to get them to fit.
+
+Given that we already knew exactly what we wanted page 9 to look like, we could just make one big image of page 9. The three pictures, the white space between them and the margins are all part of the image. Shutterfly gets one picture that takes up the entire page.
+
+We did that for 38 of the 42 pages. Each of those images was a 4,290 × 3,310 pixel JPEG. There's nothing else to lay out in Shutterfly. If I decide I want to swap out the middle picture on page 9, I have to do that in our tool and upload a new page 9.
+
+Shutterfly did zoom in on some of the images. Codex found the control to show the full image and went back through the book to check the pages. On page 9 you could tell pretty quickly if it was right by looking for the white space on either side of the three pictures.
+
+We ended up with 123 different photos in the book. Shutterfly showed 45 files in use.
+
+The book was $103.99 and I had one more thing for Codex to do before checkout.
+
+> Looks good, do a quick search for promo codes to apply
+
+At the time, [Shutterfly](https://www.shutterfly.com/deals/promotions_details/) had free economy shipping on orders of $99 or more with `SHIP99`.
