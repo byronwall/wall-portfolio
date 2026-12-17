@@ -1,0 +1,97 @@
+---
+title: "Rebuilding Home Assistant with Codex and one SD card"
+publishedAt: 2026-12-16
+summary: 'I moved an SD card from a Raspberry Pi to my Mac and back. Codex did the 64-bit install. We skipped the restore and then needed the backup for two camera passwords.'
+image: "/images/posts/rebuilding-home-assistant-with-codex/rebuild.png"
+type: reflection
+articleHero: false
+---
+
+I got an email from Nabu Casa that I needed to update Home Assistant. By the time we got around to doing the update, my instructions to Codex were pretty simple.
+
+> Yep, go ahead and erase the SD card, write the new image, and verify it. Let me know when I can pull it out.
+
+I took the card out of a Raspberry Pi and put it in my Mac. A few minutes later I took it out of the Mac, put it back in the Pi and turned it on.
+
+Those were about the only two "real" steps I had to do to get a new 64-bit installation of Home Assistant running. I still had to approve the erase, sign in to things and tell Codex what I wanted working. I didn't have to know which image to download, how to write it to the card or how to configure any of the devices on the other end.
+
+We did the whole install without restoring a backup. There's a pretty important qualification to that. We ended up needing the backup to get the cameras working.
+
+## How much of my Home Assistant installation do I want?
+
+The email said I needed Home Assistant Core 2026.12.2 or later. Codex opened my installation in Chrome and found I was running 2025.9.4. If I installed the latest update Home Assistant offered me, I'd be on 2025.11.3.
+
+So I could do the update and still need to do the update.
+
+I had a Raspberry Pi 3 running a 32-bit installation. The Pi could run the 64-bit version. I didn't have a spare SD card to put it on. As soon as we wrote the new image, I lost the option of sticking the old card back in.
+
+At that point I had a much smaller question. What would it take to be able to open the garage door from my phone and see the two cameras? I could deal with the rest of the ESPHome devices later.
+
+![The rebuild starts with the 32-bit update limit. I move the card to the Mac and back. After first boot, the garage reconnects directly and the cameras need credentials from the backup. Both paths lead to the dashboard and phone test.](/images/posts/rebuilding-home-assistant-with-codex/rebuild.png)
+
+## Where does the garage door opener live?
+
+If I push a button on my phone, something has to close a relay for half a second and then open it again. If that timing is in an automation on the Pi, I need to save the automation and put it back. If it's on the little board wired to the opener, I can erase the Pi and the board still knows how to push the button.
+
+Codex read the ESPHome configuration. The ESP8266 on the opener handled the 500-millisecond pulse. We could reconnect Home Assistant to the board and recreate the iPhone action that operated the switch. We didn't have to compile anything or put new firmware on the board.
+
+I had Codex save all six ESPHome device configurations and the secrets file on my Mac anyway. It checked that the three references to secrets in the YAML files resolved.
+
+The cameras looked even easier. Each had a URL for a still image and another for an MJPEG stream. The two cameras used different paths for the still image, so it was useful to have the exact settings. I asked Codex to pull the usernames and passwords out of Home Assistant and save them with the URLs.
+
+It told me it had.
+
+## What happened while the card was in my Mac
+
+I told Codex the card was connected. It identified the 15.5 GB card, downloaded Home Assistant OS 18.5 for the 64-bit Pi 3 and checked the image checksums. It opened Raspberry Pi Imager on my Mac and used the image it had downloaded.
+
+![Raspberry Pi Imager showing Use custom, the option to select a downloaded image.](/images/posts/rebuilding-home-assistant-with-codex/choose.jpg)
+
+It got all the way to the Write screen and stopped to ask if it could erase the card. That's where I sent the message at the top of this post.
+
+![Raspberry Pi Imager opening the drive to write the new Home Assistant OS image.](/images/posts/rebuilding-home-assistant-with-codex/write.jpg)
+
+The Mac needed permission to write to the card. Codex watched Imager write the image, read it back, verify it and eject the card. I got a message that I could pull it out.
+
+I put it back in the Pi and told Codex it was powered up. It connected over the local network and checked which version of Core actually came up. It was 2026.12.2. I created the owner account in the welcome screens and we were back to configuring Home Assistant.
+
+The garage door opener was right where we'd left it. So were both cameras.
+
+## What could have gone better
+
+Here's what Codex had saved for the username and password on each camera.
+
+```json
+{
+  "username": "<redacted>",
+  "password": "<redacted>"
+}
+```
+
+Home Assistant had removed the credentials from the data it returned. Codex saved the replacement text. It even reported that it had rechecked the credentials before asking me to erase the card.
+
+I had a working installation that could show me both cameras when I asked for those passwords. By the time we tried to use them, I'd erased it.
+
+At one point the proposed next step was to go get a camera, connect it to the router with an Ethernet cable and factory reset it. Then do the other one. That was going to add quite a bit to my two steps.
+
+I asked Codex to pull up Nabu Casa so I could sign in and see if there was a backup. There was an 80 MB backup of the old installation from that day. Chrome wouldn't let Codex download it, so I clicked Download.
+
+Codex used the original encryption key to open the archive locally on my Mac. It pulled out the two camera logins and updated the local file. The new Home Assistant installation stayed in place.
+
+Then it did exactly what I wish it had done before we wiped the card. It used the recovered credentials to get a still image and open a live stream from each camera. All four worked. We added the cameras back to Home Assistant and checked both feeds at 640 by 480. I never touched either camera.
+
+## The check I'd ask for next time
+
+Say I have the old dashboard open in one tab and a file with both passwords in another. I can see live video. I can see a value in every field in the file. Can I take that file to a different computer and get video out of the camera?
+
+That's the part I'd make Codex demonstrate before it even opens Imager.
+
+> Read the camera settings back from the file you saved. Start a new connection to each camera without using Home Assistant or an existing browser login. Get a snapshot and read frames from the live stream. Tell me which of the four checks passed. Leave the card alone if any fail.
+
+I'd also download the backup and have Codex open it with the key while the old installation was still running. We had both pieces this time. We found out they worked together after we needed them.
+
+## Back on my phone
+
+Codex rebuilt the dashboard, put the cameras on it and added the temperature and air quality readings. I signed in to Nabu Casa on the new installation. Codex got remote access working again and checked that the external address brought up the login page.
+
+I got the iPhone connected and operated the garage door. The button gave me a confirmation prompt. I asked Codex to get rid of the prompt and make the button bigger. Now the first thing I see when I open Home Assistant on my phone is a full-width button above the cameras. I tap it once to operate the door.
