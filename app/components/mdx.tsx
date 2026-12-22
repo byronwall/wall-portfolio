@@ -20,6 +20,7 @@ import { GraphLayoutExplorer } from 'app/blog/components/graph-layout-explorer'
 import { AgreementWaffle, VariantRanker } from 'app/blog/components/variant-ranker'
 import { VaultwardenUpdatePath } from 'app/blog/components/vaultwarden-update-path'
 import { DiagramReviewSkillSource } from 'app/blog/components/diagram-review-skill-source'
+import { SoccerJourney } from 'app/blog/components/soccer-journey'
 import { DateTableEmbed } from 'app/blog/components/date-table-embed'
 import { TweetEmbed } from 'app/blog/components/tweet-embed'
 import { RtlPitfall, TruncationExplorer } from 'app/blog/components/middle-truncation-explorer'
@@ -153,6 +154,7 @@ function createHeading(level) {
 }
 
 let components = {
+  SoccerJourney,
   h1: createHeading(1),
   h2: createHeading(2),
   h3: createHeading(3),
