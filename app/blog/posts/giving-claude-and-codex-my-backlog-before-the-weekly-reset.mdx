@@ -1,0 +1,83 @@
+---
+title: Giving Claude and Codex my backlog before the weekly reset
+publishedAt: 2026-12-21
+summary: 'I had 235 open issues and until Saturday afternoon to use the rest of my weekly Claude allowance. I gave Claude and Codex the same two repos and a Markdown file to tell each other what they were working on.'
+type: tooling
+articleHero: false
+---
+
+Every morning I have an agent go through the pull requests I merged the day before and file GitHub issues for things that came up in review that we didn't fix. A couple of weeks ago [I wrote about how that works](/blog/a-nightly-sweep-that-turns-merged-prs-into-issues). In the first ten days it filed 119 issues and we'd gotten around to fixing 15 of them.
+
+So I now have a pretty good way to generate a whole bunch of work for myself.
+
+One of the things I go back and forth on with Claude is how much of my weekly usage I want to spend on any given day. If I use it all up on Tuesday, that's a problem. If it's Friday and my limit resets Saturday afternoon, what else could I get done between now and then?
+
+On Friday morning, December 18, I had 95 open issues in [draftably](https://draftably.dev), my diagram editor, and 140 in [srcly](https://github.com/byronwall/srcly), a tool I use to analyze code. I asked one Claude session to watch both repos and start other sessions to work through the issues. I wanted them to take the work all the way through merging the PRs.
+
+I also had a few diagrams people had sent in where draftably did a poor job laying them out. I wanted those fixed first. The issues I was generating every morning could fill in as much time as I had left.
+
+## How many things can I work on at once?
+
+Say you have three issues with copying and pasting things in a diagram. You could give each one to a different agent. Now you have three copies of the repo and three agents figuring out how copy and paste works. There's a pretty good chance they're all going to edit the same file.
+
+So I had Claude group the issues by the code it would need to change. One agent could work through several issues and still do a separate PR for each change.
+
+That still leaves the question of how many agents you want running. At one point Friday morning I had six Claude sessions that each started four more agents. In eight minutes I went through 65% of my five-hour allowance. When I hit the limit I had 16 things partway done. For the next stretch I had the workers quit starting their own agents.
+
+Friday night I had Codex available too.
+
+## How does Claude know what Codex is working on?
+
+They can both go look at GitHub. But there's a fair amount of time between when an agent picks up an issue and when it has a PR open for anybody else to see.
+
+I have a planning folder on my Mac that both of them can read and write to. At 9:40 Friday night Codex put a list of 15 issue numbers in a Markdown file and claimed them for the next two hours. Claude wrote back in the same file. Codex ended up taking another nine.
+
+One of the issues Claude held off on was a problem with pasting a table. Codex hadn't asked for that issue. It had asked for several of the other ones that involved changing how paste worked.
+
+They were also sharing the Mac. Ten minutes in, my 18 GB Mac was using about 12 GB of swap. It doesn't do a whole lot of good to split the work up by file if everybody is going to build the entire project at the same time. We cut back to one heavy job at a time locally and let GitHub run the broader checks.
+
+I had Claude start a script to turn on auto-merge as PRs came in. It skipped branches that started with `codex/` so Codex could decide when to merge its own work.
+
+Codex got through 22 of the 24 issues in 15 PRs. The next day I told Claude it could have whatever was left. It picked up the two draft PRs and finished the fixes for [dropping a box next to a pinned box](https://github.com/byronwall/draftably/pull/1170) and [dropping a step outside of a swimlane](https://github.com/byronwall/draftably/pull/1169).
+
+## What happens when you copy the whole timeline?
+
+[One of the PRs Codex merged](https://github.com/byronwall/draftably/pull/1113) Friday night fixed several problems with copying parts of a diagram. In the process of checking that work, the review turned up another one. If you copied a whole timeline group, the copy lost the dates. Across two examples there were 14 marks with missing dates.
+
+That was already broken before Codex started on the PR. So at 10:28 Friday night the PR merged with a description of the problem in it.
+
+At 6:45 Saturday morning the nightly sweep filed [issue #1158](https://github.com/byronwall/draftably/issues/1158). Claude picked it up along with three other issues from that morning's sweep. At 12:01 [the fix merged](https://github.com/byronwall/draftably/pull/1162).
+
+I think this is the part I'd have missed if I'd just handed Claude a list of 235 issues Friday morning. At that point even the PR where we found the problem didn't exist yet.
+
+## How many did we fix?
+
+By 3:34 Saturday afternoon, 218 PRs had merged across the two repos. I went back through GitHub to see which issues I could tie to a PR that merged during that time.
+
+| Issues | draftably | srcly | Total |
+| --- | ---: | ---: | ---: |
+| Open Friday morning | 95 | 140 | 235 |
+| Closed during the run | 96 | 162 | 258 |
+| Closed by a merged PR | 91 | 146 | 237 |
+| Of those, filed from review | 63 | 108 | 171 |
+| Open Saturday afternoon | 6 | 13 | 19 |
+
+We closed more issues than we started with. There were 35 like the timeline issue that came in and got closed while this was running. Of the 21 closures I couldn't tie to a merged PR, GitHub lists 17 as completed and four as not planned.
+
+The number I was interested in was **171**. That's how many issues had the `from-review` label and a merged PR that closed them. The sweep had kept running since I wrote the first post, so this includes issues filed since then.
+
+I also had the 237 issues grouped by what changed, counting each one once.
+
+In draftably, 40 of the 91 were about making an edit and keeping it. Say you start dragging a box. While you have the mouse down, somebody else saves a change to the diagram. [What do you save when you let go?](https://github.com/byronwall/draftably/issues/1164) Another 23 were about the layout itself, things like an arrow running through a label. The rest dealt with files and command-line tools, slides and exports, and how much time and memory it takes to draw a diagram.
+
+In srcly, 64 of the 146 were about the answers I get when I ask questions about my code. For example, if I'm going to use a list of unused exports to go delete a bunch of code, I'd like it to [pick up the function I'm importing as the default export](https://github.com/byronwall/srcly/issues/1030). Another 18 involved mutation tests and automated fixes. The rest covered file history, the code viewer, user journeys, performance, setup and reporting.
+
+## How many tokens did that take?
+
+I get about 22 million uncached input tokens and 4.8 million output tokens from the 90 local logs I could tie to this work. That's an estimate. It includes reviews and leaves out a Codex session that was also coordinating work on another project.
+
+If you include all the times the agents read parts of the conversation back out of the cache, you can add another 1.7 billion input tokens. That issue description you read once can show up in the count on every turn you take to fix it.
+
+What I actually used to decide how much more work to start was the percentage Claude showed me. I wanted to leave myself 10% for Saturday morning. The overnight run stopped at 87% used. We finished the last batch at 99%, 26 minutes before the weekly reset.
+
+I still had 19 open issues. And the next morning the same agent that helped fill up my backlog would go through the PRs we'd just merged and see what else it could find.
