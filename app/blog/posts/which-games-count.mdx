@@ -1,0 +1,104 @@
+---
+title: Which games count?
+publishedAt: 2026-12-22
+summary: 'I can get a rotation for the first indoor soccer game with one click. Why is it giving a girl credit for the minutes she played in the fall? A walk through user journeys in srcly.'
+project: srcly
+type: feature
+layout: interactive
+---
+
+I built an application to help me coach my daughter’s soccer team. A good bit of what it does is replace an Excel spreadsheet.
+
+The other coach had a template with a sheet for each game. Each girl had a row and every seven minutes you moved over a column. Say you’re playing left forward for the first seven minutes. You might play left mid the next seven and then come out for a while.
+
+That arrangement is pretty handy if a girl comes up and asks me where she’s playing. During the game I’m much more likely to want to know who’s supposed to be playing left forward. I’d rather have the positions down the side and the girls’ names in the cells. Same data either way.
+
+We played seven at a time, four 14-minute quarters. So you have eight opportunities to put seven girls on the field. If 11 girls show up, you have 56 slots to split 11 ways. Give everybody five and you have one left over.
+
+Who gets the extra seven minutes? For any one game I don’t know that I care all that much. Over the course of a season I’d like to know if I keep giving them to the same girl. And you can do the same thing with positions. You can give everybody equal playing time and have one girl play defense the entire season.
+
+The application will take a first pass at the schedule for me. I can look at it and say, well, I’ve got my two better forwards playing together and then they’re both sitting out. I’d like to split them up. I can move a few girls around and print it.
+
+I can also pull it up on my phone. We had at least one game in the rain where trying to do that was pretty terrible. I still want to be able to print it.
+
+## What do you do for the first indoor game?
+
+Some of the girls who played in the fall are going to play indoor. Some aren’t. There are a few new girls. I’d like to keep all the work I did setting up the team in the fall.
+
+When the application makes the schedule for the last game of the fall, I want it to look at every game we’ve published a schedule for. How many of those games should it look at for the first game of the winter?
+
+None of them.
+
+I have another project called [srcly](https://github.com/byronwall/srcly) that I use to look at code. One of the things you can do in it now is draw a map of an application. Here’s a version of the map for the soccer app, Coach Companion.
+
+<SoccerJourney>
+
+Each box is a screen or part of a screen. A line tells you what you can click to get from one to the other. I can have the agent draw all of that from the code. But I still have to tell it what I’m trying to do.
+
+Say I <a href="#journey" data-cue="fall" data-mode="graph" data-path="start_winter_season-1" data-step="1" aria-controls="journey">use the file I had in the fall</a>. Under the team name it says “Fall 2026.” I’d like that to say “Winter Indoor.” I’d also like to keep the fall schedules.
+
+The first thing I do is go to the roster and <a href="#journey" data-cue="active" data-mode="steps" data-path="start_winter_season-1" data-step="1" aria-controls="journey">turn off Active</a> for the girls who aren’t playing indoor. That’s a little odd. I want them back in the spring.
+
+I can <a href="#journey" data-cue="player" data-mode="steps" data-path="start_winter_season-1" data-step="2" aria-controls="journey">add a new girl</a>. She now has an availability of “unknown” for every game we played in the fall.
+
+So I’ve got the right list of girls. I can <a href="#journey" data-cue="game" data-mode="steps" data-path="start_winter_season-1" data-step="3" aria-controls="journey">add a game</a>. It shows up right below the last game of the fall.
+
+I can click <a href="#journey" data-cue="generate" data-mode="steps" data-path="start_winter_season-1" data-step="4" aria-controls="journey">Generate</a>. I get a schedule.
+
+If you look at the code that generates the schedule, it goes through the games in the file and gets the IDs of the ones that start before this game. Then it gets the assignments from the published schedules for those games. Those are the minutes it has to work with.
+
+That’s a perfectly reasonable way to calculate the minutes for the season as long as you only have one season in the file.
+
+## How likely are you to get there?
+
+One of the things I added to the map was an estimate at each step of how likely somebody was to pick the right thing. I wanted the agent writing the map to tell me why it picked the number.
+
+For example, the estimate for <a href="#journey" data-cue="estimate" data-mode="steps" data-path="start_winter_season-1" data-step="1" aria-controls="journey">turning off Active is 70%</a>. I have no idea whether seven out of ten coaches would do that. I can do something with the explanation, though. If I’m looking at the roster in February and a girl is inactive, how do I know whether she quit playing soccer or she’s playing basketball for the winter?
+
+Turn off Active, add a girl, add a game. Multiply 70% by 85% by 85% and you get about 51%. At that point all I’ve got is a game on the calendar. What do you do with the fourth step? I could put a great big Generate button in the middle of the screen and get everybody to click it. They’d all get a schedule that counted the fall games.
+
+That’s why the card for <a href="#journey" data-cue="wrong" data-mode="steps" data-path="start_winter_season-1" data-step="4" aria-controls="journey">Generate says “wrong.”</a>
+
+Step five takes me back to “Fall 2026.” I want to <a href="#journey" data-cue="name" data-mode="steps" data-path="start_winter_season-1" data-step="5" aria-controls="journey">change the name of the season</a> and I can’t. It’s in the data file. There’s no place in the application to change it.
+
+## How much of this do I want to build?
+
+One way to handle winter is to make another copy of the data file, take the games out and change the name of the season. If I’m the only one doing this twice a year, that’s a pretty legitimate solution.
+
+The alternative I mapped out was to add a <a href="#journey" data-cue="season" data-mode="graph" data-path="seasons-start_winter_season-1" data-step="1" aria-controls="journey">New season button</a>.
+
+Show me the fall roster, let me <a href="#journey" data-cue="returning" data-mode="steps" data-path="seasons-start_winter_season-1" data-step="2" aria-controls="journey">check off the girls who are playing</a> and add the new ones.
+
+Now I have a winter roster and <a href="#journey" data-cue="empty" data-mode="steps" data-path="seasons-start_winter_season-1" data-step="4" aria-controls="journey">an empty list of games</a>.
+
+What happens when I click <a href="#journey" data-cue="winter" data-mode="steps" data-path="seasons-start_winter_season-1" data-step="6" aria-controls="journey">Generate for the first winter game</a>? Same button. This time everybody has played zero minutes.
+
+If you <a href="#journey" data-cue="compare" data-mode="steps" data-path="seasons-start_winter_season-1" data-step="1" aria-controls="journey">put the two paths next to one another</a>, the one I’d like to build is in purple. It takes six steps. The original path has five, including the one I can’t do. You might look at the 45% and wonder why I’d go to all that trouble to make it worse. The 51% got me as far as adding a game. The 45% is my estimate for getting all the way through six steps with a schedule that counts the right games. I haven’t measured either one.
+
+The button is a fairly small part of the change. Once I put two seasons in one file, I need to go find every place I made the assumption that all the games in the file go together. I can fix the schedule generator and still have the dashboard tell me a girl has played a couple hundred minutes before her first game.
+
+There are a few other things I’d like to be able to do. Can a girl play on two teams and keep her position preferences? Can I give another coach access to the winter team? Can I set up an indoor game with two 20-minute halves and have the printout and the clock agree?
+
+If I <a href="#journey" data-cue="build" data-mode="build" data-path="seasons-start_winter_season-1" data-step="6" aria-controls="journey">build all four proposals</a>, I’ve managed to add five screens and change nine of the ones I already have. All three of the other proposals depend on Seasons. I only want to count the work to add Seasons once.
+
+If I look at adding an existing player to a second team, it looks like I need a search box and an Add button. That assumes I’ve already done all the work to separate a player from her spot on a roster. If I’m going to do that work to get through the winter anyway, the search box and the button start to look a lot more attractive.
+
+</SoccerJourney>
+
+## Who’s going to keep the map up to date?
+
+I don’t particularly want to sit down and draw all these boxes and lines every time I change the application.
+
+The map is a YAML file. I can have a coding agent go through the routes and the components, list the things you can do on each screen and follow the code when it isn’t obvious what happens next. I can give it the question about the first indoor game. I’d also give it the answer I expect. There’s nothing in the code that would tell you I want to start over at zero.
+
+The agent can point a step at the code it used to come up with the answer. In this case it’s `earlierGameIds`. Once I’ve reviewed the map, srcly can tell me when that file changes and I need to look at it again.
+
+Knowing the code is still there leaves me with the question I had about the roster. How was I supposed to know to click that?
+
+I’ve also got [a map of srcly itself](https://github.com/byronwall/srcly/blob/main/docs/journeys/srcly-ui.yaml). Say you’re looking at a codebase for the first time and you want to read the most complicated function in it. You go to Hot Spots. The first row gives you the file, the complexity and the name of the function.
+
+What happens if you click the row?
+
+You zoom in on the file in the treemap. If you want to read the function, click the little link underneath the row. Or select the row and hit Shift+Enter.
+
+I know about Shift+Enter. I’m trying to figure out how you were going to find out about it.
