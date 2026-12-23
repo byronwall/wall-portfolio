@@ -1,0 +1,524 @@
+.holder {
+  --before: #c2321f;
+  --after: #1c62b8;
+  --other: #8a5a00;
+  margin: 2rem 0 2.5rem;
+}
+
+/* One frame holds the toolbar, both images and the list that explains the numbers on them. */
+.viewer {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ink-tertiary) 45%, var(--border-quiet));
+  border-radius: 10px;
+  background: var(--surface-paper);
+  box-shadow: var(--shadow-hover);
+  color: var(--ink-primary);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.viewer button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  outline: none;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 8px 7px 14px;
+}
+
+.viewer .title {
+  margin: 0;
+  font-weight: 620;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+}
+
+.toggle {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 30px;
+  color: var(--ink-body);
+  cursor: pointer;
+}
+
+.toggle input {
+  margin: 0;
+  accent-color: var(--action-fill);
+  cursor: inherit;
+  outline: none;
+}
+
+.zoom {
+  display: flex;
+}
+
+.zoom button,
+.fullButton {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 6px;
+  color: var(--ink-body);
+}
+
+.zoom svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+
+.zoom button:focus-visible,
+.fullButton:focus-visible,
+.list button:focus-visible {
+  background: color-mix(in srgb, var(--ink-primary) 8%, transparent);
+}
+
+.panes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  border-block: 1px solid var(--border-quiet);
+  background: var(--border-quiet);
+}
+
+.side {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  margin: 0;
+  background: var(--surface-paper);
+}
+
+.side figcaption {
+  margin: 0;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--border-quiet);
+  color: var(--before);
+  font-size: 13.5px;
+  font-weight: 620;
+}
+
+.side[data-side='after'] figcaption {
+  color: var(--after);
+}
+
+.pane {
+  position: relative;
+  width: 100%;
+  max-height: min(78vh, 760px);
+  overflow: hidden;
+  background: var(--surface-chip);
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.pane:active {
+  cursor: grabbing;
+}
+
+.picture {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.pane[data-drag] .picture {
+  transition: none;
+}
+
+.picture img {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+  pointer-events: none;
+}
+
+.dim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.dim path {
+  fill: rgb(14 20 32 / 0.5);
+}
+
+.mark {
+  --tone: var(--before);
+}
+
+.side[data-side='after'] .mark {
+  --tone: var(--after);
+}
+
+.side .mark[data-note] {
+  --tone: var(--other);
+}
+
+.box {
+  position: absolute;
+  outline: calc(2px * var(--k)) solid var(--tone);
+  outline-offset: calc(1px * var(--k));
+  border-radius: calc(2px * var(--k));
+  pointer-events: none;
+}
+
+.mark[data-gone] .box {
+  outline-style: dashed;
+}
+
+/* Sized in screen pixels, then scaled back by 1/zoom. */
+.viewer .pointer {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  height: 22px;
+  margin-top: -11px;
+  padding: 0;
+  color: var(--tone);
+  transform: scale(var(--k));
+  transform-origin: 0 50%;
+}
+
+.pointer svg {
+  width: 28px;
+  height: 14px;
+  margin-left: 2px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff);
+}
+
+.pointer span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--tone);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.viewer .pointer[data-from='left'] {
+  flex-direction: row-reverse;
+  translate: -100% 0;
+  transform-origin: 100% 50%;
+}
+
+.pointer[data-from='left'] svg {
+  margin: 0 2px 0 0;
+  rotate: 180deg;
+}
+
+.foot {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 8px;
+  background: var(--surface-quiet);
+}
+
+.viewer .list {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  margin: 0;
+  padding: 0;
+}
+
+.list button {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: var(--ink-body);
+  text-align: left;
+}
+
+/* The same round badge as the arrows on the images. */
+.number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ink-body);
+  color: var(--surface-paper);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.list button[aria-pressed='true'] .number {
+  background: var(--action-fill);
+  color: var(--on-action);
+}
+
+.list button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--action-fill) 16%, transparent);
+  color: var(--ink-primary);
+}
+
+.steps {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.viewer .play {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  color: var(--ink-body);
+}
+
+.play svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.viewer .next {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 6px;
+  background: var(--action-fill);
+  color: var(--on-action);
+  font-weight: 560;
+}
+
+.viewer .play:focus-visible {
+  background: color-mix(in srgb, var(--ink-primary) 8%, transparent);
+}
+
+.viewer .play:active {
+  background: color-mix(in srgb, var(--ink-primary) 14%, transparent);
+}
+
+.viewer .next:focus-visible {
+  background: var(--action-fill-hover);
+}
+
+.next span:not(.timer) {
+  position: relative;
+}
+
+/* While it plays, the button fills up as the next change gets closer. Once the reader
+   is on it, it is the solid button to press. */
+.viewer[data-playing] .next {
+  background: color-mix(in srgb, var(--action-fill) 16%, transparent);
+  color: var(--ink-primary);
+}
+
+.timer {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--action-fill) 26%, transparent);
+  transform-origin: 0 50%;
+  animation: fill linear both;
+}
+
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.viewer[data-playing] .picture {
+  transition-duration: 900ms;
+}
+
+@media (hover: hover) {
+  .viewer .play:hover {
+    background: color-mix(in srgb, var(--ink-primary) 8%, transparent);
+    color: var(--ink-primary);
+  }
+
+  .zoom button:hover,
+  .fullButton:hover,
+  .list button:not([aria-pressed='true']):hover {
+    background: color-mix(in srgb, var(--ink-primary) 8%, transparent);
+    color: var(--ink-primary);
+  }
+
+  .viewer .next:hover {
+    background: var(--action-fill-hover);
+  }
+
+  .toggle:hover {
+    color: var(--ink-primary);
+  }
+
+  .viewer .pointer:hover span {
+    filter: brightness(1.25);
+  }
+}
+
+.zoom button:active,
+.fullButton:active,
+.list button:active {
+  background: color-mix(in srgb, var(--ink-primary) 14%, transparent);
+}
+
+.viewer .next:active,
+.viewer .pointer:active span {
+  scale: 0.94;
+}
+
+.toggle:has(input:focus-visible) {
+  color: var(--ink-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.toggle:active,
+.toggle input:active {
+  opacity: 0.7;
+}
+
+/* Before and After sit on light and dark page colors. The marks sit on light screenshots. */
+:global([data-theme='dark']) .side figcaption {
+  color: #ff9384;
+}
+
+:global([data-theme='dark']) .side[data-side='after'] figcaption {
+  color: #86b9f7;
+}
+
+.dialog {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: var(--surface-page);
+}
+
+.viewer.full {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.full .panes {
+  min-height: 0;
+}
+
+.full .pane {
+  min-height: 0;
+  max-height: none;
+  touch-action: none;
+}
+
+@media (max-width: 700px) {
+  .panes {
+    grid-template-columns: 1fr;
+  }
+
+  .pane {
+    min-height: 0;
+    max-height: 38vh;
+  }
+
+  .full .panes {
+    grid-template-rows: 1fr 1fr;
+  }
+
+  .tools {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 0;
+    width: 100%;
+  }
+
+  .bar {
+    gap: 0;
+    padding-right: 6px;
+  }
+
+  .zoom button,
+  .fullButton {
+    min-width: 30px;
+    padding: 0 6px;
+    white-space: nowrap;
+  }
+
+  .viewer .list {
+    grid-template-columns: 1fr;
+  }
+
+  .foot {
+    flex-direction: column-reverse;
+    gap: 8px;
+  }
+
+  .viewer.full .list {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .picture {
+    transition: none;
+  }
+}
