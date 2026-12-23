@@ -57,7 +57,7 @@ export default async function GamePage({ params }: GamePageProps) {
         <div className={styles.heroCopy}>
           <h1>{title}</h1>
           <p>{game.metadata.description || game.metadata.summary}</p>
-          {statusLine.length > 0 && <div className={styles.status}>{statusLine.join(" · ")}</div>}
+          {statusLine.length > 0 && <div className={styles.status}>{statusLine.join(", ")}</div>}
           {tags.length > 0 && <ul className={styles.detailTags} aria-label="Game details">{tags.map((tag) => <li key={tag}>{tag}</li>)}</ul>}
           <nav className={styles.detailActions} aria-label={`${title} actions`}>
             <a className={styles.playLink} href={playHref} target="_blank" rel="noreferrer">Play {title} ↗</a>

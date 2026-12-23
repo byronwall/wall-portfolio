@@ -82,7 +82,7 @@ function Meta({ project }: { project: ProjectItem }) {
   if (project.tags.length === 0 && project.links.length === 0) return null;
   return (
     <p className={styles.meta}>
-      {project.tags.length > 0 && <span>{project.tags.slice(0, 5).join(" · ")}</span>}
+      {project.tags.length > 0 && <span>{project.tags.slice(0, 5).join(", ")}</span>}
       {project.links.map(([label, url]) => (
         <a key={label} href={url} target="_blank" rel="noreferrer">
           {label} <span aria-hidden="true">↗</span>

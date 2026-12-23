@@ -192,7 +192,7 @@ export default async function Home() {
                   </time>
                   <span className="latest-title">
                     {post.metadata.title}
-                    {project && <span className="latest-project"> · {project}</span>}
+                    {project && <span className="latest-project">{project}</span>}
                   </span>
                 </Link>
               </li>

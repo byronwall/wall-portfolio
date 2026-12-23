@@ -111,7 +111,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
           <p>{project.metadata.description ?? project.metadata.summary}</p>
           {(status || year || project.metadata.tags?.length) && (
             <p className={styles.heroFacts}>
-              {[status, year].filter(Boolean).join(" · ")}
+              {[status, year].filter(Boolean).join(", ")}
               {project.metadata.tags?.length ? (
                 <span className={styles.heroTags}>{project.metadata.tags.join(", ")}</span>
               ) : null}
@@ -161,7 +161,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
               <Link className={`content-preview-card${post.thumbnail ? "" : " content-preview-card-text"}`} href={`/blog/${post.slug}`} key={post.slug}>
                 {post.thumbnail && <img src={post.thumbnail} alt="" className="content-preview-image" loading="lazy" />}
                 <div className="content-preview-copy">
-                  <p className={styles.relatedMeta}>{formatDate(post.metadata.publishedAt)} · {getPostCategory(post.metadata)}</p>
+                  <p className={styles.relatedMeta}><span>{formatDate(post.metadata.publishedAt)}</span><span>{getPostCategory(post.metadata)}</span></p>
                   <h2>{post.metadata.title}</h2>
                   <p>{post.metadata.summary}</p>
                 </div>

@@ -101,7 +101,7 @@ export default async function SkillPage({ params }: SkillPageProps) {
               </dd>
               <dt>Size</dt>
               <dd>
-                {item.lines} lines · {item.fileCount} {item.fileCount === 1 ? "file" : "files"}
+                {item.lines} lines, {item.fileCount} {item.fileCount === 1 ? "file" : "files"}
               </dd>
               <dt>Updated</dt>
               <dd>{formatDay(item.updated)}</dd>

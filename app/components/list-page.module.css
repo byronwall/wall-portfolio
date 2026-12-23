@@ -64,7 +64,7 @@
 /* Picks: the few big items above the list, each with its image. */
 .section { padding-top: 24px; }
 .head + .section { padding-top: 32px; }
-.sectionLabel { margin: 0 0 12px; color: var(--ink-muted); font-size: 11.5px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
+.sectionLabel { margin: 0 0 12px; color: var(--ink-primary); font-size: 15px; font-weight: var(--heading-weight); letter-spacing: -.01em; }
 .picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin: 0; padding: 0; list-style: none; }
 .picks[data-columns="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pick,

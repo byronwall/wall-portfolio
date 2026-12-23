@@ -176,7 +176,15 @@ Homepage calibration:
 - supporting hero copy: `15.5px`, line-height `1.58`;
 - preview-card title: `20px`, line-height `1.18`;
 - preview-card description: `14px`, line-height `1.42`;
-- section label: compact `11px` uppercase with restrained tracking.
+- section label: `15px` sentence case in primary ink, at the heading weight.
+
+Article calibration:
+
+- title: `40–54px`, line-height `1.06`, tracking `-.035em`;
+- summary: `19px`, line-height `1.5`;
+- body: `17px`, line-height `1.65`, in a `720px` column;
+- headings: `28px` and `20px`, closer to the text below than the text above;
+- metadata and contents list: `13px`.
 
 Spacing calibration:
 
@@ -191,6 +199,9 @@ Preferences:
 - Body copy should be clearly subordinate to the title without becoming tiny.
 - Do not rely on generic paragraph margins. Define the spacing sequence for each content stack.
 - When a card has unused room, increase useful text size or reduce card height before adding decorative content.
+- No all-caps labels. Use size, weight, and ink to set a label apart.
+- Use monospace only for code, commands, and paths, not for dates or reading times.
+- Separate metadata with space, not with dots or bars.
 - Avoid excessive truncation. Clamp only to preserve a shared card edge, and allow enough lines to use the available space.
 - Short section labels should say what the destination is: `Projects →`, not `Featured projects →`, when the section context already establishes that the items are selected.
 
@@ -257,6 +268,8 @@ Use a quiet one-pixel cool-neutral border only to:
 - separate major adjacent surfaces.
 
 Do not let a generic utility inherit primary text color as a border. Set divider colors explicitly.
+
+Tables use row lines only: no outer border, header fill, or stripes. Quotes use a quiet fill without a left bar. Mark the current item in a contents list with color, not a side bar.
 
 ### Shadows
 

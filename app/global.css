@@ -114,6 +114,8 @@ body {
   overflow: visible;
 }
 
+.site-content:has(.interactive-article-page) .site-header { border-radius: 9px 9px 0 0; }
+
 /* Site header */
 /* Sticky so the nav and social links stay in reach; a hairline fades in once the page scrolls. */
 .site-header { position: sticky; top: 0; z-index: 20; padding: 18px var(--page-gutter) 10px; background: var(--surface-paper); }
@@ -128,6 +130,8 @@ body {
 .nav-link,
 .nav-link:visited { position: relative; padding: 6px 0; color: var(--ink-body); font-size: 13.5px; font-weight: 500; text-decoration: none; white-space: nowrap; }
 .nav-link:hover { color: var(--ink-primary); text-decoration: none; }
+.brand-mark:hover { color: var(--action-primary); text-decoration: none; }
+.nav-link:active, .brand-mark:active { opacity: .6; }
 .nav-link[aria-current="page"] { color: var(--ink-primary); }
 .nav-link::after { position: absolute; right: 0; bottom: 0; left: 0; height: 2px; border-radius: 1px; background: var(--action-primary); content: ""; opacity: 0; transform: scaleX(.4); transition: opacity 160ms ease, transform 160ms ease; }
 .nav-link[aria-current="page"]::after { opacity: 1; transform: none; }
@@ -178,7 +182,8 @@ body {
 .section-heading-link,
 .section-heading-link:visited { display: inline-flex; align-items: baseline; gap: 9px; margin: 0 0 18px; color: var(--ink-muted); font-size: 13px; text-decoration: none; }
 .section-heading-link:hover { color: var(--action-primary); text-decoration: none; }
-.section-label { margin: 0; color: inherit; font-size: 11.5px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
+.section-label { margin: 0; color: var(--ink-primary); font-size: 15px; font-weight: var(--heading-weight); letter-spacing: -.01em; transition: color 140ms ease; }
+.section-heading-link:hover .section-label { color: inherit; }
 .section-count { color: var(--ink-tertiary); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 .content-preview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 36px; }
@@ -197,14 +202,14 @@ body {
 .content-preview-copy p { display: -webkit-box; margin: 0; overflow: hidden; color: var(--ink-body); font-size: 14px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 
 /* Home: latest writing list sits under the two featured posts */
-.latest-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; margin: 22px 0 0; padding: 0; list-style: none; }
+.latest-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 36px; margin: 22px 0 0; padding: 0; list-style: none; }
 .latest-list li { min-width: 0; border-top: 1px solid var(--border-quiet); }
 .latest-link,
-.latest-link:visited { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 14px; align-items: baseline; padding: 11px 2px; color: var(--ink-primary); text-decoration: none; }
+.latest-link:visited { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 11px 0; color: var(--ink-primary); text-decoration: none; }
 .latest-link:hover { color: var(--action-primary); text-decoration: none; }
 .latest-date { color: var(--ink-muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.latest-title { min-width: 0; font-size: 14.5px; font-weight: 500; line-height: 1.4; }
-.latest-project { color: var(--ink-muted); font-size: 12.5px; font-weight: 400; white-space: nowrap; }
+.latest-title { min-width: 0; font-size: 14.5px; font-weight: 500; line-height: 1.4; text-wrap: pretty; }
+.latest-project { margin-left: 8px; color: var(--ink-muted); font-size: 12.5px; font-weight: 400; white-space: nowrap; }
 
 /* Blog: five-post reading path above the full index */
 .start-here { max-width: calc(860px + 2 * var(--page-gutter)); padding: 0 var(--page-gutter) 44px; }
@@ -224,7 +229,7 @@ body {
 /* Home: experience as one compact timeline, newest first */
 .experience-ledger { display: grid; max-width: 860px; margin: 0; padding: 0; list-style: none; }
 .experience-ledger-link,
-.experience-ledger-link:visited { display: grid; grid-template-columns: 112px minmax(0, 250px) minmax(0, 1fr); gap: 18px; align-items: baseline; padding: 7px 2px; color: var(--ink-primary); text-decoration: none; }
+.experience-ledger-link:visited { display: grid; grid-template-columns: 112px minmax(0, 250px) minmax(0, 1fr); gap: 18px; align-items: baseline; padding: 7px 0; color: var(--ink-primary); text-decoration: none; }
 .experience-ledger-link:hover { color: var(--ink-primary); text-decoration: none; }
 .experience-ledger-link:hover .experience-ledger-company { color: var(--action-primary); }
 .experience-ledger-dates { color: var(--ink-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -251,10 +256,14 @@ body {
   .site-shell { width: min(100% - 20px, 600px); margin: 10px auto; }
   .site-header { padding-top: 12px; padding-bottom: 8px; }
   .site-nav-inner { gap: 4px 12px; flex-wrap: wrap; }
-  .nav-links { order: 3; width: 100%; justify-content: space-between; gap: 4px; flex-wrap: wrap; margin-left: 0; padding: 4px 0 0; }
+  .brand-mark { margin-right: auto; }
+  .nav-links { display: contents; }
+  .nav-divider ~ .nav-link { order: 1; }
+  .nav-socials { order: 2; }
+  .nav-divider { order: 3; width: 100%; height: 0; margin: 0; }
+  .nav-link { order: 4; }
   .nav-link, .nav-link:visited { font-size: 13px; }
-  .nav-divider { height: 14px; margin: 0; }
-  .nav-socials { margin-left: auto; margin-right: -6px; }
+  .nav-socials { margin-left: 0; margin-right: -6px; }
   .page-intro { padding-top: 40px; padding-bottom: 34px; }
   .page-title { font-size: 44px; }
   .page-lede { margin-top: 18px; font-size: 16px; }
@@ -485,9 +494,10 @@ a.project-card-link:hover {
 
 /* Inline code: subtle pill background (but not in fenced blocks) */
 .prose :not(pre) > code {
-  @apply px-1 py-0.5 rounded-md;
-  border: 1px solid var(--border-quiet);
+  padding: .12em .34em;
+  border-radius: 4px;
   background: var(--surface-chip);
+  font-size: .875em;
   color: var(--ink-primary);
   /* A long path or hash has no break points; let it wrap instead of widening the page. */
   overflow-wrap: anywhere;
@@ -516,15 +526,20 @@ a.project-card-link:hover {
 .prose p {
   @apply my-4;
   color: var(--ink-body);
+  text-wrap: pretty;
 }
+
+.prose :is(h1, h2, h3, h4) { text-wrap: balance; }
+.prose li { text-wrap: pretty; }
+.prose li + li:not(.not-prose *) { margin-top: .35em; }
+.prose li::marker { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 
 .prose blockquote {
   margin: 1.75rem 0;
   padding: clamp(0.95rem, 2vw, 1.15rem) clamp(1rem, 3vw, 1.35rem);
-  border-left: 3px solid var(--action-border);
-  border-radius: 0 7px 7px 0;
+  border-radius: 7px;
   background: var(--surface-quiet);
-  color: var(--ink-body);
+  color: var(--ink-primary);
   font-style: normal;
   overflow-wrap: anywhere;
 }
@@ -532,7 +547,9 @@ a.project-card-link:hover {
 .prose blockquote p {
   margin: 0;
   color: inherit;
-  line-height: 1.7;
+  line-height: 1.6;
+  /* Keep the line breaks a quote was written with. */
+  white-space: pre-line;
 }
 
 .prose blockquote p + p {
@@ -552,13 +569,13 @@ a.project-card-link:hover {
 }
 
 .prose h3 {
-  @apply text-xl tracking-tight mt-6 mb-2;
+  @apply text-lg tracking-tight mt-6 mb-2;
   color: var(--ink-primary);
   font-weight: var(--heading-weight);
 }
 
 .prose h4 {
-  @apply text-lg tracking-tight mt-6 mb-2;
+  @apply text-base tracking-tight mt-6 mb-2;
   color: var(--ink-primary);
   font-weight: var(--heading-weight);
 }
@@ -577,22 +594,19 @@ a.project-card-link:hover {
 }
 
 .prose .mdx-table-scroll {
-  @apply my-6 w-full overflow-x-auto rounded-lg;
-  border: 1px solid var(--border-quiet);
+  @apply my-6 w-full overflow-x-auto;
 }
 
 .prose .mdx-table-scroll table {
   @apply w-full min-w-full border-collapse text-sm;
-}
-
-.prose .mdx-table-scroll thead {
-  background: var(--surface-quiet);
+  font-variant-numeric: tabular-nums;
 }
 
 .prose .mdx-table-scroll th {
-  @apply px-3 py-2 text-left font-medium;
-  border-bottom: 1px solid var(--border-quiet);
+  @apply px-3 py-2 text-left align-bottom;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink-tertiary) 60%, var(--border-quiet));
   color: var(--ink-primary);
+  font-weight: var(--heading-weight);
 }
 
 .prose .mdx-table-scroll td {
@@ -605,9 +619,9 @@ a.project-card-link:hover {
   @apply border-b-0;
 }
 
-.prose .mdx-table-scroll tbody tr:nth-child(even) {
-  background: color-mix(in srgb, var(--surface-quiet) 70%, transparent);
-}
+/* The outer columns line up with the text above and below the table. */
+.prose .mdx-table-scroll :is(th, td):first-child { padding-left: 0; }
+.prose .mdx-table-scroll :is(th, td):last-child { padding-right: 0; }
 
 .prose .mdx-table-scroll th,
 .prose .mdx-table-scroll td {
