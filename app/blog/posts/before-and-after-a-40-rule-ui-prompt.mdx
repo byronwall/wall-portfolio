@@ -1,0 +1,93 @@
+---
+title: Before and after running 40 UI rules on three of my projects
+publishedAt: 2026-12-22
+summary: "Grant posted the UI rules he keeps repeating to Claude. I asked for before and afters, he didn't have any, so I had Claude run the list on explorEDA, draftably and srcly. You can zoom in on six screens and read the PRs."
+type: experiment
+layout: interactive
+articleHero: false
+image: "/images/posts/before-and-after-a-40-rule-ui-prompt/og.png"
+ogImage: "/images/posts/before-and-after-a-40-rule-ui-prompt/og.png"
+---
+
+This week [Grant posted a list of UI rules](https://x.com/gwevans6/status/2135441238375489556) on X. He'd had Claude go through more than 4,000 of his Claude Code sessions and pull out the corrections he makes most often. It comes to 40 rules. Delete all text the user can act without. Show each fact once per page. No all caps. Never use a colored left border as an accent.
+
+I asked if he had any before/after examples. He didn't, and said he'd be curious to see mine.
+
+So I pasted the whole list into Claude and told it to work through the landing pages and app screens of three of my projects: [explorEDA](https://exploreda.dev) for exploring data, [draftably](https://draftably.dev) for diagrams and [srcly](https://github.com/byronwall/srcly) for looking at code. It opened one PR in each:
+
+- [explorEDA #847](https://github.com/byronwall/explorEDA/pull/847)
+- [draftably #1208](https://github.com/byronwall/draftably/pull/1208)
+- [srcly #1187](https://github.com/byronwall/srcly/pull/1187)
+
+## A list of files
+
+This view in srcly plots how complicated each file is against how often it changes. Under it is a list of the files that are high on both. The arrows point at what changed. Click one and both sides zoom to it. You can also drag either side around, and pinch or hold ⌘ or Ctrl and scroll to zoom.
+
+<BeforeAfter id="srcly-2x2" />
+
+You get to the list by clicking on "Hot mess", which has a 42 next to it. The first thing the list told you was "Hot mess · 42 files". Then every row in a list of files said FILE. There was a bar under each row that got shorter as you went down, and the list is already sorted that way.
+
+The line numbers are gone too. You have to hover to get those now.
+
+## The landing pages
+
+These had the most to cut.
+
+| Landing page | Words before | Words after | Cut |
+| --- | --- | --- | --- |
+| explorEDA | 3,165 | 1,820 | 42% |
+| draftably | 1,443 | 990 | 31% |
+| srcly | 5,361 | 4,571 | 15% |
+
+The srcly count is with all of its reference tables open. They start out closed now, so the page looks a lot shorter than 15% when you load it.
+
+<BeforeAfter id="explorEDA-landing" />
+
+explorEDA told you how to use the demo in the intro and then told you again in the bar at the top of the demo. It had a button for the demo directly above the demo. If you wanted to open your own file, it listed the file types above the box you drop it in and again inside the box.
+
+<BeforeAfter id="srcly-landing" />
+
+With srcly I'd asked for some of this. The design guide in that repo said the page should be "drawn like a scan" of the code, so every section had a strip across the top with a source file, how many lines it had and its complexity score. If you're there to figure out how to install the thing, `server/app/run.py 1,160 LOC · CCN 78` doesn't help you. The strips came out and the PR changes the design guide to match.
+
+## I'm keeping my slogan
+
+One of the rules is "No slogans". The draftably page opens with this:
+
+> Diagrams used to be a drag.
+> Now you write them. Drag only if you want to.
+
+Claude left the first line in and asked me about it. I told it to keep the slogan because it's important to me. Then it went to make the pictures for this post and found it had already deleted the second line.
+
+Both lines are back.
+
+<BeforeAfter id="draftably-landing" />
+
+If you run this on your own site, go read what it did to the sentences you care about before you merge it.
+
+## The app screens
+
+There was less to do on most of these. The explorEDA project view went from 449 words to 446.
+
+<BeforeAfter id="draftably-editor" />
+
+The draftably editor had an age next to every file, which in this case is 14m all the way down. It also had two filled buttons, Tidy and Lay out again. Now it has one. The version and build hash moved from the corner into the Help menu.
+
+## What it left for me
+
+<BeforeAfter id="srcly-findings" />
+
+Srcly says there are 696 findings. Right below that it says there are 862. You can get from one to the other with the "+ 166 from data flow" in between, but you shouldn't have to do that math. Claude pointed it out and left both numbers in. I still need to pick one.
+
+## Which rules I'd start with
+
+I had Claude count a couple of things across 22 screens. Labels in all caps went from 200 to 0. Pieces of text using a dot or a bar as a separator went from 558 to 27. You can check for both of those in a custom lint and then you don't have to worry about an agent forgetting.
+
+"Show each fact once per page" is harder to lint, and it's behind most of what you see in the pictures above. I'd have the agent list every fact that shows up twice before it changes anything. Then you can say which copy stays.
+
+Since then Grant has turned the list into a skill:
+
+```bash
+npx skills add gwevans/skills --skill deslop-ui
+```
+
+I ran the version from the post. The skill adds a line that says if your project has its own design rules, follow those. I haven't run that one. I'd guess it leaves the strips on the srcly page, since my own guide asked for them. So check your design guide for this stuff too.

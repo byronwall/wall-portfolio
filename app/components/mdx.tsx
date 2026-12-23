@@ -21,6 +21,7 @@ import { AgreementWaffle, VariantRanker } from 'app/blog/components/variant-rank
 import { VaultwardenUpdatePath } from 'app/blog/components/vaultwarden-update-path'
 import { DiagramReviewSkillSource } from 'app/blog/components/diagram-review-skill-source'
 import { SoccerJourney } from 'app/blog/components/soccer-journey'
+import { BeforeAfter } from 'app/blog/components/before-after'
 import { DateTableEmbed } from 'app/blog/components/date-table-embed'
 import { TweetEmbed } from 'app/blog/components/tweet-embed'
 import { RtlPitfall, TruncationExplorer } from 'app/blog/components/middle-truncation-explorer'
@@ -180,6 +181,7 @@ let components = {
   AgreementWaffle,
   VaultwardenUpdatePath,
   DiagramReviewSkillSource,
+  BeforeAfter,
   DateTableEmbed,
   TweetEmbed,
   TruncationExplorer,

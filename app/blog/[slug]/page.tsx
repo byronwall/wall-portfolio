@@ -72,12 +72,16 @@ export async function generateMetadata({ params }: BlogPageProps) {
 
   const canonicalUrl = `${baseUrl}/blog/${post.slug}`;
   const previewImage = post.thumbnail ? absoluteUrl(post.thumbnail) : undefined;
-  const ogImage = getOgImageUrl({
-    title: seoTitle,
-    description,
-    image: previewImage,
-    section: "Blog note",
-  });
+  // A post can bring its own 1200x630 card; otherwise the card is built from its title.
+  const ogImage =
+    typeof post.metadata.ogImage === "string"
+      ? absoluteUrl(post.metadata.ogImage)
+      : getOgImageUrl({
+          title: seoTitle,
+          description,
+          image: previewImage,
+          section: "Blog note",
+        });
 
   return {
     title: seoTitle,
