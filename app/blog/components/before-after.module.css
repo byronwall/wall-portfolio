@@ -5,9 +5,14 @@
   margin: 2rem 0 2.5rem;
 }
 
+/* One frame holds the toolbar, both images and the list that explains the numbers on them. */
 .viewer {
   display: grid;
-  gap: 10px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ink-tertiary) 45%, var(--border-quiet));
+  border-radius: 10px;
+  background: var(--surface-paper);
+  box-shadow: var(--shadow-hover);
   color: var(--ink-primary);
   font-size: 13.5px;
   line-height: 1.4;
@@ -28,9 +33,10 @@
   gap: 6px 20px;
   align-items: center;
   justify-content: space-between;
+  padding: 7px 8px 7px 14px;
 }
 
-.title {
+.viewer .title {
   margin: 0;
   font-weight: 620;
 }
@@ -91,19 +97,23 @@
 .panes {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 14px;
+  gap: 1px;
+  border-block: 1px solid var(--border-quiet);
+  background: var(--border-quiet);
 }
 
 .side {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  gap: 5px;
   min-width: 0;
   margin: 0;
+  background: var(--surface-paper);
 }
 
 .side figcaption {
   margin: 0;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--border-quiet);
   color: var(--before);
   font-size: 13.5px;
   font-weight: 620;
@@ -118,9 +128,7 @@
   width: 100%;
   max-height: min(78vh, 760px);
   overflow: hidden;
-  border-radius: 6px;
   background: var(--surface-chip);
-  box-shadow: 0 0 0 1px var(--border-quiet);
   cursor: grab;
   touch-action: pan-y;
   user-select: none;
@@ -242,6 +250,8 @@
   gap: 16px;
   align-items: flex-start;
   justify-content: space-between;
+  padding: 8px;
+  background: var(--surface-quiet);
 }
 
 .viewer .list {
@@ -270,11 +280,24 @@
   text-align: left;
 }
 
+/* The same round badge as the arrows on the images. */
 .number {
+  display: grid;
   flex: none;
-  width: 1.2em;
-  color: var(--ink-muted);
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ink-body);
+  color: var(--surface-paper);
+  font-size: 12px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.list button[aria-pressed='true'] .number {
+  background: var(--action-fill);
+  color: var(--on-action);
 }
 
 .list button[aria-pressed='true'] {
@@ -423,15 +446,18 @@
   height: 100dvh;
   max-height: 100dvh;
   margin: 0;
-  padding: 14px 18px;
+  padding: 0;
   border: 0;
   outline: none;
   background: var(--surface-page);
 }
 
-.full {
+.viewer.full {
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .full .panes {
@@ -447,7 +473,6 @@
 @media (max-width: 700px) {
   .panes {
     grid-template-columns: 1fr;
-    gap: 10px;
   }
 
   .pane {
@@ -460,12 +485,22 @@
   }
 
   .tools {
-    gap: 6px 4px;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 0;
+    width: 100%;
+  }
+
+  .bar {
+    gap: 0;
+    padding-right: 6px;
   }
 
   .zoom button,
   .fullButton {
+    min-width: 30px;
     padding: 0 6px;
+    white-space: nowrap;
   }
 
   .viewer .list {
