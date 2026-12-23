@@ -15,6 +15,9 @@ type View = { z: number; before: Point; after: Point };
 type Size = { w: number; h: number };
 
 const MAX_Z = 2.5;
+// How long auto-play stays on the whole screen, and on each change.
+const OVERVIEW_MS = 2500;
+const CHANGE_MS = 3800;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 function bounds(boxes: Box[]) {
@@ -67,12 +70,15 @@ export function BeforeAfter({ id }: { id: string }) {
   const [full, setFull] = useState(false);
   const [marks, setMarks] = useState(true);
   const [picked, setPicked] = useState<number | null>(null);
+  // Steps through the changes until the reader takes over.
+  const [auto, setAuto] = useState(true);
   const dialog = useRef<HTMLDialogElement>(null);
   const holder = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(0);
 
   const open = () => {
     setHeight(holder.current?.offsetHeight ?? 0);
+    setAuto(false);
     setFull(true);
   };
 
@@ -97,6 +103,8 @@ export function BeforeAfter({ id }: { id: string }) {
       full={full}
       marks={marks}
       picked={picked}
+      auto={auto}
+      onAuto={setAuto}
       onMarks={(on) => {
         setMarks(on);
         if (!on) setPicked(null);
@@ -137,6 +145,8 @@ function Viewer({
   full,
   marks,
   picked,
+  auto,
+  onAuto,
   onMarks,
   onPick,
   onFull,
@@ -146,6 +156,8 @@ function Viewer({
   full: boolean;
   marks: boolean;
   picked: number | null;
+  auto: boolean;
+  onAuto: (on: boolean) => void;
   onMarks: (on: boolean) => void;
   onPick: (i: number | null) => void;
   onFull: () => void;
@@ -180,6 +192,36 @@ function Viewer({
     onPick(i);
     if (box) setView(i === null ? fit(data, box) : focus(data, data.changes[i], box));
   };
+
+  // Auto-play runs in the viewer at the middle of the window. A mouse on it, a finger
+  // on it or keyboard focus in it holds the current change; using it stops the play.
+  const root = useRef<HTMLElement>(null);
+  const [centered, setCentered] = useState(false);
+  const [held, setHeld] = useState(false);
+  const playing = auto && centered && !held && !full && marks;
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) onAuto(false);
+    const seen = new IntersectionObserver(([e]) => setCentered(e.isIntersecting), { rootMargin: "-50% 0px -50% 0px" });
+    seen.observe(root.current!);
+    return () => seen.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!playing) return;
+    const next = picked === null ? 0 : picked + 1 < count ? picked + 1 : null;
+    const wait = setTimeout(
+      () => {
+        setDrag(false);
+        pick(next);
+      },
+      picked === null ? OVERVIEW_MS : CHANGE_MS,
+    );
+    return () => clearTimeout(wait);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, picked]);
+
   const step = (d: number) => pick(picked === null ? (d > 0 ? 0 : count - 1) : (picked + d + count) % count);
 
   // Zoom both sides around the same pane point (px, py).
@@ -220,12 +262,14 @@ function Viewer({
       const pane = (e.target as Element).closest<HTMLElement>("[data-pane]");
       if (!pane) return;
       e.preventDefault();
+      onAuto(false);
       const r = pane.getBoundingClientRect();
       setDrag(true);
       zoomBy(Math.exp(-clamp(e.deltaY, -60, 60) * (e.ctrlKey ? 0.01 : 0.004)), e.clientX - r.left, e.clientY - r.top);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [full, zoomBy]);
 
   useEffect(() => {
@@ -276,7 +320,26 @@ function Viewer({
 
   const [bw, bh] = data.size.before;
   return (
-    <section className={`${styles.viewer} ${full ? styles.full : ""}`} aria-label={`${data.title}, before and after`}>
+    <section
+      ref={root}
+      className={`${styles.viewer} ${full ? styles.full : ""}`}
+      aria-label={`${data.title}, before and after`}
+      data-playing={playing || undefined}
+      // Scrolling the page under a still mouse also sends pointer events, with no movement.
+      onPointerMove={(e) => {
+        if (e.pointerType === "mouse" && (e.movementX || e.movementY)) setHeld(true);
+      }}
+      onPointerLeave={() => setHeld(false)}
+      onPointerDown={() => setHeld(true)}
+      onPointerCancel={() => setHeld(false)}
+      onFocus={(e) => {
+        if (e.target.matches(":focus-visible")) setHeld(true);
+      }}
+      onBlur={() => setHeld(false)}
+      onClickCapture={(e) => {
+        if (!(e.target as Element).closest("[data-play]")) onAuto(false);
+      }}
+    >
       <div className={styles.bar}>
         <p className={styles.title}>{data.title}</p>
         <div className={styles.tools}>
@@ -341,9 +404,33 @@ function Viewer({
             </li>
           ))}
         </ul>
-        <button type="button" className={styles.next} onClick={smooth(() => step(1))}>
-          Next change
-        </button>
+        <div className={styles.steps}>
+          {!full && (
+            <button
+              type="button"
+              data-play
+              className={styles.play}
+              aria-label={auto ? "Pause" : "Play through the changes"}
+              onClick={() => {
+                setHeld(false);
+                onMarks(true);
+                onAuto(!auto);
+              }}
+            >
+              <Icon d={auto ? "M5.5 3.5v9M10.5 3.5v9" : "M5 3.2v9.6L12.5 8z"} />
+            </button>
+          )}
+          <button type="button" className={styles.next} onClick={smooth(() => step(1))}>
+            {playing && (
+              <span
+                key={String(picked)}
+                className={styles.timer}
+                style={{ animationDuration: `${picked === null ? OVERVIEW_MS : CHANGE_MS}ms` }}
+              />
+            )}
+            <span>Next change</span>
+          </button>
+        </div>
       </div>
     </section>
   );

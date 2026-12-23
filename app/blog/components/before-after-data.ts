@@ -82,14 +82,15 @@ export const COMPARISONS: Record<string, Comparison> = {
     title: "draftably landing page",
     size: same(1260, 1640),
     changes: [
-      { text: "Kept: both lines of the slogan", note: "kept", before: [[36, 80, 944, 118]], after: [[36, 80, 944, 118]] },
-      { text: "A list of places you can use it, covered further down", before: [[38, 204, 644, 74]], after: [[38, 204, 620, 48]] },
+      { text: "Kept: the first line of the slogan", note: "kept", before: [[36, 80, 944, 78]], after: [[36, 80, 944, 78]] },
+      { text: "The second line of the slogan", before: [[36, 160, 584, 38]], after: [[36, 160, 584, 12]], gone: true },
+      { text: "A list of places you can use it, covered further down", before: [[38, 204, 644, 74]], after: [[38, 170, 620, 48]] },
       {
         text: "Clever headings became plain ones",
         before: [[36, 1006, 308, 34], [36, 1058, 1072, 26], [36, 1285, 816, 26]],
-        after: [[36, 982, 166, 34], [36, 1033, 1092, 26]],
+        after: [[36, 948, 166, 34], [36, 999, 1092, 26]],
       },
-      { text: "The MCP command was on the page twice", before: [[644, 1376, 576, 84]], after: [[652, 1538, 568, 84]] },
+      { text: "The MCP command was on the page twice", before: [[644, 1376, 576, 84]], after: [[652, 1504, 568, 84]] },
     ],
   },
   "draftably-editor": {

@@ -282,8 +282,35 @@
   color: var(--ink-primary);
 }
 
-.viewer .next {
+.steps {
+  display: flex;
   flex: none;
+  gap: 4px;
+}
+
+.viewer .play {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  color: var(--ink-body);
+}
+
+.play svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.viewer .next {
+  position: relative;
+  flex: none;
+  overflow: hidden;
   height: 32px;
   padding: 0 14px;
   border-radius: 6px;
@@ -292,11 +319,53 @@
   font-weight: 560;
 }
 
+.viewer .play:focus-visible {
+  background: color-mix(in srgb, var(--ink-primary) 8%, transparent);
+}
+
+.viewer .play:active {
+  background: color-mix(in srgb, var(--ink-primary) 14%, transparent);
+}
+
 .viewer .next:focus-visible {
   background: var(--action-fill-hover);
 }
 
+.next span:not(.timer) {
+  position: relative;
+}
+
+/* While it plays, the button fills up as the next change gets closer. Once the reader
+   is on it, it is the solid button to press. */
+.viewer[data-playing] .next {
+  background: color-mix(in srgb, var(--action-fill) 16%, transparent);
+  color: var(--ink-primary);
+}
+
+.timer {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--action-fill) 26%, transparent);
+  transform-origin: 0 50%;
+  animation: fill linear both;
+}
+
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.viewer[data-playing] .picture {
+  transition-duration: 900ms;
+}
+
 @media (hover: hover) {
+  .viewer .play:hover {
+    background: color-mix(in srgb, var(--ink-primary) 8%, transparent);
+    color: var(--ink-primary);
+  }
+
   .zoom button:hover,
   .fullButton:hover,
   .list button:not([aria-pressed='true']):hover {

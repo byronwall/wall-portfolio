@@ -11,7 +11,11 @@ ogImage: "/images/posts/before-and-after-a-40-rule-ui-prompt/og.png"
 
 This week [Grant posted a list of UI rules](https://x.com/gwevans6/status/2135441238375489556) on X. He'd had Claude go through more than 4,000 of his Claude Code sessions and pull out the corrections he makes most often. It comes to 40 rules. Delete all text the user can act without. Show each fact once per page. No all caps. Never use a colored left border as an accent.
 
-I asked if he had any before/after examples. He didn't, and said he'd be curious to see mine.
+I asked if he had any before/after examples.
+
+<TweetEmbed id="2135480656360833503" url="https://x.com/byronwall/status/2135480656360833503" />
+
+He didn't, and said he'd be curious to see mine.
 
 So I pasted the whole list into Claude and told it to work through the landing pages and app screens of three of my projects: [explorEDA](https://exploreda.dev) for exploring data, [draftably](https://draftably.dev) for diagrams and [srcly](https://github.com/byronwall/srcly) for looking at code. It opened one PR in each:
 
@@ -21,7 +25,7 @@ So I pasted the whole list into Claude and told it to work through the landing p
 
 ## A list of files
 
-This view in srcly plots how complicated each file is against how often it changes. Under it is a list of the files that are high on both. The arrows point at what changed. Click one and both sides zoom to it. You can also drag either side around, and pinch or hold ⌘ or Ctrl and scroll to zoom.
+This view in srcly plots how complicated each file is against how often it changes. Under it is a list of the files that are high on both. It'll step through what changed on its own and stop when you put your mouse on it. Then you can click through the changes yourself, drag either side around, and pinch or hold ⌘ or Ctrl and scroll to zoom.
 
 <BeforeAfter id="srcly-2x2" />
 
@@ -36,7 +40,7 @@ These had the most to cut.
 | Landing page | Words before | Words after | Cut |
 | --- | --- | --- | --- |
 | explorEDA | 3,165 | 1,820 | 42% |
-| draftably | 1,443 | 990 | 31% |
+| draftably | 1,443 | 980 | 32% |
 | srcly | 5,361 | 4,571 | 15% |
 
 The srcly count is with all of its reference tables open. They start out closed now, so the page looks a lot shorter than 15% when you load it.
@@ -49,16 +53,16 @@ explorEDA told you how to use the demo in the intro and then told you again in t
 
 With srcly I'd asked for some of this. The design guide in that repo said the page should be "drawn like a scan" of the code, so every section had a strip across the top with a source file, how many lines it had and its complexity score. If you're there to figure out how to install the thing, `server/app/run.py 1,160 LOC · CCN 78` doesn't help you. The strips came out and the PR changes the design guide to match.
 
-## I'm keeping my slogan
+## The slogan
 
-One of the rules is "No slogans". The draftably page opens with this:
+One of the rules is "No slogans". The draftably page opened with this:
 
 > Diagrams used to be a drag.
 > Now you write them. Drag only if you want to.
 
-Claude left the first line in and asked me about it. I told it to keep the slogan because it's important to me. Then it went to make the pictures for this post and found it had already deleted the second line.
+Claude cut the second line, left the first one in, and asked me about it. I told it to keep the slogan because it's important to me. I hadn't realized the second line was already gone until I was going through this post.
 
-Both lines are back.
+I actually prefer it with just the first line, so that's how it's staying.
 
 <BeforeAfter id="draftably-landing" />
 
