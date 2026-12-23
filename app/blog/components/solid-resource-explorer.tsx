@@ -288,7 +288,7 @@ export function SolidResourceExplorer() {
       (active.key === 'latest' && latest === undefined))
 
   return (
-    <div className="not-prose relative left-1/2 my-8 w-[min(92vw,72rem)] -translate-x-1/2 text-neutral-950 dark:text-neutral-50">
+    <div className="not-prose my-8 rounded-[10px] border border-[var(--border-quiet)] p-3 text-neutral-950 dark:text-neutral-50">
       <div className="mb-2 overflow-x-auto">
         <div className="flex w-max items-center gap-1.5">
           {scenarios.map((scenario) => (
