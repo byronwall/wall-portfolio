@@ -1696,7 +1696,7 @@ function ExplainerShell(props: {
     <div
       ref={ref}
       data-canvas-explorer
-      className="not-prose my-8 bg-neutral-50 p-3 text-neutral-950 dark:bg-neutral-900 dark:text-neutral-50"
+      className="not-prose my-8 rounded-[10px] border border-[var(--border-quiet)] bg-neutral-50 p-3 text-neutral-950 dark:bg-neutral-900 dark:text-neutral-50"
       style={style}
     >
       <div className="mb-3 grid gap-2 md:grid-cols-[16rem_1fr]">

@@ -17,7 +17,7 @@
 .heroTextOnly { grid-template-columns: minmax(0, 760px); }
 .heroCopy h1 { margin: 0; font-weight: var(--title-weight); color: var(--ink-primary); font-size: clamp(42px, 4.6vw, 58px); line-height: 1; letter-spacing: -.05em; }
 .heroCopy > p { margin: 25px 0 0; color: var(--ink-body); font-size: 17px; line-height: 1.55; }
-.status { margin-top: 24px; color: var(--ink-muted); font-size: 11px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; }
+.status { margin-top: 24px; color: var(--ink-muted); font-size: 13.5px; }
 /* Shared by the detail page tags and actions. */
 .tags { display: flex; flex-wrap: wrap; gap: 2px 0; margin: 18px 0 0; padding: 0; list-style: none; color: var(--ink-muted); font-size: 12.5px; line-height: 1.4; }
 .tags li { white-space: nowrap; }

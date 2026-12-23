@@ -167,8 +167,9 @@ export function SkillsIndex({
                             </span>
                           )}
                           <span>
-                            {skill.lines} lines · updated {dates[skill.slug]}
+                            {skill.lines} lines
                           </span>
+                          <span>Updated {dates[skill.slug]}</span>
                         </span>
                       </span>
                     </Link>

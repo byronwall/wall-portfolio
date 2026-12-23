@@ -219,7 +219,14 @@ export default async function Blog({ params }: BlogPageProps) {
               )}
             </h1>
             <p className={styles.articleSummary}>{post.metadata.summary}</p>
-            <p className={styles.articleMobileMeta}>{formatDate(post.metadata.publishedAt)} · {readingTime}{interactionTime ? ` · ${interactionTime}` : ""} · {category}{relatedProject ? ` · ${relatedProject.metadata.title}` : ""}{projectSiteUrl && <> · <a href={projectSiteUrl} target="_blank" rel="noopener noreferrer">{projectSiteLabel} ↗</a></>}</p>
+            <p className={styles.articleMobileMeta}>
+              <span>{formatDate(post.metadata.publishedAt)}</span>
+              <span>{readingTime}</span>
+              {interactionTime && <span>{interactionTime}</span>}
+              <span>{category}</span>
+              {relatedProject && <Link href={`/projects/${relatedProject.slug}`}>{relatedProject.metadata.title} →</Link>}
+              {projectSiteUrl && <a href={projectSiteUrl} target="_blank" rel="noopener noreferrer">{projectSiteLabel} ↗</a>}
+            </p>
             {post.metadata.articleHero !== "false" && post.thumbnail && (
               <div className={styles.articleHero}>
                 <img className={styles.articleHeroImage} src={post.thumbnail} alt={post.metadata.title} />

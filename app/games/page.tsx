@@ -41,7 +41,7 @@ export default function GamesPage() {
                       <span className={ui.pickWhy}>{game.metadata.description || game.metadata.summary}</span>
                     </span>
                   </a>
-                  {tags.length > 0 && <p className={styles.pickTags}>{tags.join(" · ")}</p>}
+                  {tags.length > 0 && <p className={styles.pickTags}>{tags.join(", ")}</p>}
                   <div className={styles.cardActions}>
                     <a className="button button-primary" href={play} target="_blank" rel="noreferrer">
                       Play game <span aria-hidden="true">↗</span>
