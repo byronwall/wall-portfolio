@@ -17,7 +17,9 @@ export function getOgImageUrl({
 
   url.searchParams.set("title", title);
   if (description) url.searchParams.set("description", description);
-  if (image) url.searchParams.set("image", image);
+  // The card cannot draw SVG text, so an SVG picture needs a PNG copy beside it.
+  const picture = image?.replace(/\.svg$/i, ".png");
+  if (picture && /\.(png|jpe?g)$/i.test(picture)) url.searchParams.set("image", picture);
   if (section) url.searchParams.set("section", section);
 
   return url.toString();
