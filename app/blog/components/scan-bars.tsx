@@ -1,7 +1,6 @@
 import styles from "./scan-bars.module.css";
 
-// Medians from planning TASK-0234: evidence/bench.jsonl (onePiece, 14 runs)
-// and contest/final.jsonl (memory, 12 runs).
+// Medians of 14 runs, from planning TASK-0234: evidence/bench.jsonl.
 const charts = {
   onePiece: {
     caption: "Replacing only the TypeScript analyzer, median of 14 runs",
@@ -12,16 +11,6 @@ const charts = {
       { name: "The analyzer alone on srcly, CPU time", before: 8.5, python: 3.04, blood: 1.79 },
       { name: "The whole srcly scan", before: 5.68, python: 4.07, blood: 3.99 },
       { name: "The whole explorEDA scan", before: 6.26, python: 5.13, blood: 4.93 },
-    ],
-  },
-  memory: {
-    caption: "Peak memory for one full scan, all processes together",
-    max: 1743,
-    unit: "MB",
-    digits: 0,
-    groups: [
-      { name: "srcly", before: 929, python: 529, blood: 226 },
-      { name: "explorEDA", before: 1743, python: 642, blood: 379 },
     ],
   },
 };

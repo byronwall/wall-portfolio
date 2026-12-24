@@ -31,6 +31,12 @@ Here's what the scan did before any of this:
 
 So you have 10 workers going at once for the middle part, and one process on either side of them. It was using 16 seconds of CPU to get a 3 second scan. That's down to 5 seconds of CPU in the new Python and 2 in Blood.
 
+<ScanFigure name="flame-same-scale" alt="Three flame graphs of a srcly scan on one scale. Before: 16.0 CPU seconds, 46% walking and counting nodes. Python rewrite: 5.0 CPU seconds, 40% walking and counting. Blood rewrite: 2.0 CPU seconds, 75% parsing in C.">
+  The profiler can't see git, and it misses the first and last moments of each process. It caught 85% of the CPU before, 87% in the new Python and 97% in Blood.
+</ScanFigure>
+
+Blue is tree-sitter parsing the files, and that's the part you can't skip. The biggest part of the original is orange, which is Python going through the result one node at a time. That was close to half of the CPU. The big teal block is Python parsing comments to see if there's code in them. In Blood, it's nearly all blue.
+
 ## Replacing one piece
 
 The first round was a small one. Claude profiled the scan and picked the TypeScript and JavaScript analyzer, which was 69% of the analysis CPU on srcly and 84% on explorEDA. It's a clean boundary because the bytes of one file go in and the measurements for that file come out.
@@ -67,7 +73,13 @@ I didn't run a third agent with the same instructions and no opponent. I can't t
 
 ## What made the Python faster
 
-The biggest change was who writes the JSON. Each worker now writes the JSON for its own files. The main process adds up the folder totals and joins the pieces together, and it never builds the big tree of objects. That was about 60% of the gain. It's also most of why the memory went down.
+The biggest change was who writes the JSON. Each worker now writes the JSON for its own files. The main process adds up the folder totals and joins the pieces together, and it never builds the big tree of objects. The agent put that at about 60% of the gain. It's also most of why the memory went down.
+
+You can see it in the yellow bar at the end of the original scan. All 10 workers are finished and you're still waiting on one process.
+
+<ScanFigure name="worker-timeline" alt="Timeline of one srcly scan in each version. Before: workers start late, then the main process spends over a second alone building the tree. Python rewrite: the workers start sooner and the last step almost disappears. Blood rewrite: ten threads finish sooner still, then Python reads the result.">
+  Go by the shape here. The times to compare are the medians at the top.
+</ScanFigure>
 
 The rest of it, roughly in order:
 
@@ -121,6 +133,8 @@ It isn't in srcly yet. Fourteen tests need to be updated. There are also four pl
 
 I'll likely move over to Blood later, and the reason is memory.
 
-<ScanBars id="memory" />
+<ScanFigure name="memory-over-time" alt="Memory during one srcly scan. Before: the workers level off below 600 MB, then the main process alone climbs to a peak of 928 MB. Python rewrite: peak of 514 MB, mostly the workers. Blood rewrite: peak of 224 MB in one program.">
+  Over the 12 runs in the final check, the highest peaks were a little higher: 929, 529 and 226 MB.
+</ScanFigure>
 
-The Python still needs 10 worker processes. Blood runs as one, and its threads share memory. On explorEDA that's 642 MB against 379, down from 1.7 GB before. My Mac has 18 GB and there are usually a bunch of agents running on it.
+The original peaked at the very end, with one process holding the whole tree and its JSON. The new Python doesn't do that, so what's left is mostly the 10 worker processes. Blood runs as one, and its threads share memory. On explorEDA the highest peak was 642 MB for Python against 379 for Blood, down from 1.7 GB before. My Mac has 18 GB and there are usually a bunch of agents running on it.
