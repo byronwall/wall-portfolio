@@ -119,7 +119,7 @@ export function KillTest() {
 }
 
 const RUNS = [
-  { name: "Blood works", seconds: 0.5, time: "about 0.5 s" },
+  { name: "Blood works", seconds: 0.5, time: "about 0.5 s expected" },
   { name: "Blood crashes, old scan runs", seconds: 3.4, time: "3.4 s", bad: true },
 ];
 
