@@ -66,7 +66,9 @@ export default async function GamePage({ params }: GamePageProps) {
         </div>
         {localImage && (
           <div className={styles.heroMedia}>
-            <img src={game.thumbnail} alt={`${title} gameplay`} />
+            <a href={playHref} target="_blank" rel="noreferrer" aria-label={`Play ${title}`}>
+              <img src={game.thumbnail} alt={`${title} gameplay`} />
+            </a>
           </div>
         )}
       </header>

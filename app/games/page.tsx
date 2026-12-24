@@ -21,7 +21,7 @@ export default function GamesPage() {
       <ListHeader
         title="Games"
         stacked
-        lede="My son comes up with the ideas for these games. I build them with coding agents, then we play them together and fix what he finds."
+        lede="I make these games with my son and daughter. They tell me what they want in their own words, and I build it with coding agents. Then they test it, tell me what to change, and we go again. They get a fun game, but really I am trying to teach them product design."
       />
       <div className={ui.section}>
         <ul className={ui.picks}>
