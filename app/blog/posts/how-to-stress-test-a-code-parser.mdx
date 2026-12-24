@@ -11,15 +11,15 @@ ogImage: "/images/posts/how-to-stress-test-a-code-parser/og.png"
 
 [Srcly](https://github.com/byronwall/srcly) is my tool for looking at a whole codebase at once. You point it at a folder and it goes through every file: TypeScript, Python, Markdown, CSS and a bunch of others. It uses [tree-sitter](https://tree-sitter.github.io/tree-sitter/) to parse each one, measures the functions inside, and writes one big tree of JSON.
 
-I had agents rebuild that scan to make it faster, once in Python and once in a compiled language. The JSON had to come out the same as before.
+I had agents rebuild that scan to make it faster, once in Python and once in Blood, a new systems language. That's [its own post](/blog/asked-for-blood-got-faster-python). What matters here is that the JSON had to come out the same as before.
 
 You can run the old one and the new one on your own repos and compare. That's a good start, but most of the code in my repos is pretty normal. So the agents went looking for files that weren't. They pulled thousands out of `node_modules`, broke thousands more on purpose, and wrote some by hand. Some of these are crazy.
 
 <CursedFiles />
 
-The old scan is the one srcly has now. The new one is the faster Python, which is still in review.
+Before is the scan srcly had when this started. Now is the faster Python plus a fix for the nested functions. Both are merged, and they'll be in the next release.
 
-The two agree on nine of those ten, and that's how most of this went. Thousands of files turned up no difference at all. The rest of this is how to do it for your own parser, and what each step found in mine.
+Eight of those ten come out the same before and after, and that's how most of this went. Thousands of files turned up no difference at all. The rest of this is how to do it for your own parser, and what each step found in mine.
 
 ## Compare it with a version you trust
 
@@ -168,10 +168,12 @@ That one is for a Mac or Linux. Windows won't take the file name with the quote 
 
 Here's what the weird files found in srcly:
 
-- **3,000 parentheses:** The old scan can't analyze that file. It walks the tree with a function that calls itself, and Python cuts that off at around 1,000 levels. Tree-sitter parsed it fine. The new scan reads the file. A line with 1,500 `else if`s in a row does the same thing, and so does adding up 5,000 numbers.
-- **254 functions inside each other:** This breaks both of them. Claude added this one while putting this post together. The parsing works. Then srcly writes the functions inside each other in the JSON, and the library that handles the JSON won't go past 255 levels. The scan quits, and you don't get the results for any of the other files either. At 253 functions it's fine. It isn't fixed yet.
+- **3,000 parentheses:** The old scan couldn't analyze that file. It walked the tree with a function that calls itself, and Python cuts that off at around 1,000 levels. Tree-sitter parsed it fine. The new scan reads the file. A line with 1,500 `else if`s in a row did the same thing, and so did adding up 5,000 numbers.
+- **254 functions inside each other:** This broke the old scan and the new one. Claude added it while putting this post together. The parsing worked. Then srcly wrote the functions inside each other in the JSON, and the library that handles the JSON won't go past 255 levels. The scan quit, and you didn't get the results for any of the other files either. At 253 functions it was fine.
 
 Nobody is going to write 254 nested functions. A program that generates code could, and one bad file shouldn't cost you the other 2,000.
+
+So that one got fixed. Srcly now counts all 254 and lists the first 200 levels, and the file says that 54 more weren't listed. Not every deep file works. CSS nested 1,000 levels still fails, but it's only that file and the rest of the scan finishes.
 
 ## Go after the program around the parser
 
@@ -221,17 +223,17 @@ The agents did that to srcly and then kept going against a running server:
 - Scan two folders at once.
 - Delete 509 files while they're being scanned.
 
-The scan finished or stopped the way it should in all of those. After a cancel there were 10 workers to clean up and none left running. The review of the new scan is still going, and it has turned up a few smaller problems with stopping at exactly the wrong moment.
+The scan finished or stopped the way it should in all of those. After a cancel there were 10 workers to clean up and none left running. The review before it merged did turn up a few smaller problems with stopping at exactly the wrong moment. In one of them, git kept running after the scan was stopped. That one is fixed.
 
 The kill test did have a hole in it. On the old scan it killed a worker and no file failed, which sounds great. But a worker that dies while it's reading a file always fails that file, so this one must not have been reading anything. The test missed. If you're going to kill something, check that it was busy.
 
-Watch what the person sees too. An early version of the new scan said it had 1,847 files to go through and finished with 1,841. The other six were minified CSS that it only skipped after opening them. The JSON was exactly right, so comparing the JSON was never going to find it.
+Watch what the person sees too. An early version of the new scan said it had 1,847 files to go through and finished with 1,841. The other six were minified CSS that it only skipped after opening them. The JSON was exactly right, so comparing the JSON was never going to find it. It still starts at 1,847, but now the total comes down as it finds them.
 
-Both versions have another one like that. Scan a folder from the command line with a file in it that srcly can't open, then open that folder in the app. It loads the saved scan and says zero files failed.
+There's another one like that, and it's older than the rewrite. It isn't fixed yet. Scan a folder from the command line with a file in it that srcly can't open, then open that folder in the app. It loads the saved scan and says zero files failed.
 
 ## Count every time it falls back
 
-The compiled version had a safety net. If it crashed, it would run the old Python scan instead.
+The Blood version had a safety net. If it crashed, it would run the old Python scan instead.
 
 At one point it crashed on both of my repos. Tree-sitter uses the number 65535 for the kind of a node it couldn't parse, and the new code looked that up in a table with 151 rows. The safety net caught it, the old scan ran, and the output was right down to the last byte. A test that only compared the output would have passed.
 
@@ -250,7 +252,7 @@ The agents could see all of those files while they worked. It's possible to end 
 | Ordinary files | An early version wrong on 1,081 of 1,214 files, and a crash on CSS |
 | 7,834 library files | Nothing |
 | 7,000 broken files | Nothing |
-| Weird files by hand | One the old scan can't read, and one that stops both |
+| Weird files by hand | One the old scan couldn't read, and one that stopped the old scan and the new one |
 | Killing, canceling, deleting | The basic ones passed, and one of the tests missed |
 | Watching the numbers on screen | Six files too many at the start, and a saved scan that forgets its failures |
 | Running the old scan twice | It didn't match itself |

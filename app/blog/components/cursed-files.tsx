@@ -3,10 +3,10 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import styles from "./cursed-files.module.css";
 
-// Every result comes from a real run of both versions of srcly's scan (planning TASK-0241, evidence/museum.txt).
+// Every result comes from a real run of srcly's scan: b90ed174 before, 0a2aaacd now (planning TASK-0241, evidence/figure-files.txt and merged-main.txt).
 type Result = { mark: "ok" | "file" | "scan"; text: string };
 // In `source`, «…» marks the part that causes the trouble.
-type Specimen = { name: string; label: string; source: string; why: string; before: Result; after: Result };
+type Specimen = { name: string; label: string; source: string; why: string; before: Result; now: Result };
 
 const ok = (text: string): Result => ({ mark: "ok", text });
 const file = (text: string): Result => ({ mark: "file", text });
@@ -18,16 +18,16 @@ const FILES: Specimen[] = [
     label: "3,000 parentheses",
     source: "const x = «((((((((((((((((((((((((((((((((((((((((»\n  … 2,960 more …\n1\n  … and 3,000 to close them …\n«))))))))))))))))))))))))))))))))))))))))»;",
     why: "It's a legal way to write 1. A function that calls itself for each level runs out of room.",
-    before: file("This file fails. The rest of the scan is fine."),
-    after: ok("Reads it."),
+    before: file("This file failed. The rest of the scan was fine."),
+    now: ok("Reads it."),
   },
   {
     name: "nested.ts",
     label: "254 nested functions",
     source: "«function f(){function f(){function f(){»\n  … 248 more …\n«function f(){function f(){function f(){»\n}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}",
-    why: "Both versions parse it. The answer is as deep as the file, and the JSON library stops at 255 levels.",
-    before: scan("The whole scan stops. Nothing is written."),
-    after: scan("The same."),
+    why: "It parses fine. The answer was as deep as the file, and the JSON library stops at 255 levels.",
+    before: scan("The whole scan stopped. Nothing was written."),
+    now: ok("Counts all 254 and lists the first 200 levels."),
   },
   {
     name: "half-emoji.ts",
@@ -35,7 +35,7 @@ const FILES: Specimen[] = [
     source: 'export const s = "«\\ud800»";\nfunction g() { if (a) { return 1 } }',
     why: "JavaScript stores an emoji as two halves and lets you write only one. You can't save half of one as UTF-8.",
     before: ok("Reads it."),
-    after: ok("Reads it."),
+    now: ok("Reads it."),
   },
   {
     name: 'q"uote/a\\b.py',
@@ -43,7 +43,7 @@ const FILES: Specimen[] = [
     source: 'folder   q«"»uote\nfile     a«\\»b.py\n\nx = 1',
     why: "The code is boring. The path has to get through git's file list and into JSON without coming apart.",
     before: ok("Reads it, with the path intact."),
-    after: ok("Reads it, with the path intact."),
+    now: ok("Reads it, with the path intact."),
   },
   {
     name: "lines.py",
@@ -51,7 +51,7 @@ const FILES: Specimen[] = [
     source: "a = 1«[form feed]»\nb = '«[U+2028]»'\ndef f():\n    return a",
     why: "Your editor says 4 lines. Python's splitlines() says 6, and then every line number after it is off.",
     before: ok("Counts 4 lines."),
-    after: ok("Counts 4 lines."),
+    now: ok("Counts 4 lines."),
   },
   {
     name: "old-mac.py",
@@ -59,7 +59,7 @@ const FILES: Specimen[] = [
     source: "a = 1«[CR]»def f():«[CR]»    return a«[CR]»",
     why: "There isn't a single newline character in it. Split on \\n and you get one long line.",
     before: ok("Counts 3 lines and finds f."),
-    after: ok("Counts 3 lines and finds f."),
+    now: ok("Counts 3 lines and finds f."),
   },
   {
     name: "bom.ts",
@@ -67,7 +67,7 @@ const FILES: Specimen[] = [
     source: "«[EF BB BF]»export const a = 1;",
     why: "Some Windows programs put three extra bytes at the front of a file. You won't see them in an editor.",
     before: ok("Reads it."),
-    after: ok("Reads it."),
+    now: ok("Reads it."),
   },
   {
     name: "broken.ts",
@@ -75,7 +75,7 @@ const FILES: Specimen[] = [
     source: "export function «( { if while } => <»\n class {",
     why: "People scan a repo with half-typed files in it. You want an answer for the parts that do make sense.",
     before: ok("Gives an answer. No functions found."),
-    after: ok("Gives an answer. No functions found."),
+    now: ok("Gives an answer. No functions found."),
   },
   {
     name: "link.ts",
@@ -83,7 +83,7 @@ const FILES: Specimen[] = [
     source: "link.ts → «nowhere»",
     why: "The name is in the folder and there's no file behind it.",
     before: file("Left out of a git repo. A failed file in a plain folder."),
-    after: file("The same."),
+    now: file("The same."),
   },
   {
     name: "locked.ts",
@@ -91,7 +91,7 @@ const FILES: Specimen[] = [
     source: "«----------»  locked.ts\n\nconst a = 1",
     why: "The file is there and you aren't allowed to open it.",
     before: file("This file fails. The rest of the scan is fine."),
-    after: file("The same."),
+    now: file("The same."),
   },
 ];
 
@@ -170,8 +170,8 @@ export function CursedFiles() {
             <Source text={f.source} />
             <p>{f.why}</p>
             <dl>
-              <Outcome who="Old scan" result={f.before} />
-              <Outcome who="New scan" result={f.after} />
+              <Outcome who="Before" result={f.before} />
+              <Outcome who="Now" result={f.now} />
             </dl>
           </div>
         ))}
