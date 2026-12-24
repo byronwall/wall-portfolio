@@ -1,0 +1,140 @@
+---
+title: I asked for a rewrite in Blood and got a 4.7x faster Python scan
+publishedAt: 2026-12-24
+summary: 'I wanted to see if Blood, a new systems language, could speed up how srcly scans a repo. Two Fable agents each redesigned the scan, one in Blood and one in Python. Blood won on speed and memory, and the Python is what I merged first.'
+type: experiment
+project: srcly
+articleHero: false
+image: "/images/posts/asked-for-blood-got-faster-python/og.png"
+ogImage: "/images/posts/asked-for-blood-got-faster-python/og.png"
+---
+
+![Time to scan the srcly repo. Python before: 3.04 seconds. Python after: 0.64 seconds, 4.7x faster. Blood: 0.29 seconds, 10.6x faster.](/images/posts/asked-for-blood-got-faster-python/og.png)
+
+[Srcly](https://github.com/byronwall/srcly) is my tool for looking at a whole codebase at once. You point it at a repo and it goes through every file, measures the functions inside, and builds a tree the app can draw. Its own repo has 1,841 files and a scan of it took about 3 seconds. [explorEDA](https://exploreda.dev) has 2,578 files and took 3.8.
+
+The part that does the scanning is Python. [Blood](https://blood-lang.org/) is a new systems language whose repo went public on December 12. I asked Claude which of my projects would benefit from it, then had it find some piece of srcly to rewrite in Blood with a before and after, and tell me what it would take to see a drastic improvement.
+
+About an hour and a half later I had a Blood version that does the whole scan in 0.29 seconds. I also had a Python version that does it in 0.64. So the main thing I've gotten out of Blood so far is much faster Python.
+
+The explorEDA scan went from 3.82 seconds to 0.79 in Python and 0.41 in Blood. All of these are medians of 12 runs on an 11-core Mac, switching between the versions so they all saw the same conditions. They come from a test harness. A folder goes in, the finished JSON comes out, and starting Python counts against you. The app does some more work after that, which I'll get to.
+
+## Where the 3 seconds went
+
+Here's what the scan did before any of this:
+
+1. Ask git for the list of files.
+2. Start 10 Python worker processes. Each one loads all of the analyzers for itself.
+3. Parse each file with tree-sitter, which is a parser written in C, then walk through every node of the result in Python.
+4. Send the measurements back to the main process.
+5. Build one big tree of Python objects there and turn it into JSON. For srcly that's about 105 MB of JSON.
+
+So you have 10 workers going at once for the middle part, and one process on either side of them. It was using 16 seconds of CPU to get a 3 second scan. That's down to 5 seconds of CPU in the new Python and 2 in Blood.
+
+<ScanFigure name="flame-same-scale" alt="Three flame graphs of a srcly scan on one scale. Before: 16.0 CPU seconds, 46% walking and counting nodes. Python rewrite: 5.0 CPU seconds, 40% walking and counting. Blood rewrite: 2.0 CPU seconds, 75% parsing in C.">
+  The profiler can't see git, and it misses the first and last moments of each process. It caught 85% of the CPU before, 87% in the new Python and 97% in Blood.
+</ScanFigure>
+
+Blue is tree-sitter parsing the files, and that's the part you can't skip. The biggest part of the original is orange, which is Python going through the result one node at a time. That was close to half of the CPU. The big teal block is Python parsing comments to see if there's code in them. In Blood, it's nearly all blue.
+
+## Replacing one piece
+
+The first round was a small one. Claude profiled the scan and picked the TypeScript and JavaScript analyzer, which was 69% of the analysis CPU on srcly and 84% on explorEDA. It's a clean boundary because the bytes of one file go in and the measurements for that file come out.
+
+If you compare Blood to Python nobody has tuned, you don't learn much. So there were three versions: the original, a Python version with the best simple improvement, and Blood. The Python one came first. It asks tree-sitter for only the nodes srcly counts. It also quits parsing ordinary comments to check whether they're commented-out code.
+
+<ScanBars id="onePiece" />
+
+My Mac was busy with other agents during this one, so everything is slower than the numbers above.
+
+Blood was a lot faster at its own piece, and the scan hardly noticed. It was running inside the same 10 Python workers. They still had to start up, send everything back, and wait on one process to build the tree.
+
+Claude's recommendation at that point was to ship the Python change and leave Blood out. That would've been the end of it, with the srcly scan taking 28% less time.
+
+## Letting both of them redesign the scan
+
+I thought Blood should be able to smoke the Python. So I asked for a pair of Fable agents, one to make each version as fast as it could possibly be, and then we'd see which was best.
+
+They each got their own copy of the code and the same rules. The output had to match the original. No saving results between runs. No more than 10 processes or threads. A file that crashes or hangs can't take the scan down with it.
+
+The Python agent's instructions started with "You are the PYTHON lane of a two-lane performance contest." They also told it what the first round had shown, which is that the analyzer wasn't the bottleneck anymore and it should look at the whole path.
+
+Here's how the srcly scan went from there:
+
+- **26 minutes in:** Python was at 1.07 seconds. Blood had nothing to time yet.
+- **43 minutes in:** Python was at 0.65 and Blood was at 0.43.
+- **Finished, just under an hour in:** Python was at 0.64 and Blood was at 0.28. The final check put Blood at 0.29.
+
+At 43 minutes I had each agent told how the other one was doing and what had helped it.
+
+You'll notice the Python was already at 0.65 by then. It got most of the way there while Blood had nothing to show, and hearing that Blood was at 0.43 only got it another hundredth of a second. So it wasn't chasing Blood's number.
+
+I didn't run a third agent with the same instructions and no opponent. I can't tell you how much of this was the contest and how much was being told to rethink the whole scan. But before I pushed for Blood, the recommendation was to take the 28% and stop.
+
+## What made the Python faster
+
+The biggest change was who writes the JSON. Each worker now writes the JSON for its own files. The main process adds up the folder totals and joins the pieces together, and it never builds the big tree of objects. The agent put that at about 60% of the gain. It's also most of why the memory went down.
+
+You can see it in the yellow bar at the end of the original scan. All 10 workers are finished and you're still waiting on one process.
+
+<ScanFigure name="worker-timeline" alt="Timeline of one srcly scan in each version. Before: workers start late, then the main process spends over a second alone building the tree. Python rewrite: the workers start sooner and the last step almost disappears. Blood rewrite: ten threads finish sooner still, then Python reads the result.">
+  Go by the shape here. The times to compare are the medians at the top.
+</ScanFigure>
+
+The rest of it, roughly in order:
+
+- **Visit fewer nodes.** The Python analyzer got the same treatment as the TypeScript one. CPU time for srcly's `.py` files went from 2.81 seconds to 0.60.
+- **Start the workers once.** One process loads the analyzers and the workers fork from it. That starts before git has finished listing the files.
+- **Do the largest files first.** That way you're not waiting on one big file at the end.
+- **Load less in each worker.** They don't need pydantic anymore, since they aren't building those objects.
+
+There's no new dependency. Changing the garbage collector settings did nothing, and neither did turning on Python's JIT.
+
+The agent thinks this design bottoms out at about 0.58 seconds on srcly. A good chunk of what's left is tree-sitter, and that's already C.
+
+## What Blood did differently
+
+The Blood version is one program with 10 threads. It lists the files, analyzes them, builds the tree and writes the JSON. Python starts it and reads the result.
+
+That's 3,560 lines of Blood, 366 lines of C and 207 of Python. About 80% of its analysis time is tree-sitter, so it's getting close to its floor too.
+
+The agents wrote all of the Blood, so this is what they reported about it. The good:
+
+- The compiler errors were precise. The first full TypeScript port matched the original on all 2,503 files.
+- The threads share read-only data and didn't need any locks.
+- C code builds right from the package file, which is how tree-sitter got in there.
+
+The bad:
+
+- It's pre-alpha. This was version 0.0.22.
+- It took several rounds per file to satisfy the rules about who owns what.
+- It couldn't handle signals or write to a given position in a file, so that went into the C.
+- The agent said there was no profiler. There is one, `blood profile`, and it missed it.
+
+It has only been built and run on Apple silicon.
+
+Claude's read is that this isn't something only Blood can do. The gain comes from real threads and not creating Python objects, so Rust or C++ should get close to the same place. We didn't test that.
+
+## Is it the same output?
+
+Both versions matched the original on seven folders. Two of them are the repos above. One is a third project of mine that neither agent was told about. The others are 7,000 TypeScript and JavaScript files from libraries, 3,000 of them broken on purpose, then 2,237 Python, Markdown and CSS files, 1,823 files from Python's standard library, and 60 odd ones made by hand.
+
+There's one exception. The original writes a small group of keys called `witnesses` in a different order every time you run it, so it doesn't match itself. The check ignores that order.
+
+The agents also forced a crash and a hang. In Python you lose the one file, same as before. In Blood a crash takes down the program, and it has to run the whole scan again with that file handed to Python.
+
+## Why the Python went first
+
+To ship Blood, I'd need to build a binary for every platform and put it in the package. The build would depend on a pre-alpha compiler. The Python analyzers would have to stay as a fallback, so there'd be two of each to keep in step.
+
+The Python version needs none of that. I took the quick win while I could.
+
+It's merged into srcly now, and it'll be in the next release. In the app, scanning srcly went from 5.5 seconds to 1.8 and explorEDA went from 5.4 to 1.3. That's 3.2x and 4.1x, not 4.7x, because the app does more than the test harness does. The command line report got 1.7x to 1.9x faster, and its peak memory didn't change much.
+
+I'll likely move over to Blood later, and the reason is memory.
+
+<ScanFigure name="memory-over-time" alt="Memory during one srcly scan. Before: the workers level off below 600 MB, then the main process alone climbs to a peak of 928 MB. Python rewrite: peak of 514 MB, mostly the workers. Blood rewrite: peak of 224 MB in one program.">
+  Over the 12 runs in the final check, the highest peaks were a little higher: 929, 529 and 226 MB.
+</ScanFigure>
+
+The original peaked at the very end, with one process holding the whole tree and its JSON. The new Python doesn't do that, so what's left is mostly the 10 worker processes. Blood runs as one, and its threads share memory. On explorEDA the highest peak was 642 MB for Python against 379 for Blood, down from 1.7 GB before. My Mac has 18 GB and there are usually a bunch of agents running on it.

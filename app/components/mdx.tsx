@@ -24,6 +24,8 @@ import { SoccerJourney } from 'app/blog/components/soccer-journey'
 import { BeforeAfter } from 'app/blog/components/before-after'
 import { CursedFiles } from 'app/blog/components/cursed-files'
 import { DateTableEmbed } from 'app/blog/components/date-table-embed'
+import { ScanBars } from 'app/blog/components/scan-bars'
+import { ScanFigure } from 'app/blog/components/scan-figure'
 import { TweetEmbed } from 'app/blog/components/tweet-embed'
 import { RtlPitfall, TruncationExplorer } from 'app/blog/components/middle-truncation-explorer'
 import {
@@ -185,6 +187,8 @@ let components = {
   BeforeAfter,
   CursedFiles,
   DateTableEmbed,
+  ScanBars,
+  ScanFigure,
   TweetEmbed,
   TruncationExplorer,
   RtlPitfall,
