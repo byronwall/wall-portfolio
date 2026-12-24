@@ -32,7 +32,8 @@ const FILES: Specimen[] = [
   {
     name: "half-emoji.ts",
     label: "Half an emoji",
-    source: 'export const s = "«\\ud800»";\nfunction g() { if (a) { return 1 } }',
+    // Next's minifier turns the text \\ud800 into a real half emoji, so the backslash goes in at run time.
+    source: 'export const s = "«%ud800»";\nfunction g() { if (a) { return 1 } }'.replace("%", "\\"),
     why: "JavaScript stores an emoji as two halves and lets you write only one. You can't save half of one as UTF-8.",
     before: ok("Reads it."),
     now: ok("Reads it."),
