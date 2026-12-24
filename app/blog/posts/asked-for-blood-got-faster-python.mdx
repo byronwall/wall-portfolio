@@ -1,7 +1,7 @@
 ---
 title: I asked for a rewrite in Blood and got a 4.7x faster Python scan
 publishedAt: 2026-12-24
-summary: 'I wanted to see if Blood, a new systems language, could speed up how srcly scans a repo. Two Fable agents each redesigned the scan, one in Blood and one in Python. Blood won on speed and memory, and the Python is what I’m shipping first.'
+summary: 'I wanted to see if Blood, a new systems language, could speed up how srcly scans a repo. Two Fable agents each redesigned the scan, one in Blood and one in Python. Blood won on speed and memory, and the Python is what I merged first.'
 type: experiment
 project: srcly
 articleHero: false
@@ -123,13 +123,13 @@ There's one exception. The original writes a small group of keys called `witness
 
 The agents also forced a crash and a hang. In Python you lose the one file, same as before. In Blood a crash takes down the program, and it has to run the whole scan again with that file handed to Python.
 
-## Why the Python goes first
+## Why the Python went first
 
 To ship Blood, I'd need to build a binary for every platform and put it in the package. The build would depend on a pre-alpha compiler. The Python analyzers would have to stay as a fallback, so there'd be two of each to keep in step.
 
-The Python version needs none of that. I'm taking the quick win now while I can.
+The Python version needs none of that. I took the quick win while I could.
 
-It isn't in srcly yet. Fourteen tests need to be updated. There are also four places, including the app's own scan, that take the finished JSON and turn it back into objects. That adds about 0.7 seconds on srcly, which is about as long as the scan itself. Those need to change before you'd see the full 4.7x, and Blood would need the same thing.
+It's merged into srcly now, and it'll be in the next release. In the app, scanning srcly went from 5.5 seconds to 1.8 and explorEDA went from 5.4 to 1.3. That's 3.2x and 4.1x, not 4.7x, because the app does more than the test harness does. The command line report got 1.7x to 1.9x faster, and its peak memory didn't change much.
 
 I'll likely move over to Blood later, and the reason is memory.
 
