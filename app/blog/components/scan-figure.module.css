@@ -1,0 +1,24 @@
+.figure {
+  margin: 2rem 0;
+}
+
+.figure img {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--border-quiet);
+}
+
+.figure figcaption {
+  margin-top: 0.6rem;
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+/* The chart labels are small, so give the image part of the page gutter. */
+@media (max-width: 560px) {
+  .figure picture {
+    display: block;
+    margin-inline: -20px;
+  }
+}
