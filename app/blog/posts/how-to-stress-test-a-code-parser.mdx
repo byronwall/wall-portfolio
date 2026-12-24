@@ -1,0 +1,259 @@
+---
+title: How to stress test a code parser
+publishedAt: 2026-12-24
+summary: 'I had the scan in srcly rebuilt, and the output had to stay the same. Here are the files the agents used to check it, from 3,000 nested parentheses to half an emoji, and how to try the same thing on your own parser.'
+type: debugging
+project: srcly
+articleHero: false
+image: "/images/posts/how-to-stress-test-a-code-parser/og.png"
+ogImage: "/images/posts/how-to-stress-test-a-code-parser/og.png"
+---
+
+[Srcly](https://github.com/byronwall/srcly) is my tool for looking at a whole codebase at once. You point it at a folder and it goes through every file: TypeScript, Python, Markdown, CSS and a bunch of others. It uses [tree-sitter](https://tree-sitter.github.io/tree-sitter/) to parse each one, measures the functions inside, and writes one big tree of JSON.
+
+I had agents rebuild that scan to make it faster, once in Python and once in a compiled language. The JSON had to come out the same as before.
+
+You can run the old one and the new one on your own repos and compare. That's a good start, but most of the code in my repos is pretty normal. So the agents went looking for files that weren't. They pulled thousands out of `node_modules`, broke thousands more on purpose, and wrote some by hand. Some of these are crazy.
+
+<CursedFiles />
+
+The old scan is the one srcly has now. The new one is the faster Python, which is still in review.
+
+The two agree on nine of those ten, and that's how most of this went. Thousands of files turned up no difference at all. The rest of this is how to do it for your own parser, and what each step found in mine.
+
+## Compare it with a version you trust
+
+You need something that knows the right answer. For me that was the old scan. For you it might be the last release, a slower library, or the compiler for the language.
+
+Before you compare anything, run the trusted version a few times and see if it agrees with itself. Here's the kind of thing that goes wrong:
+
+```bash
+for i in 1 2 3; do python3 -c "print({'depth', 'props', 'hooks'})" | shasum; done
+```
+
+That's the same line of Python three times, and you'll usually get different answers. Python doesn't keep a set in the same order from one run to the next. Srcly had one of those in its output. An early check on a small folder said the old scan was stable. Then the new Python got marked as different on a real repo, because the old scan didn't match itself. The fix was to ignore the order of that one list of keys.
+
+Now you need something to do the comparing. This is a small version you can run. The parser being tested is a regular expression that looks for Python functions, and the one it has to match is Python's own.
+
+```python
+import ast, random, re, sysconfig, tempfile
+from collections import Counter
+from pathlib import Path
+
+def trusted(text):
+    """The version you believe: Python's own parser."""
+    kinds = (ast.FunctionDef, ast.AsyncFunctionDef)
+    nodes = ast.walk(ast.parse(text))
+    return sorted((n.lineno, n.name) for n in nodes if isinstance(n, kinds))
+
+def mine(text):
+    """The version you're testing."""
+    found = []
+    for number, line in enumerate(text.splitlines(), 1):
+        if match := re.match(r"\s*(?:async\s+)?def\s+(\w+)", line):
+            found.append((number, match[1]))
+    return found
+
+def answer(parse, path):
+    try:
+        return parse(Path(path).read_text(encoding="utf-8"))
+    except Exception as error:
+        return type(error).__name__
+
+def compare(paths):
+    counts, examples = Counter(), {}
+    for path in paths:
+        a, b = answer(trusted, path), answer(mine, path)
+        if isinstance(a, str) and isinstance(b, str): result = "both failed"
+        elif isinstance(a, str): result = "only trusted failed"
+        elif isinstance(b, str): result = "only mine failed"
+        else: result = "same" if a == b else "different"
+        counts[result] += 1
+        examples.setdefault(result, path)
+    return counts, examples
+```
+
+A failure counts as an answer here. If the old one gives up on a file and the new one doesn't, you want to know.
+
+Run it on ordinary files first. The first attempt at a faster TypeScript analyzer was wrong on 1,081 of the 1,214 files in srcly's own repo. It asked tree-sitter for the right nodes and used a call that doesn't hand them back in the order they appear in the file. You don't need a crazy file to catch that.
+
+## Get harder files for free
+
+You already have thousands of files that somebody else wrote. If your parser reads JavaScript, look in `node_modules`. If it reads Python, use the standard library:
+
+```python
+library = sorted(Path(sysconfig.get_paths()["stdlib"]).rglob("*.py"))
+print(compare(library))
+```
+
+On my Mac that's 2,064 files and the regular expression gets 151 of them wrong. One is `abc.py`, which has example functions written out in its docstrings. Python's tests also include files that are broken on purpose, so you get a few of those for free too.
+
+For srcly, the agents took 4,000 TypeScript and JavaScript files from `node_modules`, 3,000 Python files and 834 Markdown files. The new Python scan matched the old one on every file.
+
+## Break real files on purpose
+
+People scan a repo while they're in the middle of editing it. So take a file that works and mess it up.
+
+```python
+def damage(text, rng):
+    at, how = rng.randrange(len(text)), rng.randrange(6)
+    if how == 0:  # cut a piece out
+        return text[:at] + text[at + rng.randint(1, 80):]
+    if how == 1:  # drop in one bad character
+        return text[:at] + rng.choice("(){}[]\"'`#\\\n\t\f\u2028") + text[at:]
+    if how == 2:  # stop in the middle
+        return text[:at]
+    if how == 3:  # repeat some other part of the file
+        start = rng.randrange(len(text))
+        return text[:at] + text[start:start + 300] + text[at:]
+    if how == 4:  # add comments, one that is code and one that isn't
+        return text[:at] + "\n# x = foo(1)\n# the café opens at nine\n" + text[at:]
+    brackets = [i for i, c in enumerate(text) if c in "()[]{}"]
+    at = rng.choice(brackets or [at])  # lose one bracket
+    return text[:at] + text[at + 1:]
+
+def break_files(paths, count=1000, seed=7):
+    rng = random.Random(seed)
+    folder = Path(tempfile.mkdtemp(prefix="broken-"))
+    for n in range(count):
+        try:
+            text = rng.choice(paths).read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        for _ in range(rng.randint(1, 3)):
+            text = damage(text, rng) if text else text
+        (folder / f"{n:04}.py").write_text(text, encoding="utf-8", newline="")
+    return sorted(folder.glob("*.py"))
+
+print(compare(break_files(library)))
+```
+
+It only reads your files. The broken copies go in a new temporary folder.
+
+Keep the seed fixed. With the same starting files you get the same broken ones every time, so when number 0412 fails you can go back and look at it.
+
+Python's own parser refuses most of these, which means there's nothing to compare on those and all you learn is whether yours survives. Tree-sitter is better suited to this. It gives you a tree even when the code is broken, so you can compare the whole answer. The agents did 7,000 broken files that way across TypeScript, JavaScript, Python and Markdown. Again, no differences.
+
+So that's 14,834 library and broken files without a single difference. You don't get a bug out of that. You get a reason to believe the rewrite.
+
+## Make a folder of weird files by hand
+
+Random damage is never going to give you 3,000 parentheses in a row. You have to write that one yourself.
+
+```python
+def cursed_files():
+    folder = Path(tempfile.mkdtemp(prefix="cursed-"))
+    files = {
+        "empty.py": b"",
+        "bom.py": b"\xef\xbb\xbfdef f(): pass\n",
+        "latin1.py": b"# caf\xe9\ndef f(): pass\n",
+        "old-mac.py": b"a = 1\rdef f():\r    return a\r",
+        "form-feed.py": b"a = 1\x0c\ndef f(): pass\n",
+        "null.py": b"def f(): pass\n\0",
+        "deep.py": b"x = " + b"(" * 3000 + b"1" + b")" * 3000 + b"\n",
+        'q"uote\\日本.py': b"def f(): pass\n",
+    }
+    for name, data in files.items():
+        (folder / name).write_bytes(data)
+    (folder / "nowhere.py").symlink_to("missing.py")
+    return sorted(folder.iterdir())
+
+for path in cursed_files():
+    print(path.name, answer(trusted, path), answer(mine, path))
+```
+
+That one is for a Mac or Linux. Windows won't take the file name with the quote in it.
+
+`form-feed.py` shows a real bug in my little parser. It says `f` is on line 3 and it's on line 2, because `splitlines()` counts a form feed as a new line. `bom.py` shows a bug in the test. Python can read that file fine, but I opened it as `utf-8` and left the invisible character on the front. Reading it as `utf-8-sig` fixes that. When something fails, check the test before you go change the parser.
+
+Here's what the weird files found in srcly:
+
+- **3,000 parentheses:** The old scan can't analyze that file. It walks the tree with a function that calls itself, and Python cuts that off at around 1,000 levels. Tree-sitter parsed it fine. The new scan reads the file. A line with 1,500 `else if`s in a row does the same thing, and so does adding up 5,000 numbers.
+- **254 functions inside each other:** This breaks both of them. Claude added this one while putting this post together. The parsing works. Then srcly writes the functions inside each other in the JSON, and the library that handles the JSON won't go past 255 levels. The scan quits, and you don't get the results for any of the other files either. At 253 functions it's fine. It isn't fixed yet.
+
+Nobody is going to write 254 nested functions. A program that generates code could, and one bad file shouldn't cost you the other 2,000.
+
+## Go after the program around the parser
+
+A scan is also a bunch of processes, a time limit, a cancel button and a list of files that can change while you're reading it. You can break all of that without a parser bug.
+
+The easiest trick is to pick a few file names that fail on command:
+
+```python
+import os, subprocess, sys, time
+
+def scan_one(path):
+    name = os.path.basename(path)
+    if name == "hang.py": time.sleep(100)
+    if name == "crash.py": os.abort()
+    if name == "error.py": raise ValueError("boom")
+    return len(open(path, "rb").read())  # your parser goes here
+
+def scan(path, seconds=2):
+    command = [sys.executable, __file__, "--one", path]
+    try:
+        done = subprocess.run(command, capture_output=True, timeout=seconds)
+    except subprocess.TimeoutExpired:
+        return "timeout"
+    if done.returncode == 0: return "ok"
+    return "error" if done.returncode == 1 else "crash"
+
+if sys.argv[1:2] == ["--one"]:
+    print(scan_one(sys.argv[2]))
+else:
+    for path in sys.argv[1:]:
+        print(scan(path), path)
+```
+
+Save that as `isolate.py` and run it. The three bad files don't need to exist.
+
+```bash
+python3 isolate.py hang.py crash.py error.py isolate.py
+```
+
+You should get one timeout, one crash, one error and one ok. What you're checking is that the last file still gets scanned.
+
+The agents did that to srcly and then kept going against a running server:
+
+- Kill one of the workers with `kill -9` in the middle of a scan.
+- Kill the process that starts the workers.
+- Cancel halfway through, then look for processes that are still running.
+- Scan two folders at once.
+- Delete 509 files while they're being scanned.
+
+The scan finished or stopped the way it should in all of those. After a cancel there were 10 workers to clean up and none left running. The review of the new scan is still going, and it has turned up a few smaller problems with stopping at exactly the wrong moment.
+
+The kill test did have a hole in it. On the old scan it killed a worker and no file failed, which sounds great. But a worker that dies while it's reading a file always fails that file, so this one must not have been reading anything. The test missed. If you're going to kill something, check that it was busy.
+
+Watch what the person sees too. An early version of the new scan said it had 1,847 files to go through and finished with 1,841. The other six were minified CSS that it only skipped after opening them. The JSON was exactly right, so comparing the JSON was never going to find it.
+
+Both versions have another one like that. Scan a folder from the command line with a file in it that srcly can't open, then open that folder in the app. It loads the saved scan and says zero files failed.
+
+## Count every time it falls back
+
+The compiled version had a safety net. If it crashed, it would run the old Python scan instead.
+
+At one point it crashed on both of my repos. Tree-sitter uses the number 65535 for the kind of a node it couldn't parse, and the new code looked that up in a table with 151 rows. The safety net caught it, the old scan ran, and the output was right down to the last byte. A test that only compared the output would have passed.
+
+What gave it away was the time. It took 3.4 seconds and it should have taken about half a second.
+
+So print how many files matched and also how many times it fell back, crashed, timed out or skipped a file. If you expect zero, make the test fail on one.
+
+## Keep one folder back
+
+The agents could see all of those files while they worked. It's possible to end up with a parser that's really good at your test folder. So there was one more repo that neither of them was told about, and it only got scanned at the end. Both versions matched the old scan on that one too.
+
+## What each kind of test found
+
+| Test | What it found in srcly |
+|---|---|
+| Ordinary files | An early version wrong on 1,081 of 1,214 files, and a crash on CSS |
+| 7,834 library files | Nothing |
+| 7,000 broken files | Nothing |
+| Weird files by hand | One the old scan can't read, and one that stops both |
+| Killing, canceling, deleting | The basic ones passed, and one of the tests missed |
+| Watching the numbers on screen | Six files too many at the start, and a saved scan that forgets its failures |
+| Running the old scan twice | It didn't match itself |
+| Checking the time | The crash that the fallback was hiding |
+
+The cheap tests found the most. Running the old version twice, comparing the code I already had and writing a few weird files by hand accounts for nearly all of the bugs in that table. The big random runs found none of them.
