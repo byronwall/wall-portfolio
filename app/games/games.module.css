@@ -32,6 +32,7 @@
 .playLink { display: inline-flex; min-height: 46px; align-items: center; padding: 0 17px; border-radius: 4px; background: var(--action-fill); color: var(--on-action) !important; font-size: 13px !important; }
 .playLink:hover { background: var(--action-fill-hover); color: var(--on-action) !important; }
 .heroMedia { min-height: 390px; max-height: 540px; overflow: hidden; border: 1px solid var(--border-quiet); border-radius: 8px; background: var(--surface-quiet); }
+.heroMedia a { display: block; height: 100%; }
 .heroMedia img { display: block; width: 100%; height: 100%; max-height: 540px; object-fit: cover; }
 .story { display: grid; grid-template-columns: 180px minmax(0, 720px); justify-content: center; gap: clamp(38px, 7vw, 90px); padding: 58px var(--page-gutter) 74px; border-top: 1px solid var(--border-quiet); background: var(--surface-quiet); }
 .storyNav { padding-top: 19px; }

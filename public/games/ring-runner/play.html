@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Ring Runner</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { overflow: hidden; background: #9fd6e8; font: 700 16px/1.25 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; touch-action: none; }
+  canvas#view { position: fixed; inset: 0; display: block; }
+  .panel { position: fixed; background: #1d2440d9; border-radius: 14px; padding: 10px 14px; }
+  #stats { top: 12px; left: 12px; width: 216px; pointer-events: none; }
+  #hearts { font-size: 20px; letter-spacing: 2px; }
+  .row { display: flex; justify-content: space-between; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .row span { white-space: nowrap; }
+  #map { position: fixed; top: 12px; right: 12px; width: 130px; height: 130px; pointer-events: none; }
+  #toast { position: fixed; top: 16px; left: 240px; right: 156px; text-align: center; font-size: 24px; text-shadow: 0 2px 0 #0008, 0 0 10px #0008; pointer-events: none; opacity: 0; transition: opacity .2s; }
+  #choices { position: fixed; bottom: 24px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; visibility: hidden; }
+  #choices.on { visibility: visible; }
+  #choices.on button { pointer-events: auto; }
+  #choices div { display: flex; gap: 12px; }
+  #spells { visibility: hidden; }
+  #choices.on #spells.on { visibility: visible; }
+  #choices.on #spells:not(.on) button { pointer-events: none; }
+  button { font: inherit; color: #fff; border: 3px solid #0000; border-radius: 14px; padding: 16px 18px; width: 220px; text-align: left; cursor: pointer; box-shadow: 0 4px 0 #0005; }
+  button b { display: block; font-size: 26px; } button small { font-weight: 600; }
+  button.sel { border-color: #fff; }
+  button:disabled { opacity: .45; }
+  #bHide { background: #2c7a4b; } #bAttack { background: #a8421f; } #bTrap { background: #6b3fa0; }
+  #spells button { background: #26304f; font-size: 22px; padding: 20px 18px; }
+  #help { bottom: 18px; left: 50%; transform: translateX(-50%); text-align: center; transition: opacity .6s; pointer-events: none; }
+  #card { position: fixed; top: 166px; left: 0; right: 0; display: grid; place-items: center; pointer-events: none; visibility: hidden; perspective: 900px; }
+  #card.on { visibility: visible; }
+  #card > div { width: min(480px, 94vw); height: 146px; border-radius: 22px; border: 7px solid #fff; padding: 10px 18px; box-shadow: 0 10px 30px #0007; display: grid; grid-template: auto 1fr / 104px 1fr; column-gap: 14px; align-items: center; }
+  #card.on > div { animation: flip .4s ease-out; }
+  @keyframes flip { from { transform: rotateY(90deg) scale(.6); } to { transform: none; } }
+  #cIcon { grid-row: 1 / 3; font-size: 84px; line-height: 1; } #cType { font-size: 20px; opacity: .85; } #cText { font-size: 27px; line-height: 1.15; align-self: start; }
+  #hurt { position: fixed; inset: 0; box-shadow: inset 0 0 120px #f00; opacity: 0; pointer-events: none; transition: opacity .3s; }
+  #jump { position: fixed; right: 16px; bottom: 18px; width: 92px; height: 92px; border-radius: 50%; padding: 0; text-align: center; background: #e0a010; font-size: 20px; display: none; }
+  @media (pointer: coarse) { #jump { display: block; } }
+  #stick { position: fixed; width: 110px; height: 110px; margin: -55px; border-radius: 50%; border: 4px solid #fff8; display: none; pointer-events: none; }
+  /* phones */
+  @media (max-width: 700px) {
+    #stats { width: min(216px, calc(100vw - 160px)); }
+    #toast { top: 152px; left: 16px; right: 16px; font-size: 21px; } #card { top: 216px; }
+    #help { left: 12px; right: 124px; transform: none; font-size: 14px; }
+    #choices { padding: 0 10px; } #choices div { width: 100%; gap: 8px; }
+    #choices button { flex: 1 1 0; width: 0; padding: 12px 8px; } #choices button b { font-size: 20px; } #choices button small { font-size: 13px; }
+    #choices #spells button { font-size: 15px; padding: 16px 8px; white-space: nowrap; }
+  }
+</style>
+<script type="importmap">{ "imports": { "three": "./three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hurt"></div>
+<div id="stats" class="panel">
+  <div class="row" style="margin:0"><span id="hearts"></span><span id="stars"></span></div>
+  <div class="row"><span id="ring"></span></div>
+  <div class="row" id="supplies"></div>
+  <div class="row" id="charges"></div>
+</div>
+<canvas id="map" width="260" height="260"></canvas>
+<div id="toast"></div>
+<div id="help" class="panel">Move: WASD, arrows or drag &nbsp;·&nbsp; Jump: Space or the button<br>Run into the cards!</div>
+<div id="choices">
+  <div id="spells"></div>
+  <div>
+    <button id="bHide"><b>1 Hide</b><small id="sHide"></small></button>
+    <button id="bAttack"><b>2 Attack</b><small>Cast a spell</small></button>
+    <button id="bTrap"><b>3 Trap</b><small>Lure it in</small></button>
+  </div>
+</div>
+<div id="card"><div><div id="cIcon"></div><div id="cType"></div><div id="cText"></div></div></div>
+<div id="stick"></div>
+<button id="jump">Jump</button>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ============================================================
+   IDEAS GO HERE: change these tables to change the game.
+   ============================================================ */
+const RING_WIDTH = 38;          // how far you run before the ground changes
+const HUT_COST = 4;             // supplies needed to build a hiding spot
+const MAX_HEARTS = 5;
+const PLAYER_SPEED = 9;
+const MONSTER_SPEED = .65;      // 1 is fast and scary, .5 is slow and easy
+const QUIET_TIME = 35;          // seconds between monsters that come on their own
+
+// tiles: ground colors, mixed in patches. props: what grows there (repeat a name to get more of it).
+const RINGS = [
+  { name: 'Meadow',     tiles: ['#6fbf4b', '#7fce58', '#5fae40', '#a5804f'], monster: 'slime', supply: ['leaf', 'stick'],
+    props: ['flower', 'flower', 'flower', 'flower', 'tree', 'bush', 'trap'], trap: { name: 'tangle vines', color: '#2e6b2a' } },
+  { name: 'Dirt Hills', tiles: ['#a5753f', '#b5854d', '#91642f', '#7d9a45'], monster: 'mole', supply: ['stone', 'stick'],
+    props: ['rock', 'rock', 'log', 'bush', 'mushroom', 'trap'], trap: { name: 'mud pit', color: '#4f3218' } },
+  { name: 'Hot Sand',   tiles: ['#ecd08a', '#f3dc9f', '#dfbf73', '#c9a25c'], monster: 'crab', supply: ['cloth', 'stone'],
+    props: ['cactus', 'cactus', 'rock', 'shell', 'shell', 'trap'], trap: { name: 'quicksand', color: '#a97f35' } },
+  { name: 'Ice Land',   tiles: ['#dff2fb', '#c8e8f7', '#f4fbff', '#9fd3ee'], monster: 'yeti', supply: ['cloth', 'stick'],
+    props: ['crystal', 'crystal', 'snowtree', 'snowtree', 'trap'], trap: { name: 'thin ice', color: '#3f93c4' } },
+  { name: 'Lava Land',  tiles: ['#4a3b40', '#58454a', '#3b2f35', '#e2551f'], monster: 'imp', supply: ['stone', 'cloth'],
+    props: ['spike', 'spike', 'ember', 'ember', 'trap'], trap: { name: 'lava crack', color: '#ff7a1a' } },
+];
+
+// loves: the spell that does NOT work on it.
+const MONSTERS = {
+  slime: { name: 'Blobbo',       speed: 5.2, loves: null,   says: 'Bloop bloop!' },
+  mole:  { name: 'Diggy Mole',   speed: 5.8, loves: null,   says: 'Who is on my roof?' },
+  crab:  { name: 'Snip Snap',    speed: 6.3, loves: 'lava', says: 'Snip! Snap!' },
+  yeti:  { name: 'Yeti Freddy',  speed: 6.0, loves: 'ice',  says: 'BRRRAAAA!' },
+  imp:   { name: 'Hot Head',     speed: 7.0, loves: 'lava', says: 'Hee hee, hot hot!' },
+};
+
+const SPELLS = {
+  ice:  { name: 'Ice',  icon: '❄️', key: 'q', color: '#8fe3ff' },
+  lava: { name: 'Lava', icon: '🌋', key: 'e', color: '#ff6a1a' },
+  wind: { name: 'Wind', icon: '🌪️', key: 'r', color: '#e8fff4' },
+};
+const SUPPLIES = { stick: '🪵', leaf: '🍃', stone: '🪨', cloth: '🧣' };
+
+const CARD_TYPES = {
+  PROBLEM: { color: '#d8372f', icon: '⚠️', odds: 4 },
+  PRIZE:   { color: '#e0a010', icon: '🏆', odds: 3 },
+  OBJECT:  { color: '#2b78d0', icon: '🎒', odds: 3 },
+  MYSTERY: { color: '#7a3fc0', icon: '❓', odds: 1 },
+};
+// Each card picks one of its events at random.
+const EVENTS = {
+  PROBLEM: [
+    { icon: '👾', text: 'A monster heard you!', run: () => spawnMonster() },
+    { icon: '👾', text: 'A monster smells your snacks!', run: () => spawnMonster() },
+    { icon: '👯', text: 'Uh oh. Two monsters!', run: () => { spawnMonster(); spawnMonster(); } },
+    { icon: '🍯', text: 'Sticky feet! You are slow for a bit.', run: () => { player.slowT = 6; } },
+  ],
+  PRIZE: [
+    { icon: '❄️', text: 'You got 2 ice spells!', run: () => { spells.ice += 2; } },
+    { icon: '🌋', text: 'You got 2 lava spells!', run: () => { spells.lava += 2; } },
+    { icon: '🌪️', text: 'You got 2 wind spells!', run: () => { spells.wind += 2; } },
+    { icon: '❤️', text: 'You feel great! One more heart.', run: () => { hearts = Math.min(MAX_HEARTS, hearts + 1); } },
+    { icon: '👟', text: 'Zoom shoes! Super fast for a bit.', run: () => { player.fastT = 10; } },
+  ],
+  OBJECT: [
+    { icon: '📦', text: 'A box of hut supplies!', run: () => { for (let i = 0; i < 3; i++) supplies[pick(Object.keys(supplies))]++; } },
+    { icon: '🫧', text: 'A bubble! It blocks one bonk.', run: () => { player.bubble = true; } },
+  ],
+};
+
+/* ============================================================ helpers */
+const $ = id => document.getElementById(id);
+const pick = (a, r = Math.random) => a[Math.floor(r() * a.length)];
+const TAU = Math.PI * 2;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const hash = (x, z) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; };
+const seeded = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+function noise(x, z) {
+  const xi = Math.floor(x), zi = Math.floor(z), s = t => t * t * (3 - 2 * t), u = s(x - xi), v = s(z - zi);
+  const h = (a, b) => hash(a, b) / 4294967296;
+  return (h(xi, zi) * (1 - u) + h(xi + 1, zi) * u) * (1 - v) + (h(xi, zi + 1) * (1 - u) + h(xi + 1, zi + 1) * u) * v;
+}
+const ringNumber = (x, z) => Math.floor(Math.hypot(x, z) / RING_WIDTH);
+const ringAt = (x, z) => RINGS[ringNumber(x, z) % RINGS.length];
+
+let audio;
+function beep(f, f2 = f, t = .15, type = 'square', vol = .05) {
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain(), n = audio.currentTime;
+  o.type = type; o.frequency.setValueAtTime(f, n); o.frequency.exponentialRampToValueAtTime(f2, n + t);
+  g.gain.setValueAtTime(vol, n); g.gain.exponentialRampToValueAtTime(.0001, n + t);
+  o.connect(g).connect(audio.destination); o.start(); o.stop(n + t);
+}
+const unlockAudio = () => { audio ??= new AudioContext(); if (audio.state !== 'running') audio.resume(); };
+addEventListener('pointerup', unlockAudio); addEventListener('keydown', unlockAudio); // iPad allows sound only after a finger lifts
+
+/* ============================================================ scene */
+const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#9fd6e8');
+const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 200);
+const CAM = new THREE.Vector3(40, 50, 40);
+const VIEW = 26;
+function resize() {
+  const a = innerWidth / innerHeight, v = a < 1 ? VIEW / Math.max(a, .7) : VIEW;
+  cam.left = -v * a / 2; cam.right = v * a / 2; cam.top = v / 2; cam.bottom = -v / 2;
+  cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
+}
+addEventListener('resize', resize); resize();
+scene.add(new THREE.HemisphereLight('#ffffff', '#8a7a66', 1.9));
+const sun = new THREE.DirectionalLight('#fff3d6', 2.1);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 120 });
+sun.shadow.bias = -.001; sun.shadow.normalBias = .05;
+scene.add(sun, sun.target);
+
+const G = {
+  box: new THREE.BoxGeometry(1, 1, 1), ball: new THREE.IcosahedronGeometry(.5, 2), gem: new THREE.IcosahedronGeometry(.5, 0),
+  cone: new THREE.ConeGeometry(.5, 1, 7), cyl: new THREE.CylinderGeometry(.5, .5, 1, 9), disc: new THREE.CylinderGeometry(1, 1, .06, 28),
+  ring: new THREE.TorusGeometry(1, .07, 6, 36).rotateX(Math.PI / 2),
+};
+const mats = {};
+const mat = c => mats[c] ??= new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+const glow = c => mats['g' + c] ??= new THREE.MeshBasicMaterial({ color: c });
+function part(parent, geo, color, x, y, z, sx, sy = sx, sz = sx, bright) {
+  const m = new THREE.Mesh(G[geo], bright ? glow(color) : mat(color));
+  m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = !bright; m.receiveShadow = true;
+  parent.add(m); return m;
+}
+
+/* ground: one set of tiles that follows the player */
+const TILE = 2, GN = 46;
+const ground = new THREE.InstancedMesh(G.box, new THREE.MeshLambertMaterial(), GN * GN);
+ground.receiveShadow = true; ground.frustumCulled = false; scene.add(ground);
+const tileColors = RINGS.map(r => r.tiles.map(c => new THREE.Color(c)));
+let gx = NaN, gz = NaN;
+function updateGround() {
+  const cx = Math.round(player.pos.x / TILE), cz = Math.round(player.pos.z / TILE);
+  if (cx === gx && cz === gz) return;
+  gx = cx; gz = cz;
+  const m = new THREE.Matrix4(), c = new THREE.Color();
+  for (let i = 0, n = 0; i < GN; i++) for (let j = 0; j < GN; j++, n++) {
+    const tx = cx + i - GN / 2, tz = cz + j - GN / 2, x = tx * TILE, z = tz * TILE, r = hash(tx, tz) % 100 / 100;
+    const cols = tileColors[ringNumber(x, z) % RINGS.length], v = noise(tx * .16 + 50, tz * .16 + 50);
+    c.copy(v > .7 ? cols[3] : v > .5 ? cols[1] : v > .28 ? cols[0] : cols[2]).multiplyScalar(.95 + r * .08);
+    m.makeScale(TILE, 1, TILE).setPosition(x, -.5 - r * .1, z);
+    ground.setMatrixAt(n, m); ground.setColorAt(n, c);
+  }
+  ground.instanceMatrix.needsUpdate = true; ground.instanceColor.needsUpdate = true;
+}
+
+/* props: r = how solid it is (0 means walk through) */
+const PROPS = {
+  flower: { r: 0, make(g, R) { for (let i = 0; i < 4; i++) { const x = R() * 2 - 1, z = R() * 2 - 1, h = .35 + R() * .3; part(g, 'cyl', '#3f8a35', x, h / 2, z, .07, h, .07).castShadow = false; part(g, 'gem', pick(['#ff6fae', '#ffd93b', '#ffffff', '#b57bff', '#ff7a4d'], R), x, h, z, .34).castShadow = false; } } },
+  tree: { r: .6, make(g, R) { const s = 1 + R() * .5; part(g, 'cyl', '#7a5230', 0, .7 * s, 0, .5, 1.4 * s, .5); part(g, 'gem', '#3f8f3a', 0, 2.2 * s, 0, 2.3 * s); part(g, 'gem', '#4fa647', .5, 3 * s, .1, 1.5 * s); } },
+  bush: { r: .5, make(g) { part(g, 'gem', '#3d8b3f', 0, .45, 0, 1.4, 1.1, 1.4); part(g, 'gem', '#4c9f48', .6, .35, .3, .9); } },
+  rock: { r: .7, make(g, R) { const s = 1 + R(); part(g, 'gem', '#8d8a86', 0, .3 * s, 0, 1.3 * s, s, 1.2 * s); part(g, 'gem', '#a3a09b', .7, .2, .5, .7); } },
+  log: { r: .7, make(g) { part(g, 'cyl', '#6e4526', 0, .35, 0, .7, 2.4, .7).rotation.z = Math.PI / 2; } },
+  mushroom: { r: 0, make(g) { part(g, 'cyl', '#f3e6cf', 0, .35, 0, .3, .7, .3); part(g, 'ball', '#d9412f', 0, .75, 0, 1, .55, 1); part(g, 'ball', '#fff', .2, .98, .15, .2); } },
+  cactus: { r: .5, make(g) { part(g, 'cyl', '#3f9a5a', 0, 1.1, 0, .6, 2.2, .6); part(g, 'cyl', '#3f9a5a', .55, 1.2, 0, .3, .9, .3); part(g, 'cyl', '#3f9a5a', -.5, 1.5, 0, .3, .7, .3); part(g, 'gem', '#ff7ab0', 0, 2.3, 0, .4); } },
+  shell: { r: 0, make(g) { part(g, 'cone', '#ffb59a', 0, .2, 0, .6, .5, .6).rotation.z = 1; part(g, 'ball', '#fff1e0', .6, .1, .4, .3); } },
+  crystal: { r: .6, make(g, R) { for (let i = 0; i < 3; i++) { const c = part(g, 'cone', pick(['#7fd0f5', '#a9e4ff'], R), i * .5 - .5, .8, R() * .6, .6, 1.2 + R() * 1.4, .6); c.rotation.z = (1 - i) * .3; } } },
+  snowtree: { r: .6, make(g) { part(g, 'cyl', '#6b4a33', 0, .4, 0, .4, .8, .4); part(g, 'cone', '#4a8f86', 0, 1.6, 0, 2.2, 1.8, 2.2); part(g, 'cone', '#f5fbff', 0, 2.6, 0, 1.6, 1.6, 1.6); } },
+  spike: { r: .6, make(g, R) { part(g, 'cone', '#2b2228', 0, 1, 0, 1.3, 2 + R(), 1.3); part(g, 'cone', '#3a2d34', .7, .5, .4, .8, 1.2, .8); } },
+  ember: { r: 0, make(g) { part(g, 'gem', '#ff7a1a', 0, .15, 0, .5, .5, .5, true); part(g, 'gem', '#ffc12e', .5, .1, .4, .3, .3, .3, true); } },
+};
+
+/* cards */
+const cardMats = {};
+function cardMaterial(type) {
+  return cardMats[type] ??= (() => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 360;
+    const x = c.getContext('2d'), t = CARD_TYPES[type];
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 360); x.fillStyle = t.color; x.fillRect(14, 14, 228, 332);
+    x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = '900 44px ui-rounded, system-ui'; x.fillText(type, 128, 78);
+    x.font = '130px system-ui'; x.fillText(t.icon, 128, 245);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshBasicMaterial({ map: tex });
+  })();
+}
+const cardDeck = Object.entries(CARD_TYPES).flatMap(([k, t]) => Array(t.odds).fill(k));
+
+/* chunks: the world is made as you get near it, and is the same each time */
+const CH = 14, chunks = new Map(), taken = new Set();
+let cards = [], pickups = [], traps = [], solids = [];
+function addCard(parent, type, x, z, key) {
+  const g = new THREE.Group(); g.position.set(x, 0, z);
+  const face = new THREE.Mesh(G.box, cardMaterial(type)); face.scale.set(2.7, 3.8, .14); face.castShadow = true; g.add(face);
+  const halo = part(g, 'ring', CARD_TYPES[type].color, 0, .08, 0, 1.7, 1, 1.7, true);
+  parent.add(g); cards.push({ g, face, halo, type, key, parent, pos: g.position });
+}
+function addPickup(parent, kind, x, z, key) {
+  const g = new THREE.Group(); g.position.set(x, 0, z);
+  if (kind === 'stick') { part(g, 'cyl', '#8a5a30', 0, .5, 0, .2, 1.3, .2).rotation.z = 1.2; part(g, 'cyl', '#a06c3c', 0, .5, .1, .2, 1.3, .2).rotation.z = -1; }
+  if (kind === 'leaf') { part(g, 'gem', '#59c23f', 0, .5, 0, 1, .2, .6); part(g, 'gem', '#7bdc55', .2, .7, .1, .8, .2, .5); }
+  if (kind === 'stone') part(g, 'gem', '#b9b6c4', 0, .5, 0, .8, .65, .8);
+  if (kind === 'cloth') { part(g, 'box', '#e0567d', 0, .45, 0, .9, .25, .7); part(g, 'box', '#ff8fae', 0, .68, 0, .8, .2, .6); }
+  part(g, 'ring', '#ffffff', 0, .06, 0, .7, .6, .7, true);
+  parent.add(g); pickups.push({ g, kind, key, parent, pos: g.position });
+}
+function addTrap(parent, x, z) {
+  const t = ringAt(x, z).trap, g = new THREE.Group(); g.position.set(x, 0, z);
+  part(g, 'disc', t.color, 0, .04, 0, 2, 1, 2).castShadow = false;
+  for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; part(g, 'gem', t.color, Math.cos(a) * 1.9, .1, Math.sin(a) * 1.9, .5, .35, .5); }
+  const halo = part(g, 'ring', '#fff36b', 0, .3, 0, 2.3, 2, 2.3, true); halo.visible = false;
+  parent.add(g); const trap = { g, halo, parent, pos: g.position, name: t.name, armed: false, used: false }; traps.push(trap); return trap;
+}
+function makeChunk(cx, cz) {
+  const g = new THREE.Group(), key = cx + ',' + cz, R = seeded(hash(cx + 7, cz - 3));
+  for (let i = 0; i < 9; i++) {
+    const x = (cx + R()) * CH, z = (cz + R()) * CH, name = pick(ringAt(x, z).props, R);
+    if (Math.hypot(x, z) < 5) continue;
+    if (name === 'trap') { if (R() < .35) addTrap(g, x, z); continue; }
+    const p = new THREE.Group(); p.position.set(x, 0, z); PROPS[name].make(p, R); p.rotation.y = R() * TAU; g.add(p);
+    if (PROPS[name].r) solids.push({ parent: g, pos: p.position, r: PROPS[name].r });
+  }
+  for (let i = 0; i < 2; i++) {
+    const x = (cx + R()) * CH, z = (cz + R()) * CH, k = key + 's' + i;
+    if (R() < .5 && !taken.has(k)) addPickup(g, pick(ringAt(x, z).supply, R), x, z, k);
+  }
+  const x = (cx + .2 + R() * .6) * CH, z = (cz + .2 + R() * .6) * CH, type = pick(cardDeck, R);
+  if (R() < .42 && Math.hypot(x, z) > 18 && !taken.has(key)) addCard(g, type, x, z, key);
+  scene.add(g); chunks.set(key, { g, cx, cz });
+}
+function updateChunks() {
+  const px = Math.floor(player.pos.x / CH), pz = Math.floor(player.pos.z / CH);
+  for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) if (!chunks.has((px + i) + ',' + (pz + j))) makeChunk(px + i, pz + j);
+  for (const [k, c] of chunks) if (Math.abs(c.cx - px) > 4 || Math.abs(c.cz - pz) > 4) {
+    scene.remove(c.g); chunks.delete(k);
+    const keep = o => o.parent !== c.g;
+    cards = cards.filter(keep); pickups = pickups.filter(keep); traps = traps.filter(keep); solids = solids.filter(keep);
+  }
+}
+const drop = (list, o) => { o.parent.remove(o.g); list.splice(list.indexOf(o), 1); if (o.key) taken.add(o.key); };
+
+/* ============================================================ player */
+const player = { pos: new THREE.Vector3(), y: 0, vy: 0, face: -Math.PI * .75, walk: 0, slowT: 0, fastT: 0, safeT: 0, bubble: false, hidden: false, g: new THREE.Group() };
+{
+  const g = player.g;
+  player.legs = [-.2, .2].map(x => { const p = new THREE.Group(); p.position.set(x, .6, 0); part(p, 'box', '#33508f', 0, -.3, 0, .26, .6, .28); part(p, 'box', '#f4f4f4', 0, -.55, .06, .28, .16, .42); g.add(p); return p; });
+  part(g, 'box', '#ff8a1f', 0, .98, 0, .75, .8, .45); part(g, 'box', '#2f9e8f', 0, 1.02, -.34, .55, .6, .3);
+  player.arms = [-.48, .48].map(x => { const p = new THREE.Group(); p.position.set(x, 1.3, 0); part(p, 'box', '#ff8a1f', 0, -.15, 0, .2, .35, .24); part(p, 'box', '#f1c39a', 0, -.45, 0, .18, .3, .2); g.add(p); return p; });
+  part(g, 'box', '#f1c39a', 0, 1.75, 0, .7, .65, .62); part(g, 'box', '#5a371f', 0, 2.1, -.05, .78, .22, .72); part(g, 'box', '#5a371f', 0, 1.85, -.32, .76, .5, .14);
+  part(g, 'box', '#222', -.16, 1.78, .32, .1, .15, .02); part(g, 'box', '#222', .16, 1.78, .32, .1, .15, .02);
+  g.scale.setScalar(1.15); scene.add(g);
+}
+const bubble = new THREE.Mesh(G.ball, new THREE.MeshLambertMaterial({ color: '#bdf3ff', transparent: true, opacity: .35 })); bubble.scale.setScalar(3.6); scene.add(bubble);
+const arrow = new THREE.Group(); part(arrow, 'cone', '#fff36b', 0, .3, 2.6, .8, 1.2, .3, true).rotation.x = Math.PI / 2; scene.add(arrow);
+
+let hearts = MAX_HEARTS, stars = 0, maxRing = 0;
+const supplies = { stick: 1, leaf: 1, stone: 0, cloth: 0 }, spells = { ice: 1, lava: 1, wind: 1 };
+const supplyCount = () => Object.values(supplies).reduce((a, b) => a + b, 0);
+
+/* ============================================================ monsters */
+const eyes = (g, y, z, gap, s) => { for (const d of [-gap, gap]) { part(g, 'ball', '#fff', d, y, z, s); part(g, 'ball', '#111', d, y, z + s * .35, s * .5); } };
+const BODIES = {
+  slime(g) { part(g, 'ball', '#57d66b', 0, .8, 0, 2.2, 1.7, 2); eyes(g, 1.1, .85, .35, .5); part(g, 'box', '#1c5c2a', 0, .65, .98, .6, .12, .1); },
+  mole(g) { part(g, 'ball', '#6b4a3a', 0, .95, 0, 1.8, 2, 1.7); part(g, 'ball', '#ff8fa3', 0, 1, .9, .4); eyes(g, 1.4, .65, .3, .32); for (const d of [-.95, .95]) part(g, 'box', '#f0d9b8', d, .7, .5, .45, .25, .6); },
+  crab(g) { part(g, 'ball', '#e8492f', 0, .75, 0, 2.6, 1.1, 1.7); for (const d of [-1, 1]) { part(g, 'ball', '#ff6a48', d * 1.4, 1.1, .8, .9, .8, .9); part(g, 'cyl', '#c73a22', d * .35, 1.4, .4, .14, .6, .14); part(g, 'cyl', '#c73a22', d * 1, .3, -.2, .2, .6, .2); } eyes(g, 1.75, .45, .35, .42); },
+  yeti(g) { part(g, 'box', '#eef7ff', 0, 1.3, 0, 2, 2.2, 1.4); part(g, 'box', '#7db7dc', 0, 1.75, .7, 1.4, .9, .1); eyes(g, 1.9, .75, .35, .42); part(g, 'box', '#fff', 0, 1.45, .78, .7, .18, .08); for (const d of [-1, 1]) { part(g, 'box', '#dcecf8', d * 1.25, 1.1, .2, .5, 1.6, .6); part(g, 'cone', '#8a7350', d * .7, 2.65, 0, .4, .8, .4); } },
+  imp(g) { part(g, 'ball', '#f0532d', 0, 1, 0, 1.6, 1.7, 1.5); eyes(g, 1.25, .6, .3, .45); part(g, 'box', '#ffd23b', 0, .8, .72, .7, .16, .1); part(g, 'cone', '#ffb01f', 0, 2.2, 0, .9, 1.3, .9, true); for (const d of [-1, 1]) part(g, 'cone', '#5a1a14', d * .6, 1.85, .1, .3, .7, .3); },
+};
+let monsters = [], huts = [], fx = [], bolts = [];
+let choice = null, menuT = 0, planT = 0, nextMonster = QUIET_TIME;
+// The game asks what to do, and everything waits until you tap. menuT: a short moment to see what happened first.
+const ask = () => { choice = null; menuT = .8; for (const t of traps) t.armed = false; };
+const waiting = () => live().length > 0 && menuT <= 0 && !player.hidden && (choice === null || choice === 'attack');
+
+function spawnMonster() {
+  const kind = ringAt(player.pos.x, player.pos.z).monster, a = -Math.PI * .75 + (Math.random() - .5) * 1.8; // from ahead
+  const g = new THREE.Group(); BODIES[kind](g);
+  g.position.set(player.pos.x + Math.sin(a) * 13, 0, player.pos.z + Math.cos(a) * 13); scene.add(g);
+  const level = Math.floor(ringNumber(player.pos.x, player.pos.z) / RINGS.length);
+  const m = { ...MONSTERS[kind], kind, g, pos: g.position, state: 'chase', t: 0, age: 0, lunge: 3, speedUp: 1 + level * .15 };
+  if (!live().length) ask();
+  monsters.push(m); puff(m.pos, '#ffffff', 10);
+  toast(`${m.name}: “${m.says}”`, 3); beep(160, 70, .5, 'sawtooth', .06);
+}
+function puff(pos, color, n = 8, y = .8) {
+  for (let i = 0; i < n; i++) { const m = part(scene, 'gem', color, pos.x, y, pos.z, .4, .4, .4, true), a = Math.random() * TAU; fx.push({ m, t: .7, v: new THREE.Vector3(Math.cos(a) * 4, 2 + Math.random() * 4, Math.sin(a) * 4) }); }
+}
+function beat(m, msg) { // monster is dealt with
+  if (m.won) return;
+  m.won = true; stars++; toast(msg + '  +1 ⭐', 3); beep(440, 880, .3, 'triangle', .1);
+  if (live().length && choice !== 'hidden') ask(); // another monster is still here
+}
+const live = () => monsters.filter(m => m.state === 'chase' || m.state === 'sniff');
+const nearest = (list, p) => list.reduce((b, o) => !b || dist(o.pos, p) < dist(b.pos, p) ? o : b, null);
+
+const hasSpell = () => Object.values(spells).some(n => n);
+function choose(c) {
+  if (!waiting() || (c === 'attack' && !hasSpell())) return;
+  choice = c; planT = 15; beep(520, 660, .08);
+  if (c === 'hide' && supplyCount() < HUT_COST) {
+    toast('Grab stuff to build a hiding spot!');
+    const n = HUT_COST - supplyCount() + 1;
+    for (let i = 0; i < n; i++) { const a = i / n * TAU + Math.random(), d = 3.5 + Math.random() * 4; const x = player.pos.x + Math.sin(a) * d, z = player.pos.z + Math.cos(a) * d; addPickup(scene, pick(Object.keys(SUPPLIES)), x, z); puff({ x, z }, '#fff', 3); }
+  }
+  if (c === 'attack') toast('Pick a spell! Take your time.');
+  if (c === 'trap') {
+    let t = nearest(traps.filter(t => !t.used && dist(t.pos, player.pos) < 18), player.pos);
+    if (!t) { const a = player.face + (Math.random() - .5), p = player.pos; t = addTrap(scene, p.x + Math.sin(a) * 8, p.z + Math.cos(a) * 8); puff(t.pos, '#fff36b'); }
+    t.armed = true; toast(`Lure it over the ${t.name}! Jump so you don’t get stuck.`, 4);
+  }
+}
+function cast(s) {
+  const m = nearest(live(), player.pos);
+  if (!m || choice !== 'attack') return;
+  if (!spells[s]) return toast(`No ${SPELLS[s].name.toLowerCase()} spells left!`);
+  spells[s]--; choice = 'cast'; planT = 15; player.face = Math.atan2(m.pos.x - player.pos.x, m.pos.z - player.pos.z); player.castT = .4;
+  const b = new THREE.Group(); part(b, 'gem', SPELLS[s].color, 0, 0, 0, .9, .9, .9, true); b.position.copy(player.pos).setY(1.4); scene.add(b);
+  bolts.push({ g: b, m, s }); beep(700, 200, .3, 'sawtooth');
+}
+function hit(m, s) {
+  puff(m.pos, SPELLS[s].color, 14);
+  if (m.state !== 'chase' && m.state !== 'sniff') return ask();
+  if (m.loves === s) { m.speedUp *= 1.1; toast(`${m.name} LOVES ${SPELLS[s].name.toLowerCase()}! Try something else.`, 3); beep(200, 150, .4); return ask(); }
+  if (s === 'ice') { m.state = 'frozen'; m.t = 5; m.shell = new THREE.Mesh(G.box, new THREE.MeshLambertMaterial({ color: '#9be4ff', transparent: true, opacity: .55 })); m.shell.scale.set(3, 3, 2.6); m.shell.position.y = 1.4; m.g.add(m.shell); beat(m, 'Frozen solid!'); }
+  if (s === 'lava') { flee(m); const d = part(scene, 'disc', '#ff6a1a', m.pos.x, .06, m.pos.z, 2, 1, 2, true); fx.push({ m: d, t: 3 }); beat(m, 'Hot hot hot! It ran away.'); }
+  if (s === 'wind') { m.state = 'blown'; m.t = 1.6; beat(m, 'Whoosh! Bye bye!'); }
+}
+const flee = m => { m.state = 'flee'; m.t = 3; };
+function buildHut() {
+  let need = HUT_COST; const used = [];
+  while (need) { const k = Object.keys(supplies).sort((a, b) => supplies[b] - supplies[a])[0]; supplies[k]--; used.push(k); need--; }
+  const col = { stick: '#8a5a30', leaf: '#4fae3c', stone: '#9a97a6', cloth: '#e0567d' }, g = new THREE.Group(); g.position.copy(player.pos).setY(0);
+  for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, k = used[i % HUT_COST]; const w = part(g, 'box', col[k], Math.sin(a) * 1.15, 1.1, Math.cos(a) * 1.15, .6, 2.4, .25); w.rotation.order = 'YXZ'; w.rotation.set(-.4, a, 0); }
+  part(g, 'cone', col[used[0]], 0, 2.5, 0, 2.2, 1, 2.2);
+  for (const d of [-.25, .25]) { part(g, 'ball', '#fff', 1.1 + d, 1.3, 1.1 - d, .36, .36, .36, true); part(g, 'ball', '#111', 1.22 + d, 1.3, 1.22 - d, .18, .18, .18, true); }
+  scene.add(g); huts.push({ g, pos: g.position, t: 14 }); puff(player.pos, '#fff', 14); beep(200, 500, .3, 'triangle', .1);
+  choice = 'hidden'; player.hidden = true; toast('Shhh! Stay still inside...', 3);
+}
+function bonk(m) {
+  player.safeT = 3; flingFrom(m); m.dizzy = 2; ask(); beep(220, 60, .35, 'square', .08);
+  if (player.bubble) { player.bubble = false; puff(player.pos, '#bdf3ff', 14); return toast('Pop! The bubble saved you.'); }
+  hearts--; $('hurt').style.opacity = 1; setTimeout(() => $('hurt').style.opacity = 0, 200);
+  if (hearts > 0) return toast('Bonk!');
+  hearts = MAX_HEARTS; for (const x of monsters) scene.remove(x.g); monsters = [];
+  const d = player.pos.length(), to = ringNumber(player.pos.x, player.pos.z) * RING_WIDTH; if (d) player.pos.multiplyScalar(Math.min(1, (to + 2) / d)); if (to === 0) player.pos.set(0, 0, 0);
+  toast('You took a nap. Back to the start of this ring!', 4);
+}
+function flingFrom(m) { const dx = m.pos.x - player.pos.x, dz = m.pos.z - player.pos.z, d = Math.hypot(dx, dz) || 1; m.pos.x += dx / d * 5; m.pos.z += dz / d * 5; m.lunge = 3; }
+
+/* ============================================================ input */
+const keys = new Set(), joy = { x: 0, y: 0, id: null };
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase(); if (e.metaKey || e.ctrlKey) return;
+  if (k === ' ' || k.startsWith('arrow')) e.preventDefault();
+  keys.add(k); if (e.repeat) return;
+  if (k === ' ') jump();
+  if (k === '1') choose('hide'); if (k === '2') choose('attack'); if (k === '3') choose('trap');
+  for (const s in SPELLS) if (SPELLS[s].key === k) cast(s);
+});
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => keys.clear());
+const view = $('view');
+view.addEventListener('pointerdown', e => { if (joy.id !== null) return; joy.id = e.pointerId; joy.sx = e.clientX; joy.sy = e.clientY; joy.at = performance.now(); view.setPointerCapture(e.pointerId); Object.assign($('stick').style, { display: 'block', left: e.clientX + 'px', top: e.clientY + 'px' }); });
+view.addEventListener('pointermove', e => { if (e.pointerId !== joy.id) return; const dx = e.clientX - joy.sx, dy = e.clientY - joy.sy, d = Math.hypot(dx, dy); if (d < 10) { joy.x = joy.y = 0; } else { const s = Math.min(1, d / 50) / d; joy.x = dx * s; joy.y = -dy * s; } });
+const endJoy = e => { if (e.pointerId !== joy.id) return; if (!joy.x && !joy.y && performance.now() - joy.at < 250) jump(); joy.id = null; joy.x = joy.y = 0; $('stick').style.display = 'none'; };
+view.addEventListener('pointerup', endJoy); view.addEventListener('pointercancel', endJoy);
+function jump() { if (player.y === 0 && !waiting()) { player.vy = 9; beep(300, 600, .12, 'triangle', .07); } }
+$('jump').addEventListener('pointerdown', jump);
+$('bHide').onclick = () => choose('hide'); $('bAttack').onclick = () => choose('attack'); $('bTrap').onclick = () => choose('trap');
+for (const s in SPELLS) { const b = document.createElement('button'); b.id = 'sp-' + s; b.onclick = () => cast(s); $('spells').append(b); }
+
+/* ============================================================ HUD */
+let toastT = 0, cardT = 0;
+function toast(s, t = 2.2) { $('toast').textContent = s; $('toast').style.opacity = 1; toastT = t; }
+function openCard(c) {
+  drop(cards, c); puff(c.pos, CARD_TYPES[c.type].color, 14, 1.5); beep(500, 900, .2, 'triangle', .1);
+  const type = c.type === 'MYSTERY' ? pick(['PROBLEM', 'PRIZE', 'OBJECT']) : c.type;
+  const ev = pick(EVENTS[type]); cardT = 3; ev.run();
+  $('card').firstElementChild.style.background = CARD_TYPES[c.type].color;
+  $('cType').textContent = c.type; $('cIcon').textContent = ev.icon; $('cText').textContent = ev.text; $('card').className = ''; void $('card').offsetWidth; $('card').className = 'on';
+}
+const setText = (id, s) => { const e = $(id); if (e._s !== s) { e._s = s; e.innerHTML = s; } };
+function hud() {
+  const n = ringNumber(player.pos.x, player.pos.z);
+  setText('hearts', '❤️'.repeat(hearts) + '🖤'.repeat(MAX_HEARTS - hearts)); setText('stars', '⭐ ' + stars);
+  setText('ring', `Ring ${n + 1}: ${RINGS[n % RINGS.length].name}`);
+  setText('supplies', Object.entries(supplies).map(([k, v]) => `<span>${SUPPLIES[k]} ${v}</span>`).join(''));
+  setText('charges', Object.entries(spells).map(([k, v]) => `<span>${SPELLS[k].icon} ${v}</span>`).join(''));
+  const on = waiting();
+  if (on) $('help').style.opacity = 0;
+  $('jump').style.visibility = on ? 'hidden' : '';
+  $('choices').className = on ? 'on' : ''; $('spells').className = choice === 'attack' ? 'on' : '';
+  setText('sHide', supplyCount() >= HUT_COST ? 'Build a hut now!' : `Find ${HUT_COST - supplyCount()} more pieces`);
+  $('bAttack').className = choice === 'attack' ? 'sel' : ''; $('bAttack').disabled = !hasSpell();
+  for (const s in SPELLS) { setText('sp-' + s, `${SPELLS[s].key.toUpperCase()} ${SPELLS[s].icon} ${SPELLS[s].name} ×${spells[s]}`); $('sp-' + s).disabled = !spells[s]; }
+}
+const mx = $('map').getContext('2d');
+function drawMap() { // up on the map is up on the screen
+  const s = 1.15, p = player.pos, to = (x, z) => { const dx = x - p.x, dz = z - p.z; return [130 + (dx - dz) * .707 * s, 130 + (dx + dz) * .707 * s]; };
+  mx.clearRect(0, 0, 260, 260); mx.save(); mx.beginPath(); mx.arc(130, 130, 124, 0, TAU); mx.clip();
+  const [ox, oy] = to(0, 0), n = ringNumber(p.x, p.z);
+  for (let i = n + 3; i >= 0; i--) { mx.fillStyle = RINGS[i % RINGS.length].tiles[0]; mx.beginPath(); mx.arc(ox, oy, (i + 1) * RING_WIDTH * s, 0, TAU); mx.fill(); }
+  const dot = (o, c, r) => { const [x, y] = to(o.x, o.z); mx.fillStyle = c; mx.beginPath(); mx.arc(x, y, r, 0, TAU); mx.fill(); mx.lineWidth = 2; mx.strokeStyle = '#fff'; mx.stroke(); };
+  for (const c of cards) dot(c.pos, CARD_TYPES[c.type].color, 6);
+  for (const m of monsters) dot(m.pos, '#111', 9);
+  dot(p, '#ff8a1f', 8); mx.restore();
+  mx.lineWidth = 8; mx.strokeStyle = '#1d2440'; mx.beginPath(); mx.arc(130, 130, 125, 0, TAU); mx.stroke();
+}
+
+/* ============================================================ game loop */
+let time = 0, wiggle = 0;
+function pushOut(p, r) { for (const s of solids) { const dx = p.x - s.pos.x, dz = p.z - s.pos.z, d = Math.hypot(dx, dz), min = r + s.r; if (d < min && d > .001) { p.x = s.pos.x + dx / d * min; p.z = s.pos.z + dz / d * min; } } }
+function movePlayer(dt) {
+  let r = joy.x, u = joy.y; const k = (...a) => a.some(x => keys.has(x)) ? 1 : 0;
+  r += k('d', 'arrowright') - k('a', 'arrowleft'); u += k('w', 'arrowup') - k('s', 'arrowdown');
+  const len = Math.hypot(r, u), go = len > .05; if (len > 1) { r /= len; u /= len; }
+  if (go) $('help').style.opacity = 0;
+  let sp = PLAYER_SPEED; if (player.slowT > 0) sp *= .5; if (player.fastT > 0) sp *= 1.6;
+  if (player.y < .3 && traps.some(t => !t.used && dist(t.pos, player.pos) < 1.9)) sp *= .4;
+  const dx = (r - u) * .7071, dz = (-r - u) * .7071;
+  player.pos.x += dx * sp * dt; player.pos.z += dz * sp * dt; pushOut(player.pos, .45);
+  if (go) { const want = Math.atan2(dx, dz); let d = (want - player.face + Math.PI * 3) % TAU - Math.PI; if (d < -Math.PI) d += TAU; player.face += d * Math.min(1, dt * 14); player.walk += dt * sp * 1.5; }
+  player.vy -= 26 * dt; player.y = Math.max(0, player.y + player.vy * dt); if (player.y === 0) player.vy = 0;
+  for (const t of ['slowT', 'fastT', 'safeT', 'castT']) player[t] = Math.max(0, (player[t] || 0) - dt);
+  const s = go ? Math.sin(player.walk) * .9 : 0;
+  player.legs[0].rotation.x = s; player.legs[1].rotation.x = -s; player.arms[0].rotation.x = -s; player.arms[1].rotation.x = player.castT > 0 ? -1.7 : s;
+  player.g.position.set(player.pos.x, player.y + (go ? Math.abs(Math.cos(player.walk)) * .1 : 0), player.pos.z); player.g.rotation.y = player.face;
+  player.hidden = huts.some(h => dist(h.pos, player.pos) < 1.5);
+  player.g.visible = !player.hidden && !(player.safeT > 0 && Math.floor(time * 12) % 2);
+  bubble.visible = player.bubble && !player.hidden; bubble.position.set(player.pos.x, player.y + 1.3, player.pos.z);
+}
+function moveMonster(m, dt) {
+  m.age += dt; m.t -= dt;
+  const dx = player.pos.x - m.pos.x, dz = player.pos.z - m.pos.z, d = Math.hypot(dx, dz) || 1;
+  const step = (x, z, sp) => { m.pos.x += x * sp * dt; m.pos.z += z * sp * dt; m.g.rotation.y = Math.atan2(x, z); m.g.position.y = Math.abs(Math.sin(m.age * 7)) * .5; m.g.scale.y = 1 + Math.sin(m.age * 14) * .08; };
+  if (m.state === 'chase') {
+    if (player.hidden) { m.state = 'sniff'; m.t = 4; m.a = Math.atan2(-dx, -dz); return; }
+    if ((m.dizzy = (m.dizzy || 0) - dt) > 0) { m.g.rotation.y += dt * 9; return; } // spins after a bonk
+    m.lunge -= dt; if (m.lunge < -.6) m.lunge = 2.5 + Math.random();
+    step(dx / d, dz / d, m.speed * MONSTER_SPEED * m.speedUp * (choice === 'hide' ? .6 : 1) * (m.lunge < 0 ? 1.5 : 1)); pushOut(m.pos, .8);
+    for (const o of monsters) if (o !== m) { const ox = m.pos.x - o.pos.x, oz = m.pos.z - o.pos.z, od = Math.hypot(ox, oz); if (od < 2.4 && od > .01) { m.pos.x += ox / od * dt * 5; m.pos.z += oz / od * dt * 5; } }
+    const t = traps.find(t => t.armed && dist(t.pos, m.pos) < 1.9);
+    if (t) { t.armed = false; t.used = true; m.pos.x = t.pos.x; m.pos.z = t.pos.z; m.state = 'stuck'; m.t = 4; m.trap = t; puff(m.pos, '#fff36b', 16); return beat(m, `Stuck in the ${t.name}!`); }
+    if (d < 1.7 && player.y < 1.4 && player.safeT <= 0) bonk(m);
+    if (m.age > 30 || d > 34) { flee(m); toast(`${m.name} got tired and went home.`); }
+  } else if (m.state === 'sniff') {
+    if (!player.hidden) { m.state = 'chase'; return; }
+    m.a += dt * 1.1; const tx = player.pos.x + Math.sin(m.a) * 3.6 - m.pos.x, tz = player.pos.z + Math.cos(m.a) * 3.6 - m.pos.z, td = Math.hypot(tx, tz) || 1;
+    step(tx / td, tz / td, Math.min(5, td * 4)); if (m.t <= 0) { flee(m); beat(m, 'It can’t find you! Great hiding.'); }
+  } else if (m.state === 'flee') step(-dx / d, -dz / d, 12);
+  else if (m.state === 'blown') { m.pos.x -= dx / d * 16 * dt; m.pos.z -= dz / d * 16 * dt; m.g.position.y += 9 * dt; m.g.rotation.y += 18 * dt; }
+  else if (m.state === 'stuck') { m.g.position.y = -.9 + Math.sin(m.age * 16) * .08; m.g.rotation.z = Math.sin(m.age * 12) * .12; }
+  if (m.t <= 0 && !['chase', 'sniff'].includes(m.state)) { puff(m.pos, '#fff'); scene.remove(m.g); if (m.trap) m.trap.used = false; monsters.splice(monsters.indexOf(m), 1); }
+}
+function step(real) {
+  if (toastT > 0 && (toastT -= real) <= 0) $('toast').style.opacity = 0;
+  if (cardT > 0 && (cardT -= real) <= 0) $('card').className = '';
+  if (waiting()) { wiggle += real; for (const m of live()) m.g.scale.y = 1 + Math.sin(wiggle * 6) * .06; return hud(); }
+  const dt = real; time += dt; menuT -= dt;
+  if (live().length && choice && choice !== 'hidden' && choice !== 'attack' && (planT -= dt) <= 0) ask(); // the plan is taking too long, so choose again
+  movePlayer(dt); updateGround(); updateChunks();
+  for (const m of [...monsters]) moveMonster(m, dt);
+  if (!live().length) { if (choice) ask(); if ((nextMonster -= dt) <= 0) { nextMonster = QUIET_TIME * (.8 + Math.random() * .4); spawnMonster(); } }
+  for (const c of [...cards]) {
+    c.face.position.y = 2.5 + Math.sin(time * 2 + c.pos.x) * .2; c.face.rotation.y = Math.PI / 4 + Math.sin(time * 1.5 + c.pos.z) * .35;
+    c.halo.scale.setScalar(1.7 + Math.sin(time * 4) * .12);
+    if (!live().length && dist(c.pos, player.pos) < 2) { openCard(c); break; } // one thing at a time: no cards during a chase
+  }
+  for (const p of [...pickups]) { p.g.rotation.y += dt * 2; if (dist(p.pos, player.pos) < 2) { supplies[p.kind]++; drop(pickups, p); puff(p.pos, '#fff', 4); if (choice === 'hide') toast(`Hut pieces: ${Math.min(supplyCount(), HUT_COST)} of ${HUT_COST}`); beep(600, 900, .1, 'triangle', .08); } }
+  if (choice === 'hide' && supplyCount() >= HUT_COST) buildHut();
+  for (const h of [...huts]) if ((h.t -= dt) <= 0 && !live().length) { scene.remove(h.g); puff(h.pos, '#d9c7a0'); huts.splice(huts.indexOf(h), 1); }
+  if (live().length && player.hidden) choice = 'hidden'; else if (choice === 'hidden') ask();
+  for (const b of [...bolts]) { const t = b.m.pos.clone().setY(1.2).sub(b.g.position), d = t.length(), s = 24 * dt; if (d <= s + .8) { hit(b.m, b.s); scene.remove(b.g); bolts.splice(bolts.indexOf(b), 1); } else { b.g.position.addScaledVector(t, s / d); b.g.rotation.x += dt * 12; } }
+  for (const f of [...fx]) { if ((f.t -= dt) <= 0) { scene.remove(f.m); fx.splice(fx.indexOf(f), 1); } else if (f.v) { f.m.position.addScaledVector(f.v, dt); f.v.y -= 14 * dt; f.m.scale.setScalar(f.t * .6); } }
+  const armed = traps.find(t => t.armed); for (const t of traps) { t.halo.visible = t.armed; t.halo.scale.setScalar(2.3 + Math.sin(time * 8) * .2); }
+  arrow.visible = !!armed; if (armed) { arrow.position.copy(player.pos); arrow.rotation.y = Math.atan2(armed.pos.x - player.pos.x, armed.pos.z - player.pos.z); }
+  const n = ringNumber(player.pos.x, player.pos.z); if (n > maxRing) { maxRing = n; toast(`New ring: ${RINGS[n % RINGS.length].name}!`, 3); beep(400, 1000, .4, 'triangle', .1); }
+  hud();
+}
+const look = new THREE.Vector3();
+function draw(dt) {
+  if (dist(look, player.pos) > 20) look.copy(player.pos); // a nap moves you far, so jump the camera too
+  look.lerp(player.pos, 1 - Math.exp(-dt * 7));
+  cam.position.copy(look).add(CAM); cam.lookAt(look);
+  sun.position.set(look.x + 12, 40, look.z - 22); sun.target.position.copy(look);
+  drawMap(); renderer.render(scene, cam);
+}
+// three cards straight ahead at the start, so there is always something to run to
+addCard(scene, 'PRIZE', -8, -3, 'a'); addCard(scene, 'OBJECT', -9, -9, 'b'); addCard(scene, 'PROBLEM', -3, -8, 'c');
+let last = performance.now();
+renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(.05, (now - last) / 1000); last = now; step(dt); draw(dt); });
+window.game = { player, supplies, spells, step, draw, spawnMonster, choose, cast, keys, get s() { return { hearts, stars, choice, monsters, traps, huts, cards, pickups, waiting: waiting() }; } }; // for testing in the console
+</script>
+</body>
+</html>
