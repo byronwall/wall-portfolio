@@ -1,6 +1,8 @@
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import sharp from "sharp";
+import { baseUrl } from "app/sitemap";
 
 export const runtime = "nodejs";
 
@@ -15,6 +17,32 @@ const palette = {
   action: "#2f536c",
 };
 
+// Returns the picture as a data URL, or nothing when the card cannot draw it.
+// A failure inside ImageResponse breaks the whole response, so decode it here first.
+async function loadPicture(src: string) {
+  try {
+    const url = new URL(src);
+    let file: Buffer;
+    if (url.origin === baseUrl) {
+      // Our own pictures come from disk, so a card also works before its picture is deployed.
+      const root = path.join(process.cwd(), "public");
+      const local = path.join(root, decodeURIComponent(url.pathname));
+      if (!local.startsWith(root + path.sep)) return;
+      file = await readFile(local);
+    } else {
+      const response = await fetch(url, { signal: AbortSignal.timeout(3000) });
+      if (!response.ok) return;
+      file = Buffer.from(await response.arrayBuffer());
+    }
+    const { format } = await sharp(file).metadata();
+    if (format !== "png" && format !== "jpeg") return;
+    await sharp(file).stats(); // Reads every pixel, so a cut-off file fails here.
+    return `data:image/${format};base64,${file.toString("base64")}`;
+  } catch (error) {
+    console.warn(`Card picture skipped: ${src}`, error);
+  }
+}
+
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const title = url.searchParams.get("title") || "Byron Wall";
@@ -22,7 +50,8 @@ export async function GET(request: Request) {
     url.searchParams.get("description") ||
     "Software engineer building full-stack applications, data tools, and developer tooling.";
   const section = url.searchParams.get("section") || "Portfolio";
-  const image = url.searchParams.get("image");
+  const src = url.searchParams.get("image");
+  const image = src ? await loadPicture(src) : undefined;
   const portraitBuffer = await readFile(
     path.join(process.cwd(), "public", "byron-wall-headshot.jpg"),
   );
