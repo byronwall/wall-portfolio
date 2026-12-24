@@ -94,6 +94,8 @@ For srcly, the agents took 4,000 TypeScript and JavaScript files from `node_modu
 
 People scan a repo while they're in the middle of editing it. So take a file that works and mess it up.
 
+<SixWaysToBreak />
+
 ```python
 def damage(text, rng):
     at, how = rng.randrange(len(text)), rng.randrange(6)
@@ -135,6 +137,8 @@ Keep the seed fixed. With the same starting files you get the same broken ones e
 Python's own parser refuses most of these, which means there's nothing to compare on those and all you learn is whether yours survives. Tree-sitter is better suited to this. It gives you a tree even when the code is broken, so you can compare the whole answer. The agents did 7,000 broken files that way across TypeScript, JavaScript, Python and Markdown. Again, no differences.
 
 So that's 14,834 library and broken files without a single difference. You don't get a bug out of that. You get a reason to believe the rewrite.
+
+<FileField />
 
 ## Make a folder of weird files by hand
 
@@ -227,6 +231,8 @@ The scan finished or stopped the way it should in all of those. After a cancel t
 
 The kill test did have a hole in it. On the old scan it killed a worker and no file failed, which sounds great. But a worker that dies while it's reading a file always fails that file, so this one must not have been reading anything. The test missed. If you're going to kill something, check that it was busy.
 
+<KillTest />
+
 Watch what the person sees too. An early version of the new scan said it had 1,847 files to go through and finished with 1,841. The other six were minified CSS that it only skipped after opening them. The JSON was exactly right, so comparing the JSON was never going to find it. It still starts at 1,847, but now the total comes down as it finds them.
 
 There's another one like that, and it's older than the rewrite. It isn't fixed yet. Scan a folder from the command line with a file in it that srcly can't open, then open that folder in the app. It loads the saved scan and says zero files failed.
@@ -238,6 +244,8 @@ The Blood version had a safety net. If it crashed, it would run the old Python s
 At one point it crashed on both of my repos. Tree-sitter uses the number 65535 for the kind of a node it couldn't parse, and the new code looked that up in a table with 151 rows. The safety net caught it, the old scan ran, and the output was right down to the last byte. A test that only compared the output would have passed.
 
 What gave it away was the time. It took 3.4 seconds and it should have taken about half a second.
+
+<HiddenCrash />
 
 So print how many files matched and also how many times it fell back, crashed, timed out or skipped a file. If you expect zero, make the test fail on one.
 

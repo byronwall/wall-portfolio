@@ -1,0 +1,255 @@
+.figure {
+  --bad: #c8372d;
+  --good: #2d7a5c;
+  --spot: #fdeccb;
+  --gone: #fbe0dd;
+  --same: #b4bfcc;
+  margin: 2rem 0;
+  color: var(--ink-body);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+:global([data-theme="dark"]) .figure {
+  --bad: #f28b82;
+  --good: #6cc7a1;
+  --spot: #4a3a1c;
+  --gone: #4b2826;
+  --same: #465365;
+}
+
+.figure figcaption {
+  margin: 0 0 0.9rem;
+  color: var(--ink-primary);
+  font-size: 1rem;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.figure h4 {
+  margin: 0 0 4px;
+  color: var(--ink-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.figure p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.figure .note {
+  margin-top: 0.9rem;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.figure ins {
+  border-radius: 3px;
+  background: var(--spot);
+  color: var(--ink-primary);
+  text-decoration: none;
+}
+
+.figure del {
+  border-radius: 3px;
+  background: var(--gone);
+  color: var(--bad);
+}
+
+/* Six ways to break a file */
+.damage {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 12px;
+}
+
+.damage > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.damage pre {
+  flex: 1;
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface-quiet);
+  color: var(--ink-primary);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+/* One square per file */
+.field + .field {
+  margin-top: 14px;
+}
+
+.field p {
+  display: flex;
+  gap: 0.4em;
+  margin-bottom: 5px;
+}
+
+.field b {
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.field span {
+  margin-left: auto;
+  text-align: right;
+}
+
+.field span[data-bad] {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.field svg {
+  width: 100%;
+}
+
+.wide {
+  display: block;
+}
+
+.narrow {
+  display: none;
+}
+
+.same {
+  fill: var(--same);
+}
+
+.bad {
+  fill: var(--bad);
+}
+
+/* The kill that missed */
+.kill + .kill {
+  margin-top: 1.25rem;
+}
+
+.track {
+  position: relative;
+  height: 32px;
+  margin: 26px 0 8px;
+  border-radius: 4px;
+  background: var(--surface-chip);
+}
+
+.track i {
+  position: absolute;
+  inset-block: 0;
+  display: grid;
+  place-items: center start;
+  padding-left: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--action-fill);
+  color: var(--on-action);
+  font-size: 12.5px;
+  font-style: normal;
+}
+
+.track i[data-hit] {
+  background: linear-gradient(90deg, var(--action-fill) 53.3%, var(--gone) 53.3%);
+}
+
+.track i[data-after] {
+  border: 1px dashed var(--ink-tertiary);
+  background: none;
+}
+
+.track b {
+  position: absolute;
+  top: -6px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--bad);
+}
+
+.track b span {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--bad);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The crash that only the clock showed */
+.runs {
+  display: grid;
+  gap: 14px;
+}
+
+.runs > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+}
+
+.right {
+  color: var(--good);
+}
+
+.bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 5.5rem;
+}
+
+.bar i {
+  flex: none;
+  height: 20px;
+  border-radius: 0 4px 4px 0;
+  background: var(--action-fill);
+}
+
+.bar i[data-bad] {
+  background: var(--bad);
+}
+
+.bar b {
+  color: var(--ink-primary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .damage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 8px;
+  }
+
+  .damage pre {
+    padding: 8px;
+    font-size: 11px;
+  }
+
+  .track i {
+    padding-left: 6px;
+    font-size: 11px;
+  }
+
+  .wide {
+    display: none;
+  }
+
+  .narrow {
+    display: block;
+  }
+}

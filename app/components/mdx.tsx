@@ -26,6 +26,7 @@ import { CursedFiles } from 'app/blog/components/cursed-files'
 import { DateTableEmbed } from 'app/blog/components/date-table-embed'
 import { ScanBars } from 'app/blog/components/scan-bars'
 import { ScanFigure } from 'app/blog/components/scan-figure'
+import { FileField, HiddenCrash, KillTest, SixWaysToBreak } from 'app/blog/components/stress-figures'
 import { TweetEmbed } from 'app/blog/components/tweet-embed'
 import { RtlPitfall, TruncationExplorer } from 'app/blog/components/middle-truncation-explorer'
 import {
@@ -189,6 +190,10 @@ let components = {
   DateTableEmbed,
   ScanBars,
   ScanFigure,
+  FileField,
+  HiddenCrash,
+  KillTest,
+  SixWaysToBreak,
   TweetEmbed,
   TruncationExplorer,
   RtlPitfall,
