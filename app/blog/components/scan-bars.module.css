@@ -1,0 +1,52 @@
+.figure {
+  --before: #68758a;
+  --python: #257de0;
+  --blood: #ec4647;
+  margin: 2rem 0;
+}
+
+:global([data-theme="dark"]) .figure {
+  --before: #8794a6;
+  --python: #338ced;
+  --blood: #eb6263;
+}
+
+.caption {
+  margin: 0 0 1rem;
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+.group + .group {
+  margin-top: 1.25rem;
+}
+
+.group h4 {
+  margin: 0 0 0.35rem;
+  color: var(--ink-body);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) 4.75rem;
+  align-items: center;
+  gap: 0.6rem;
+  height: 1.75rem;
+  color: var(--ink-body);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  height: 1.25rem;
+  border-radius: 0 4px 4px 0;
+}
+
+.value {
+  color: var(--ink-primary);
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
