@@ -14,9 +14,18 @@ export type Change = {
 };
 export type Comparison = {
   title: string;
+  /** For pictures that are not in the folder of the first post. */
+  images?: { before: string; after: string };
   size: { before: [number, number]; after: [number, number] };
   changes: Change[];
 };
+
+const perfLab = (name: string, after: number): Pick<Comparison, "images" | "size"> => ({
+  images: { before: "/images/posts/four-lines-or-40-ui-rules/perf-lab-before.webp", after: `/images/posts/four-lines-or-40-ui-rules/perf-lab-${name}-after.webp` },
+  size: { before: [1440, 1900], after: [1440, after] },
+});
+// Where the original page says 86.4 ms and 0.9 ms.
+const TWO_NUMBERS: Box[] = [[1304, 944, 72, 79], [503, 195, 435, 60], [64, 930, 400, 60], [64, 1002, 400, 99]];
 
 const same = (w: number, h: number): Comparison["size"] => ({ before: [w, h], after: [w, h] });
 
@@ -124,6 +133,37 @@ export const COMPARISONS: Record<string, Comparison> = {
         before: [[12, 61, 48, 18], [12, 141, 54, 18]],
         after: [[12, 61, 48, 18], [12, 141, 54, 18]],
       },
+    ],
+  },
+  "perf-lab-four-lines": {
+    title: "perf-lab, four lines",
+    ...perfLab("four-lines", 2200),
+    changes: [
+      { text: "A command that can't run until you clone the repo. Now it's a button", before: [[941, 105, 435, 70]], after: [[1216, 136, 160, 47]] },
+      { text: "More space between sections", before: [[64, 858, 1312, 72], [64, 1212, 1312, 72]], after: [[64, 863, 1312, 152], [64, 1309, 1312, 152]], arrowFrom: "right" },
+      { text: "Missed: the same two numbers, over and over", note: "missed", before: TWO_NUMBERS, after: [[1304, 1029, 72, 79], [503, 202, 435, 60], [64, 1015, 400, 60], [64, 1093, 400, 99]] },
+      { text: "Lines between the rows", before: [[536, 1316, 840, 570]], after: [[576, 1493, 800, 684]] },
+    ],
+  },
+  "perf-lab-both": {
+    title: "perf-lab, four lines and then 40 rules",
+    ...perfLab("both", 1900),
+    changes: [
+      { text: "Text under the tabs that the demo already says", before: [[64, 195, 1312, 60]], after: [[64, 202, 1312, 42]], arrowFrom: "right" },
+      { text: "The same two numbers, over and over", before: TWO_NUMBERS, after: [[1304, 996, 72, 79]] },
+      { text: "Before, Predicted and After named twice", before: [[861, 1284, 304, 32], [1165, 1284, 211, 32]], after: [[1142, 1317, 234, 36]] },
+      { text: "12 of the 19 rows moved behind a button", before: [[536, 1316, 840, 570]], after: [[576, 1353, 800, 312]] },
+    ],
+  },
+  "perf-lab-rules": {
+    title: "perf-lab, 40 rules alone",
+    ...perfLab("rules", 1900),
+    changes: [
+      { text: "An intro that fits on one line", before: [[64, 124, 708, 51]], after: [[64, 123, 1068, 26]] },
+      { text: "Text under the tabs that the demo already says", before: [[64, 195, 1312, 60]], after: [[64, 173, 548, 40]], arrowFrom: "right" },
+      { text: "The same two numbers, over and over", before: TWO_NUMBERS, after: [[1304, 958, 72, 79]] },
+      { text: "Round marks became square", before: [[861, 1316, 304, 570]], after: [[882, 1239, 263, 300]] },
+      { text: "Kept: the one prediction that perf-lab refused to make", note: "kept", before: [[536, 1556, 840, 30]], after: [[536, 1479, 840, 30]] },
     ],
   },
 };

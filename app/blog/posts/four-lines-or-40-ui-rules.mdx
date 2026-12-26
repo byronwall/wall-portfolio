@@ -1,0 +1,75 @@
+---
+title: Four lines or 40 rules for cleaning up a landing page
+publishedAt: 2026-12-25
+summary: "I had Claude clean up the same landing page three ways: with a four-line prompt, with that and then 40 UI rules, and with the 40 rules alone. You can step through all three."
+type: experiment
+layout: interactive
+articleHero: false
+image: "/images/posts/four-lines-or-40-ui-rules/og.png"
+ogImage: "/images/posts/four-lines-or-40-ui-rules/og.png"
+---
+
+I have a new project called [perf-lab](https://github.com/byronwall/perf-lab). It records a Node, Python or browser program and shows you what every request was waiting for. Claude wrote a landing page for it, and then I wanted the page cleaned up.
+
+I already had a prompt for that. Earlier this week I ran [Grant's 40 UI rules](/blog/before-and-after-a-40-rule-ui-prompt) on three of my other projects. I'd also bookmarked a much shorter one from 0xPia that I hadn't tried:
+
+<TweetEmbed id="2135759869680468148" url="https://x.com/0xPia/status/2135759869680468148" />
+
+So I had Claude run the four lines first, and then Grant's list on top of that. Then I had it run Grant's list again by itself. That run started from the original page, in a clean agent that wasn't told about the first two.
+
+| Version | Words | Height on a laptop | Height on a phone |
+| --- | --- | --- | --- |
+| Original | 1,048 | 4,421 px | 6,592 px |
+| Four lines | 1,022 | 5,486 px | 7,397 px |
+| Four lines, then 40 rules | 787 | 3,797 px | 5,498 px |
+| 40 rules alone | 793 | 3,222 px | 4,727 px |
+
+The words don't include code blocks. They do include table rows that start out hidden.
+
+![The whole page four times, side by side: the original, four lines, four lines and then 40 rules, and 40 rules alone](/images/posts/four-lines-or-40-ui-rules/pages.webp)
+
+## Four lines
+
+<BeforeAfter id="perf-lab-four-lines" />
+
+The original page had a command at the top with a Copy button. If you copied it and ran it, it would fail, because you have to clone the repo first. The prompt says to make buttons super clear, and that command turned into a button that takes you to the setup steps.
+
+It also says to overindex for negative space, and it did. The page got 1,065 px taller.
+
+It cut 26 words. The page said a request took 86.4 ms in four places, and it still said it in four places after this.
+
+On a phone, the new button gave the page two big blue ones, one for setup and one to open the demo.
+
+## Four lines, then 40 rules
+
+<BeforeAfter id="perf-lab-both" />
+
+Grant's list has "Show each fact once per page", so this time Claude counted the repeats before it changed anything. Outside of the code samples, 86.4 ms went from four places to one. The table had named its Before, Predicted and After columns twice, and that went down to one too.
+
+It fixed the two blue buttons, since one of the rules is one filled primary button per view.
+
+The full list of commands is closed now until you click on it.
+
+## 40 rules alone
+
+<BeforeAfter id="perf-lab-rules" />
+
+This one ended up within six words of the version that had both prompts, and it's 575 px shorter. Most of the spacing from the four lines never went in.
+
+It did a few things the other two didn't:
+
+- Every command in the setup section got its own label and its own Copy button. The other versions have one button that copies four commands and the comments between them.
+- The results table shows 10 rows instead of 7, so you can see the one prediction that perf-lab refused to make. In the other version that row is hidden until you click.
+- It found a claim that was wrong. The original page said a fix takes the request from 86.4 ms to 17.6 ms. The tool itself says it's at least 17.6 ms.
+
+![The setup section after both prompts and after the 40 rules alone. The second has a label and a Copy button for each command](/images/posts/four-lines-or-40-ui-rules/setup.webp)
+
+It also cut more. The code sample for naming parts of your own program is gone, and so is the example of what a finding looks like. The version with both prompts kept those.
+
+## Where this isn't a fair test
+
+The first two versions came out of one long session that had also built the page, and it had read both prompts before it started. Only the last one was a clean run. The clean run also got a few instructions about keeping the claims on the page true, which may be why it checked that number.
+
+I ran each one once, on one page. A second run would probably cut different things.
+
+All of the changes are on GitHub: [the first two versions](https://github.com/byronwall/perf-lab/pull/2) are one commit each, and [the clean run](https://github.com/byronwall/perf-lab/pull/3) has its own PR.

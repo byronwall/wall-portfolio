@@ -469,7 +469,7 @@ function Picture({
       }}
     >
       <img
-        src={`${DIR}/${id}-${side}.webp`}
+        src={data.images?.[side] ?? `${DIR}/${id}-${side}.webp`}
         width={w}
         height={h}
         alt={`${data.title}, ${side} the cleanup`}
