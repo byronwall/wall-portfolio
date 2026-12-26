@@ -1,0 +1,75 @@
+---
+title: Four lines or 40 rules for cleaning up a landing page
+publishedAt: 2026-12-25
+summary: "I had Claude clean up the same landing page with a four-line prompt, with 40 UI rules, and with both. You can step through all three."
+type: experiment
+layout: interactive
+articleHero: false
+image: "/images/posts/four-lines-or-40-ui-rules/og.png"
+ogImage: "/images/posts/four-lines-or-40-ui-rules/og.png"
+---
+
+I have a new project called [perf-lab](https://github.com/byronwall/perf-lab). It records a Node, Python or browser program and shows you what every request was waiting for. Claude wrote a landing page for it, and then I wanted the page cleaned up.
+
+I already had a prompt for that. Earlier this week I ran [Grant's 40 UI rules](/blog/before-and-after-a-40-rule-ui-prompt) on three of my other projects. I'd also bookmarked a much shorter one from 0xPia that I hadn't tried:
+
+<TweetEmbed id="2135759869680468148" url="https://x.com/0xPia/status/2135759869680468148" />
+
+So I had Claude run each one on the original page. Each run was a clean agent that didn't know about the other one. I also have a version from before that, where one long session ran the four lines and then Grant's list on top.
+
+| Version | Words | Height on a laptop | Height on a phone |
+| --- | --- | --- | --- |
+| Original | 1,048 | 4,421 px | 6,592 px |
+| Four lines | 1,037 | 6,575 px | 9,225 px |
+| 40 rules | 793 | 3,222 px | 4,727 px |
+| Both | 787 | 3,797 px | 5,498 px |
+
+The words don't include code blocks. They do include table rows that start out hidden.
+
+![The whole page four times, side by side: the original, four lines, 40 rules, and both](/images/posts/four-lines-or-40-ui-rules/pages.webp)
+
+## Four lines
+
+<BeforeAfter id="perf-lab-four-lines" />
+
+The original page had a command at the top with a Copy button. If you copied it and ran it, it would fail, because you have to clone the repo first. The prompt says to make buttons super clear, and that command turned into a "Get started" button that takes you to the setup steps.
+
+It also says to overindex for negative space, and it did. The page got 2,154 px taller.
+
+It cut 11 words. The page said a request took 86.4 ms in four places, and after this it still said it in three.
+
+## 40 rules
+
+<BeforeAfter id="perf-lab-rules" />
+
+This page is less than half as tall as the four-line one.
+
+Grant's list has "Show each fact once per page", and 86.4 ms went from four places to one. The results table shows 10 of its 19 rows until you click for the rest. The full list of commands is closed until you click it too.
+
+It also cut some things you might want. The code sample for naming parts of your own program is gone, and so is the example of what a finding looks like. The four-line version kept both.
+
+## What they both did
+
+The original had one Copy button for four commands and the comments between them. Both runs split those up, so every command has its own label and its own button.
+
+![The setup section in the original, after the four lines and after the 40 rules. The last two have a label and a Copy button for each command](/images/posts/four-lines-or-40-ui-rules/setup.webp)
+
+Both runs also caught a claim that was wrong. The original page said a fix takes the request from 86.4 ms to 17.6 ms. The tool itself says it's at least 17.6 ms. The four-line run corrected the text and the other one deleted it. I had told both of them to keep the claims on the page true, so that probably came from my instructions and not from either prompt.
+
+## Both prompts
+
+<BeforeAfter id="perf-lab-both" />
+
+This one has almost the same number of words as the 40 rules alone, and it's 575 px taller. It has more space between sections, and it kept the two samples that the 40 rules cut.
+
+It shows 7 rows of the table instead of 10. That hides the one prediction that perf-lab refused to make. You have to click to see it.
+
+## How much to trust this
+
+The two clean runs got the same instructions apart from the prompt. The version with both came out of the session that had also built the page, and it had read both prompts before it started.
+
+The four lines ended up running twice, since that session ran them too. That time the page came out at 1,022 words and 5,486 px, so there's a big spread in the height from one run to the next. The 40 rules only ran once on their own, and all of this is one page.
+
+I shipped the 40-rule version, and it's [the live perf-lab page](https://byronwall.github.io/perf-lab/) now.
+
+All three changes are on GitHub: [four lines](https://github.com/byronwall/perf-lab/pull/4), [40 rules](https://github.com/byronwall/perf-lab/pull/3) and [both](https://github.com/byronwall/perf-lab/pull/2).
