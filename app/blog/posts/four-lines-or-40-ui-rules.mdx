@@ -9,7 +9,7 @@ image: "/images/posts/four-lines-or-40-ui-rules/og.png"
 ogImage: "/images/posts/four-lines-or-40-ui-rules/og.png"
 ---
 
-I have a new project called [perf-lab](https://github.com/byronwall/perf-lab). It records a Node, Python or browser program and shows you what every request was waiting for. Claude wrote a landing page for it, and then I wanted the page cleaned up.
+I have a new project called [perfly](https://github.com/byronwall/perfly). It was named perf-lab when I did this, so that is the name in the screenshots. It records a Node, Python or browser program and shows you what every request was waiting for. Claude wrote a landing page for it, and then I wanted the page cleaned up.
 
 I already had a prompt for that. Earlier this week I ran [Grant's 40 UI rules](/blog/before-and-after-a-40-rule-ui-prompt) on three of my other projects. I'd also bookmarked a much shorter one from 0xPia that I hadn't tried:
 
@@ -62,7 +62,7 @@ Both runs also caught a claim that was wrong. The original page said a fix takes
 
 This one has almost the same number of words as the 40 rules alone, and it's 575 px taller. It has more space between sections, and it kept the two samples that the 40 rules cut.
 
-It shows 7 rows of the table instead of 10. That hides the one prediction that perf-lab refused to make. You have to click to see it.
+It shows 7 rows of the table instead of 10. That hides the one prediction that perfly refused to make. You have to click to see it.
 
 ## How much to trust this
 
@@ -70,6 +70,6 @@ The two clean runs got the same instructions apart from the prompt. The version 
 
 The four lines ended up running twice, since that session ran them too. That time the page came out at 1,022 words and 5,486 px, so there's a big spread in the height from one run to the next. The 40 rules only ran once on their own, and all of this is one page.
 
-I shipped the 40-rule version, and it's [the live perf-lab page](https://byronwall.github.io/perf-lab/) now.
+I shipped the 40-rule version, and it's [the live perfly page](https://byronwall.github.io/perfly/) now.
 
 All three changes are on GitHub: [four lines](https://github.com/byronwall/perf-lab/pull/4), [40 rules](https://github.com/byronwall/perf-lab/pull/3) and [both](https://github.com/byronwall/perf-lab/pull/2).
