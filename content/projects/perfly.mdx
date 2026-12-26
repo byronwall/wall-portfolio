@@ -9,12 +9,14 @@ image: "/images/projects/perfly/timeline.png"
 logo: "/images/projects/perfly/logo.svg"
 site: "https://byronwall.github.io/perfly/"
 repo: "https://github.com/byronwall/perfly"
+package: "https://www.npmjs.com/package/perfly"
 featured: "true"
 indexOrder: "60"
 ---
 
 A CPU profile shows where the processor was busy. Most slow requests are slow because they wait: for another request that holds the event loop, for a lock, for a full pool, or for steps that run one after another. perfly records a program you didn't change and gives every microsecond of a request one cause and one culprit. Then it replays the recording to predict what a fix would save.
 
+- Try it: `npx perfly why -- node server.js`
 - Website, with a recording you can open: [byronwall.github.io/perfly](https://byronwall.github.io/perfly/)
 - Source: [byronwall/perfly](https://github.com/byronwall/perfly)
 
