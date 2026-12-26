@@ -1,0 +1,71 @@
+---
+title: "perfly"
+description: "Records a Node, Python or browser program and shows what every request waited for, who caused the wait, and what a fix would save"
+date: "2026-12-25"
+publishedAt: "2026-12-25"
+summary: "Records a Node, Python or browser program and shows what every request waited for, who caused the wait, and what a fix would save"
+tags: ["TypeScript", "Node.js", "Python", "SolidJS", "CLI", "Performance"]
+image: "/images/projects/perfly/timeline.png"
+logo: "/images/projects/perfly/logo.svg"
+site: "https://byronwall.github.io/perfly/"
+repo: "https://github.com/byronwall/perfly"
+featured: "true"
+indexOrder: "60"
+---
+
+A CPU profile shows where the processor was busy. Most slow requests are slow because they wait: for another request that holds the event loop, for a lock, for a full pool, or for steps that run one after another. perfly records a program you didn't change and gives every microsecond of a request one cause and one culprit. Then it replays the recording to predict what a fix would save.
+
+- Website, with a recording you can open: [byronwall.github.io/perfly](https://byronwall.github.io/perfly/)
+- Source: [byronwall/perfly](https://github.com/byronwall/perfly)
+
+## Interface
+
+`perfly why -- node server.js` prints the findings and writes one HTML page. The page opens on a timeline of every request. This is a demo shop with 1,173 events. Height is how long each one took, and color is what it mostly waited for. The list on the right ranks the fixes by the time they would save.
+
+<div className="not-prose mt-6">
+  <img
+    src="/images/projects/perfly/timeline.png"
+    alt="The perfly timeline of a demo shop: 1,173 requests as colored dots, with five long parseImport calls marked and a ranked list of fixes"
+    className="w-full h-auto rounded-lg border border-neutral-200 dark:border-neutral-800"
+    loading="lazy"
+  />
+</div>
+
+Click a dot to see where its time went. This page view took 86.4 ms, and 52.5 ms of that was somebody else's import holding the thread.
+
+<div className="not-prose mt-6">
+  <img
+    src="/images/projects/perfly/event.png"
+    alt="One slow GET /shop request in perfly, with its waits in red and the import request that caused them named on the thread below"
+    className="w-full h-auto rounded-lg border border-neutral-200 dark:border-neutral-800"
+    loading="lazy"
+  />
+</div>
+
+Each fix shows the requests it helps, the code to change, and one example before and after. With the import moved off the event loop, the replay takes that page view from 86.4 ms to 17.6 ms at best.
+
+<div className="not-prose mt-6">
+  <img
+    src="/images/projects/perfly/fix.png"
+    alt="The fix Move parseImport off the loop, with the requests it helps marked on the timeline, the predicted time, and the source line"
+    className="w-full h-auto rounded-lg border border-neutral-200 dark:border-neutral-800"
+    loading="lazy"
+  />
+</div>
+
+## How it works
+
+- The recorder follows every async step and which step let it go on. For Node and Python it needs no change to the program, and it links a click in Chrome to the server request it caused.
+- The engine walks back from the end of each request, so the parts add up to the whole time. Time that nothing explains is marked unknown.
+- Every number says how it is known: measured, inferred, or a bound.
+- A prediction comes from replaying the recording with the change made. On the demo shop, predictions for the fixed code were 1 to 25% higher than the measured saving.
+
+## Highlights
+
+- `perfly attach :3000` records a Node server that is already running, without a restart
+- `perfly compare` says what a change did, and gives no verdict when the machine was busier in one of the two recordings
+- For Node, a memory view lists what is on the heap at the end, by variable, with the file and line
+- `perfly explain DIR --json` gives a coding agent the same findings
+- A small JavaScript and Python SDK for naming your own spans, locks and queues
+
+Recording adds about 10 to 25% CPU to a 12 ms request in Node, and a server that does almost nothing but await runs 2 to 3 times slower. Use it to find the cause, then time the change without it. It runs on macOS with Node 24. Linux is not tested.
