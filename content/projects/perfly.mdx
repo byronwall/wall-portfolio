@@ -68,4 +68,4 @@ Each fix shows the requests it helps, the code to change, and one example before
 - `perfly explain DIR --json` gives a coding agent the same findings
 - A small JavaScript and Python SDK for naming your own spans, locks and queues
 
-Recording adds about 10 to 25% CPU to a 12 ms request in Node, and a server that does almost nothing but await runs 2 to 3 times slower. Use it to find the cause, then time the change without it. It runs on macOS with Node 24. Linux is not tested.
+Recording adds about 10 to 25% CPU to a 12 ms request in Node, and a server that does almost nothing but await runs 2 to 3 times slower. Use it to find the cause, then time the change without it. It needs Node 24 and is built on macOS. Its tests also pass on Linux in CI.
