@@ -1,7 +1,7 @@
 ---
 title: Four lines or 40 rules for cleaning up a landing page
 publishedAt: 2026-12-25
-summary: "I had Claude clean up the same landing page three ways: with a four-line prompt, with that and then 40 UI rules, and with the 40 rules alone. You can step through all three."
+summary: "I had Claude clean up the same landing page with a four-line prompt, with 40 UI rules, and with both. You can step through all three."
 type: experiment
 layout: interactive
 articleHero: false
@@ -15,61 +15,59 @@ I already had a prompt for that. Earlier this week I ran [Grant's 40 UI rules](/
 
 <TweetEmbed id="2135759869680468148" url="https://x.com/0xPia/status/2135759869680468148" />
 
-So I had Claude run the four lines first, and then Grant's list on top of that. Then I had it run Grant's list again by itself. That run started from the original page, in a clean agent that wasn't told about the first two.
+So I had Claude run each one on the original page. Each run was a clean agent that didn't know about the other one. I also have a version from before that, where one long session ran the four lines and then Grant's list on top.
 
 | Version | Words | Height on a laptop | Height on a phone |
 | --- | --- | --- | --- |
 | Original | 1,048 | 4,421 px | 6,592 px |
-| Four lines | 1,022 | 5,486 px | 7,397 px |
-| Four lines, then 40 rules | 787 | 3,797 px | 5,498 px |
-| 40 rules alone | 793 | 3,222 px | 4,727 px |
+| Four lines | 1,037 | 6,575 px | 9,225 px |
+| 40 rules | 793 | 3,222 px | 4,727 px |
+| Both | 787 | 3,797 px | 5,498 px |
 
 The words don't include code blocks. They do include table rows that start out hidden.
 
-![The whole page four times, side by side: the original, four lines, four lines and then 40 rules, and 40 rules alone](/images/posts/four-lines-or-40-ui-rules/pages.webp)
+![The whole page four times, side by side: the original, four lines, 40 rules, and both](/images/posts/four-lines-or-40-ui-rules/pages.webp)
 
 ## Four lines
 
 <BeforeAfter id="perf-lab-four-lines" />
 
-The original page had a command at the top with a Copy button. If you copied it and ran it, it would fail, because you have to clone the repo first. The prompt says to make buttons super clear, and that command turned into a button that takes you to the setup steps.
+The original page had a command at the top with a Copy button. If you copied it and ran it, it would fail, because you have to clone the repo first. The prompt says to make buttons super clear, and that command turned into a "Get started" button that takes you to the setup steps.
 
-It also says to overindex for negative space, and it did. The page got 1,065 px taller.
+It also says to overindex for negative space, and it did. The page got 2,154 px taller.
 
-It cut 26 words. The page said a request took 86.4 ms in four places, and it still said it in four places after this.
+It cut 11 words. The page said a request took 86.4 ms in four places, and after this it still said it in three.
 
-On a phone, the new button gave the page two big blue ones, one for setup and one to open the demo.
-
-## Four lines, then 40 rules
-
-<BeforeAfter id="perf-lab-both" />
-
-Grant's list has "Show each fact once per page", so this time Claude counted the repeats before it changed anything. Outside of the code samples, 86.4 ms went from four places to one. The table had named its Before, Predicted and After columns twice, and that went down to one too.
-
-It fixed the two blue buttons, since one of the rules is one filled primary button per view.
-
-The full list of commands is closed now until you click on it.
-
-## 40 rules alone
+## 40 rules
 
 <BeforeAfter id="perf-lab-rules" />
 
-This one ended up within six words of the version that had both prompts, and it's 575 px shorter. Most of the spacing from the four lines never went in.
+This page is less than half as tall as the four-line one.
 
-It did a few things the other two didn't:
+Grant's list has "Show each fact once per page", and 86.4 ms went from four places to one. The results table shows 10 of its 19 rows until you click for the rest. The full list of commands is closed until you click it too.
 
-- Every command in the setup section got its own label and its own Copy button. The other versions have one button that copies four commands and the comments between them.
-- The results table shows 10 rows instead of 7, so you can see the one prediction that perf-lab refused to make. In the other version that row is hidden until you click.
-- It found a claim that was wrong. The original page said a fix takes the request from 86.4 ms to 17.6 ms. The tool itself says it's at least 17.6 ms. The version with both prompts had dropped that line too, but as extra text. It never noticed the number was wrong.
+It also cut some things you might want. The code sample for naming parts of your own program is gone, and so is the example of what a finding looks like. The four-line version kept both.
 
-![The setup section after both prompts and after the 40 rules alone. The second has a label and a Copy button for each command](/images/posts/four-lines-or-40-ui-rules/setup.webp)
+## What they both did
 
-It also cut more. The code sample for naming parts of your own program is gone, and so is the example of what a finding looks like. The version with both prompts kept those.
+The original had one Copy button for four commands and the comments between them. Both runs split those up, so every command has its own label and its own button.
 
-## Where this isn't a fair test
+![The setup section in the original, after the four lines and after the 40 rules. The last two have a label and a Copy button for each command](/images/posts/four-lines-or-40-ui-rules/setup.webp)
 
-The first two versions came out of one long session that had also built the page, and it had read both prompts before it started. Only the last one was a clean run. The clean run also got a few instructions about keeping the claims on the page true, which may be why it checked that number.
+Both runs also caught a claim that was wrong. The original page said a fix takes the request from 86.4 ms to 17.6 ms. The tool itself says it's at least 17.6 ms. The four-line run corrected the text and the other one deleted it. I had told both of them to keep the claims on the page true, so that probably came from my instructions and not from either prompt.
 
-I ran each one once, on one page. A second run would probably cut different things.
+## Both prompts
 
-All of the changes are on GitHub: [the first two versions](https://github.com/byronwall/perf-lab/pull/2) are one commit each, and [the clean run](https://github.com/byronwall/perf-lab/pull/3) has its own PR.
+<BeforeAfter id="perf-lab-both" />
+
+This one has almost the same number of words as the 40 rules alone, and it's 575 px taller. It has more space between sections, and it kept the two samples that the 40 rules cut.
+
+It shows 7 rows of the table instead of 10. That hides the one prediction that perf-lab refused to make. You have to click to see it.
+
+## How much to trust this
+
+The two clean runs got the same instructions apart from the prompt. The version with both came out of the session that had also built the page, and it had read both prompts before it started.
+
+The four lines ended up running twice, since that session ran them too. That time the page came out at 1,022 words and 5,486 px, so there's a big spread in the height from one run to the next. The 40 rules only ran once on their own, and all of this is one page.
+
+The changes are on GitHub: [four lines](https://github.com/byronwall/perf-lab/pull/4), [40 rules](https://github.com/byronwall/perf-lab/pull/3) and [both](https://github.com/byronwall/perf-lab/pull/2).

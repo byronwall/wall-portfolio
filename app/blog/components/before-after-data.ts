@@ -137,16 +137,16 @@ export const COMPARISONS: Record<string, Comparison> = {
   },
   "perf-lab-four-lines": {
     title: "perf-lab, four lines",
-    ...perfLab("four-lines", 2200),
+    ...perfLab("four-lines", 2400),
     changes: [
-      { text: "A command that can't run until you clone the repo. Now it's a button", before: [[941, 105, 435, 70]], after: [[1216, 136, 160, 47]] },
-      { text: "More space between sections", before: [[64, 858, 1312, 72], [64, 1212, 1312, 72]], after: [[64, 863, 1312, 152], [64, 1309, 1312, 152]], arrowFrom: "right" },
-      { text: "Missed: the same two numbers, over and over", note: "missed", before: TWO_NUMBERS, after: [[1304, 1029, 72, 79], [503, 202, 435, 60], [64, 1015, 400, 60], [64, 1093, 400, 99]] },
-      { text: "Lines between the rows", before: [[536, 1316, 840, 570]], after: [[576, 1493, 800, 684]] },
+      { text: "A command that can't run until you clone the repo. Now it's a button", before: [[941, 105, 435, 70]], after: [[1049, 174, 140, 48]] },
+      { text: "More space between sections", before: [[64, 858, 1312, 72], [64, 1212, 1312, 72]], after: [[64, 890, 1312, 176], [64, 1396, 1312, 176]], arrowFrom: "right" },
+      { text: "Missed: the same two numbers, over and over", note: "missed", before: TWO_NUMBERS, after: [[1300, 1087, 76, 107], [210, 258, 199, 40], [64, 1066, 384, 72], [64, 1158, 384, 109]] },
+      { text: "Lines between the rows", before: [[536, 1316, 840, 570]], after: [[560, 1612, 816, 760]] },
     ],
   },
   "perf-lab-both": {
-    title: "perf-lab, four lines and then 40 rules",
+    title: "perf-lab, both prompts",
     ...perfLab("both", 1900),
     changes: [
       { text: "Text under the tabs that the demo already says", before: [[64, 195, 1312, 60]], after: [[64, 202, 1312, 42]], arrowFrom: "right" },
@@ -156,7 +156,7 @@ export const COMPARISONS: Record<string, Comparison> = {
     ],
   },
   "perf-lab-rules": {
-    title: "perf-lab, 40 rules alone",
+    title: "perf-lab, 40 rules",
     ...perfLab("rules", 1900),
     changes: [
       { text: "An intro that fits on one line", before: [[64, 124, 708, 51]], after: [[64, 123, 1068, 26]] },
