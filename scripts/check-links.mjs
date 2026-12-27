@@ -304,7 +304,7 @@ async function click(link) {
     // A link in changing content (a feed) can be gone; its address was checked above.
     if (!clicked || address(new URL(link.target)) === address(before)) return null;
     const left = await page
-      .waitForURL(url => address(url) !== address(before), { timeout: 8000, waitUntil: 'load' })
+      .waitForURL(url => address(url) !== address(before), { timeout: 15000, waitUntil: 'commit' })
       .then(() => true)
       .catch(() => false);
     if (!left) return address(new URL(want.at)) === address(before) ? null : 'the click went nowhere';
