@@ -83,8 +83,11 @@ const request = await playwright.request.newContext({ extraHTTPHeaders: { accept
 async function visit(work) {
   const context = await browser.newContext();
   try {
-    // The check's own visits are not traffic.
+    // The check's own visits are not traffic, and it reads words, so pictures only slow it down.
     await context.route(/googletagmanager\.com|google-analytics\.com|plausible\.io/, r => r.abort());
+    await context.route(/\.(png|jpe?g|gif|webp|avif|mp4|webm|mov|woff2?)(\?|$)|\/_next\/image/i, r =>
+      r.request().isNavigationRequest() ? r.continue() : r.abort(),
+    );
     return await work(await context.newPage());
   } finally {
     await context.close();
