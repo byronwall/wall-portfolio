@@ -79,7 +79,8 @@
 .mapDark { display: none; }
 :global([data-theme="dark"]) .mapLight { display: none; }
 :global([data-theme="dark"]) .mapDark { display: block; }
-.mapOpen { white-space: nowrap; }
+.mapOpen { padding: 0; border: 0; background: none; color: var(--action-primary); font: inherit; white-space: nowrap; cursor: pointer; }
+.mapOpen:hover { text-decoration: underline; }
 .mapFigure { max-width: 900px; overflow: hidden; border-radius: 10px; }
 .mapFigure svg { display: block; width: 100%; height: auto; }
 .mapFigure a:focus-visible { outline: 2px solid var(--action-border); outline-offset: 2px; }

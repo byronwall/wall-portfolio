@@ -9,7 +9,7 @@ export function Footer() {
         <a href="/resume_byron_wall.pdf" target="_blank" rel="noopener noreferrer">
           Résumé
         </a>
-        <a href="/rss">RSS</a>
+        <a href="/subscribe">RSS</a>
       </div>
       <div className="footer-socials">
         {socialLinks

@@ -4,6 +4,7 @@ import { MDXRemote } from 'next-mdx-remote/rsc'
 import { highlight } from 'sugar-high'
 import React from 'react'
 import remarkGfm from 'remark-gfm'
+import { headingId, textOf } from 'app/headings'
 import { CodeBlock } from 'app/components/code-block'
 import { highlightDiff, highlightDraft, highlightEda } from 'app/components/dsl-highlight'
 import { SolidResourceExplorer } from 'app/blog/components/solid-resource-explorer'
@@ -125,20 +126,9 @@ function Code({ children, className, ...props }) {
   )
 }
 
-function slugify(str) {
-  return str
-    .toString()
-    .toLowerCase()
-    .trim() // Remove whitespace from both ends of a string
-    .replace(/\s+/g, '-') // Replace spaces with -
-    .replace(/&/g, '-and-') // Replace & with 'and'
-    .replace(/[^\w\-]+/g, '') // Remove all non-word characters except for -
-    .replace(/\-\-+/g, '-') // Replace multiple - with single -
-}
-
 function createHeading(level) {
   const Heading = ({ children }) => {
-    let slug = slugify(children)
+    let slug = headingId(textOf(children))
     return React.createElement(
       `h${level}`,
       { id: slug },

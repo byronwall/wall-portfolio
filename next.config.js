@@ -1,6 +1,25 @@
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
+
+/** The same files give the same build ID, so CI can tell when the live site serves its commit. */
+function sourceId() {
+  const hash = crypto.createHash("sha256");
+  const files = ["app", "content", "public"].flatMap((dir) =>
+    fs.readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => path.join(entry.parentPath, entry.name)),
+  );
+  for (const file of [...files, "next.config.js", "pnpm-lock.yaml"].sort()) {
+    hash.update(`${file}\0`).update(fs.readFileSync(file));
+  }
+  return hash.digest("hex").slice(0, 20);
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
+  generateBuildId: sourceId,
   async redirects() {
     return [
       { source: "/resume", destination: "/resume_byron_wall.pdf", permanent: false },

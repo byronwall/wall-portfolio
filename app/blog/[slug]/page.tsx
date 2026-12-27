@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { CustomMDX } from "app/components/mdx";
-import { formatDate, getBlogPosts, getPostCategory, getPostsForProject, getProjects, getReadingTime, getTableOfContents } from "app/blog/utils";
+import { formatDate, getBlogPosts, getPostCategory, getPostsForProject, getProjects, getReadingTime } from "app/blog/utils";
+import { getHeadings } from "app/headings";
 import { baseUrl } from "app/sitemap";
 import Link from "next/link";
 import { ArticleToc } from "../components/article-toc";
@@ -128,7 +129,7 @@ export default async function Blog({ params }: BlogPageProps) {
       ? post.metadata.interactionTime
       : undefined;
   const category = getPostCategory(post.metadata);
-  const tableOfContents = getTableOfContents(post.content);
+  const tableOfContents = getHeadings(post.content);
   const isInteractive = post.metadata.layout === "interactive";
   const currentPostSlug = post.slug;
   const projectSlug = typeof post.metadata.project === "string" ? post.metadata.project : undefined;

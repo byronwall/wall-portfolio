@@ -9,14 +9,11 @@ import { baseUrl } from "app/sitemap";
 import projectStyles from "../../projects/projects.module.css";
 import { ProjectGallery } from "../../projects/[slug]/project-gallery";
 import { formatDay, getSkillItems, getSkillSource, INSTALL_FROM, SKILLS_REPO, toSkillItem, type SkillLink } from "../data";
+import { getHeadings } from "app/headings";
 import { SkillDoc } from "./skill-doc";
 import styles from "./skill.module.css";
 
 type SkillPageProps = { params: Promise<{ slug: string }> };
-
-function slugifyHeading(value: string) {
-  return value.toLowerCase().replace(/[^a-z0-9\s-]/g, "").replace(/\s+/g, "-").replace(/-+/g, "-");
-}
 
 function findSkill(slug: string) {
   return getSkills().find((entry) => entry.slug === slug);
@@ -47,8 +44,7 @@ export default async function SkillPage({ params }: SkillPageProps) {
   const skill = findSkill(slug);
   if (!skill) notFound();
   const item = toSkillItem(skill);
-  const headings = Array.from(skill.content.matchAll(/^##\s+(.+)$/gm)).map((match) => match[1].replace(/[*_`]/g, ""));
-  headings.push("Read the skill");
+  const headings = [...getHeadings(skill.content), { title: "Read the skill", id: "read-the-skill" }];
   // Every example image, with the skill's chosen image (its strongest output) first.
   const images = Array.from(skill.content.matchAll(/!\[([^\]]*)]\(([^)\s]+)\)/g))
     .map((match) => ({ src: match[2], alt: match[1] }))
@@ -140,7 +136,7 @@ export default async function SkillPage({ params }: SkillPageProps) {
           <aside className={projectStyles.storyNav}>
             <nav aria-label="On this page">
               {headings.map((heading) => (
-                <a href={`#${slugifyHeading(heading)}`} key={heading}>{heading}</a>
+                <a href={`#${heading.id}`} key={heading.id}>{heading.title}</a>
               ))}
             </nav>
           </aside>

@@ -1,0 +1,55 @@
+name: Links
+
+# Every link must open a useful page. On a pull request this checks the build. On main it also waits
+# for the host to deploy the commit, then checks the live site and the links to other sites.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: links-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    name: Every link opens a page
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright-core install --with-deps chromium-headless-shell
+      - run: pnpm build
+
+      - name: Check the build
+        run: |
+          cp -r public .next/standalone/public
+          cp -r .next/static .next/standalone/.next/static
+          PORT=3010 node .next/standalone/server.js &
+          curl -sf -o /dev/null --retry 30 --retry-delay 1 --retry-connrefused http://localhost:3010/
+          pnpm check:links http://localhost:3010 --as https://byroni.us --max-pages 1000 --sample 1000
+
+      - name: Wait for the live site to serve this commit
+        if: github.ref == 'refs/heads/main'
+        run: |
+          id=$(cat .next/BUILD_ID)
+          for _ in $(seq 120); do
+            if curl -s https://byroni.us/ | grep -qF "$id"; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::byroni.us did not serve build $id within 20 minutes."
+          exit 1
+
+      - name: Check the live site
+        if: github.ref == 'refs/heads/main'
+        run: pnpm check:links https://byroni.us --external --max-pages 1000 --sample 1000

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CustomMDX } from "app/components/mdx";
+import { getHeadings } from "app/headings";
 import { formatDate, getGames, getPostsForGame } from "app/blog/utils";
 import { baseUrl } from "app/sitemap";
 import { getGameAreas, getGamePlayHref, getGameTags, hasGameImage } from "../data";
@@ -8,13 +9,6 @@ import styles from "../games.module.css";
 import { getOgImageUrl } from "app/og-image";
 
 type GamePageProps = { params: Promise<{ slug: string }> };
-
-function getHeadings(content: string) {
-  return Array.from(content.matchAll(/^##\s+(.+)$/gm)).map((match) => ({
-    label: match[1].replace(/[*_`]/g, ""),
-    id: match[1].toLowerCase().replace(/[^a-z0-9\s-]/g, "").replace(/\s+/g, "-").replace(/-+/g, "-"),
-  }));
-}
 
 export async function generateStaticParams() {
   return getGames().map((game) => ({ slug: game.slug }));
@@ -75,7 +69,7 @@ export default async function GamePage({ params }: GamePageProps) {
 
       <div className={styles.story}>
         <aside className={styles.storyNav}>
-          {headings.length > 1 && <nav aria-label="On this page">{headings.map((heading) => <a href={`#${heading.id}`} key={heading.id}>{heading.label}</a>)}</nav>}
+          {headings.length > 1 && <nav aria-label="On this page">{headings.map((heading) => <a href={`#${heading.id}`} key={heading.id}>{heading.title}</a>)}</nav>}
         </aside>
         <article className={`prose ${styles.prose}`}><CustomMDX source={game.content} /></article>
       </div>
