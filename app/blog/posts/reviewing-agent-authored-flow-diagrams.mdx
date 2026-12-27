@@ -41,7 +41,7 @@ flow render docs/flows --output-dir previews --contact-sheet
 
 PNG is the default. SVG remains available when I explicitly need it. `flow check docs/flows` runs first, so a rendering does not hide a malformed flow behind a pretty image.
 
-[Open the full-resolution contact sheet](/images/posts/reviewing-agent-authored-flow-diagrams/contact-sheet.png).
+Select the contact sheet at the top of this post to open it at full resolution.
 
 The native path also removed an awkward handoff through an image converter. It still depends on a local Chrome or Chromium installation. A one-off conversion worker hit five Chrome startup aborts under restricted execution; later approved CLI runs succeeded, but I did not prove the exact cause. That is a useful boundary to leave visible.
 

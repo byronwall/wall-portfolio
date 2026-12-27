@@ -7,6 +7,7 @@ import styles from "../projects.module.css";
 import { getOgImageUrl } from "app/og-image";
 import { getProjectStatus } from "../status";
 import { experiences } from "app/experience/data";
+import { getHeadings } from "app/headings";
 import { ViewerScope, type ViewerImage } from "app/components/image-viewer";
 import { ProjectGallery } from "./project-gallery";
 
@@ -16,21 +17,6 @@ function absoluteUrl(pathOrUrl: string) {
   return pathOrUrl.startsWith("http")
     ? pathOrUrl
     : `${baseUrl}${pathOrUrl.startsWith("/") ? pathOrUrl : `/${pathOrUrl}`}`;
-}
-
-function slugifyHeading(value: string) {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-");
-}
-
-function getHeadings(content: string) {
-  return Array.from(content.matchAll(/^##\s+(.+)$/gm)).map((match) => ({
-    label: match[1].replace(/[*_`]/g, ""),
-    id: slugifyHeading(match[1].replace(/[*_`]/g, "")),
-  }));
 }
 
 // The thumbnail plus every image in the project's content, in order, once each.
@@ -141,7 +127,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
         <aside className={styles.storyNav}>
           {headings.length > 1 && (
             <nav aria-label="On this page">
-              {headings.map((heading) => <a href={`#${heading.id}`} key={heading.id}>{heading.label}</a>)}
+              {headings.map((heading) => <a href={`#${heading.id}`} key={heading.id}>{heading.title}</a>)}
             </nav>
           )}
         </aside>

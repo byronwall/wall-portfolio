@@ -145,19 +145,6 @@ export function getPostCategory(metadata: BaseMetadata) {
   return "Project update";
 }
 
-export function getTableOfContents(content: string) {
-  return Array.from(content.matchAll(/^##\s+(.+)$/gm)).map((match) => ({
-    title: match[1].replace(/[`*_]/g, ""),
-    id: match[1]
-      .toLowerCase()
-      .trim()
-      .replace(/\s+/g, "-")
-      .replace(/&/g, "-and-")
-      .replace(/[^\w-]+/g, "")
-      .replace(/--+/g, "-"),
-  }));
-}
-
 export function getProjects() {
   const projectsDirectory = path.join(process.cwd(), "content/projects");
 

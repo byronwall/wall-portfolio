@@ -1,4 +1,5 @@
 import { CustomMDX } from "app/components/mdx";
+import { textOf } from "app/headings";
 import { SKILLS_REPO, type SkillSource } from "../data";
 import { CopyTextButton } from "./copy-text-button";
 import styles from "./skill.module.css";
@@ -17,12 +18,6 @@ function htmlAsText() {
     return node;
   };
   return (tree: Node) => void walk(tree);
-}
-
-function textOf(node: React.ReactNode): string {
-  if (typeof node === "string" || typeof node === "number") return String(node);
-  if (Array.isArray(node)) return node.map(textOf).join("");
-  return node && typeof node === "object" && "props" in node ? textOf((node.props as { children?: React.ReactNode }).children) : "";
 }
 
 /** Ids for the skill's own "#section" links, prefixed so they can't collide with the page's. */

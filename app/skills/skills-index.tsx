@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Fragment, useMemo } from "react";
 import { FacetChips, highlight, ListHeader, listStyles as ui, SearchBox, useUrlFilters } from "../components/list-page";
+import { ViewerScope } from "../components/image-viewer";
 import type { getProjectSkills, SkillItem, SkillLink } from "./data";
 import { partnersOf } from "./partners";
 import styles from "./skills.module.css";
@@ -183,18 +184,25 @@ export function SkillsIndex({
 
       {!isFiltered && (
         <>
+          <ViewerScope>
           <section className={styles.map} aria-labelledby="map-heading">
             <h2 className={ui.sectionLabel} id="map-heading">How they connect</h2>
             <p className={styles.mapLede}>
               Only the handoffs the skill files state. Click a box to open that skill. Drawn with{" "}
               <Link href="/projects/draftably">Draftably</Link>.{" "}
-              <a className={styles.mapOpen} href="/images/skills/skills-map.svg" target="_blank" rel="noreferrer">
-                Open full size ↗
-              </a>
+              <button
+                type="button"
+                className={styles.mapOpen}
+                data-viewer-src="/images/skills/skills-map.svg"
+                data-viewer-alt="How the skills connect"
+              >
+                View full size
+              </button>
             </p>
             <div className={`${styles.mapFigure} ${styles.mapLight}`} dangerouslySetInnerHTML={{ __html: mapSvg.light }} />
             <div className={`${styles.mapFigure} ${styles.mapDark}`} dangerouslySetInnerHTML={{ __html: mapSvg.dark }} />
           </section>
+          </ViewerScope>
 
           <section className={styles.projectSkills} aria-labelledby="project-skills-heading">
             <h2 className={ui.sectionLabel} id="project-skills-heading">Skills inside projects</h2>
