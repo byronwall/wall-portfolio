@@ -261,7 +261,7 @@ export const terrain: Study = {
     // Each place takes the commonest color around it, so the sheets have clean edges.
     let lbl = Uint8Array.from({ length: G * gh }, (_, i) => label(m, ((i % G) + 0.5) / G, ((i / G | 0) + 0.5) / gh));
     for (let t = 0; t < 2; t++) { const q = lbl; lbl = q.map((_, i) => { const x = i % G, y = (i / G) | 0, v = new Uint8Array(n); let b = q[i]; for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) { const X = x + k, Y = y + j; if (X < 0 || Y < 0 || X >= G || Y >= gh) continue; const e = q[Y * G + X]; if (++v[e] > v[b]) b = e; } return b; }); }
-    const Z = Math.min(140, 12 * n) * u, H = Float32Array.from(lbl, (v) => (v + 1) / n), mx = 56 * u, cw = (w - 2 * mx) / G, dy = Math.min((h - 190 * u - Z) / gh, cw), top = Z + 30 * u + (h - 190 * u - Z - gh * dy) / 2, lift = Z / n / cw;
+    const Z = Math.min(140, 12 * n) * u, H = Float32Array.from(lbl, (v) => (v + 1) / n), mx = 56 * u, cw = (w - 2 * mx) / G, dy = Math.min((h - 300 * u - Z) / gh, cw), top = Z + 30 * u + (h - 300 * u - Z - gh * dy) / 2, lift = Z / n / cw;
     for (let y = 0; y < gh; y++) for (let x = 0; x < G; x++) {
       const i = y * G + x, z = H[i], sx = mx + x * cw, sy = top + y * dy - z * Z, rgb = m.pal[lbl[i]].rgb, zf = y + 1 < gh ? H[i + G] : 0; let sh = 0;
       // Light comes from the upper left; a sheet darkens what lies just below and right of its edge.
@@ -270,6 +270,7 @@ export const terrain: Study = {
       if (zf < z) { const d = (z - zf) * Z; c.fillStyle = css(shade(rgb, -0.13)); c.fillRect(sx, sy + dy, cw + 0.7, d + 1); c.fillStyle = css(shade(rgb, 0.09)); c.fillRect(sx, sy + dy - 0.8 * u, cw + 0.7, 1.8 * u); }
     }
     const a = m.pal[0], z = m.pal[n - 1], line = n < 2 ? "One color, one sheet." : `${n} sheets. ${cap(nm(a))} is at the bottom with ${pct(a.share)}, ${nm(z)} on top with ${pct(z.share)}.`;
+    { const kw = (w - 2 * mx) / n, ink = inkOn(bg); m.pal.forEach((s, i) => { const x = mx + i * kw, y = h - 178 * u - i * 3 * u; c.fillStyle = css(shade(s.rgb, -0.13)); c.fillRect(x, y, kw, h - 142 * u - y); c.fillStyle = css(s.rgb); c.fillRect(x, y, kw, 22 * u); }); text(c, "Bottom sheet", mx, h - 226 * u, 20 * u, ink, { a: 0.7 }); if (n > 1) text(c, "Top sheet", w - mx, h - 226 * u, 20 * u, ink, { a: 0.7, align: "right" }); }
     foot(c, { w, h } as never, "Stacked paper", line, bg); return line;
   },
 };

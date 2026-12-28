@@ -204,14 +204,14 @@ function gap(a: Pt[], b: Pt[]) {
 const arc = (n: number, a0: number, a1: number, R = 1): Pt[] => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [Math.cos(a) * R, Math.sin(a) * R]; });
 export const contact: Study = {
   id: "contact", name: "Touching shapes", group: "Themes", theme: "modern", ...CARD,
-  says: "Two shapes touch only where their colors share an edge in the picture. The ground is the largest color, at full strength.",
+  says: "One shape for every color with at least 1% of the picture, sized by its share. Two shapes touch only where their colors share an edge. The ground is the largest color.",
   draw(c, m, o) {
     const { w, h } = o, u = w / 1080, L = o.look!, P = pulls(m), K = new Set(L.keep.map((k) => k.i)), bg = m.pal[0], FH = h - 150 * u; fill(c, bg.rgb, w, h);
-    const n = [3, 5, 6, 7, 8][L.busy - 1], rest = m.pal.slice(1), pickd = [...new Set([...rest.filter((s) => K.has(s.i)), ...[...rest].sort((a, b) => P[b.i] / b.share - P[a.i] / a.share).slice(0, 2), ...rest])].slice(0, Math.max(n, K.size)), sum = pickd.reduce((t, s) => t + s.share, 0) || 1, tot = Math.min(0.56, Math.max(0.3, sum * 1.15));
+    const rest = m.pal.slice(1).filter((s) => s.share >= 0.01 || K.has(s.i)), n = [5, 8, 12, 12, 12][L.busy - 1], pickd = [...new Set([...rest.filter((s) => K.has(s.i)), ...[...rest].sort((a, b) => P[b.i] / b.share - P[a.i] / a.share).slice(0, 2), ...rest])].slice(0, Math.max(n, K.size)), sum = pickd.reduce((t, s) => t + s.share, 0) || 1, tot = Math.min(0.56, Math.max(0.3, sum * 1.15));
     const S = pickd.map((s) => {
       const b = biggest(m, s.i), bw = b.x1 - b.x0 + 1, bh = b.y1 - b.y0 + 1, f = b.n / (bw * bh), as = bw / bh, edge = [b.x0 <= 1, b.x1 >= m.w - 2, b.y0 <= 1, b.y1 >= m.h - 2].filter(Boolean).length, A = Math.max((s.share / sum) * tot, 0.0016) * w * FH; let p: Pt[];
       if (f > 0.86) { const a = clamp(as, 0.14, 7); p = [[-a, -1], [a, -1], [a, 1], [-a, 1]]; }
-      else if (Math.max(as, 1 / as) > 2.6) { const a = clamp(Math.max(as, 1 / as), 3, 8), t = as > 1 ? -0.14 : Math.PI / 2 - 0.14; p = ([[-a, -1], [a, -1], [a, 1], [-a, 1]] as Pt[]).map(([x, y]) => [x * Math.cos(t) - y * Math.sin(t), x * Math.sin(t) + y * Math.cos(t)]); }
+      else if (Math.max(as, 1 / as) > 2.6) { const a = clamp(Math.max(as, 1 / as), 2.6, 4.6), t = as > 1 ? -0.14 : Math.PI / 2 - 0.14; p = ([[-a, -1], [a, -1], [a, 1], [-a, 1]] as Pt[]).map(([x, y]) => [x * Math.cos(t) - y * Math.sin(t), x * Math.sin(t) + y * Math.cos(t)]); }
       else if (edge >= 2) { const q = s.x < 0.5 ? (s.y < 0.5 ? 0 : 3) : s.y < 0.5 ? 1 : 2; p = [[0, 0], ...arc(22, (q * Math.PI) / 2, ((q + 1) * Math.PI) / 2)]; }
       else if (f > 0.6) p = arc(39, 0, 6.2832 * (39 / 40));
       else if (s.i % 2) { let hi = 0, lo = 0; m.map.forEach((v, i) => { if (v === s.i) ((i / m.w) | 0) < b.y ? hi++ : lo++; }); p = hi > lo ? arc(26, 0, Math.PI) : arc(26, Math.PI, 2 * Math.PI); }
@@ -234,8 +234,10 @@ export const contact: Study = {
       }
       return true;
     };
-    for (let z = 1; z < 340 && !lay(z - 1); z++) if (z % 16 === 0) for (const s of S) { s.p = s.p.map(([x, y]) => [x * 0.94, y * 0.94]); s.A *= 0.8836; }
-    { const span = () => { const A = S.flatMap(world); return [A.map((p) => p[0]), A.map((p) => p[1])]; }, [X, Y] = S.length ? span() : [[0, 1], [0, 1]], k = Math.min((w - 2 * M) / (Math.max(...X) - Math.min(...X)), (FH - M) / (Math.max(...Y) - Math.min(...Y)), 1.9); if (S.length > 1 && k > 1) for (const s of S) { s.x *= k; s.y *= k; s.p = s.p.map(([x, y]) => [x * k, y * k]); }
+    // Of the first few that fit, the one that can grow the most wins.
+    let won: { k: number; at: Pt[] } | undefined; for (let z = 1, ok = 0; z < 340 && ok < 6; z++) { if (lay(z - 1)) { ok++; const A = S.flatMap(world), X = A.map((p) => p[0]), Y = A.map((p) => p[1]), k = Math.min((w - 2 * M) / (Math.max(...X) - Math.min(...X)), (FH - M) / (Math.max(...Y) - Math.min(...Y))); if (!won || k > won.k) won = { k, at: S.map((s) => [s.x, s.y]) }; if (S.length < 3 || k <= 1.02) continue; } else if (z % 16 === 0 && !ok) for (const s of S) { s.p = s.p.map(([x, y]) => [x * 0.94, y * 0.94]); s.A *= 0.8836; } }
+    won?.at.forEach(([x, y], i) => { S[i].x = x; S[i].y = y; });
+    { const span = () => { const A = S.flatMap(world); return [A.map((p) => p[0]), A.map((p) => p[1])]; }, [X, Y] = S.length ? span() : [[0, 1], [0, 1]], k = Math.min((w - 2 * M) / (Math.max(...X) - Math.min(...X)), (FH - M) / (Math.max(...Y) - Math.min(...Y))); if (S.length > 1 && k > 1) for (const s of S) { s.x *= k; s.y *= k; s.p = s.p.map(([x, y]) => [x * k, y * k]); }
       const [xs, ys] = S.length ? span() : [X, Y], dx = w / 2 - (Math.min(...xs) + Math.max(...xs)) / 2, dy = (FH + M) / 2 - (Math.min(...ys) + Math.max(...ys)) / 2; if (S.length) for (const s of S) { s.x += dx; s.y += dy; } }
     const met = pairs.filter(([i, j]) => { const d = gap(world(S[i]), world(S[j])).d; return d < 3 * u; }).length;
     for (const s of S) { path(c, world(s)); c.fillStyle = css(s.s.rgb); c.fill(); if (dist(s.s.lab, bg.lab) < 0.05) { c.strokeStyle = css(shade(s.s.rgb, bg.L > 0.5 ? -0.12 : 0.14)); c.lineWidth = 2 * u; c.stroke(); } }

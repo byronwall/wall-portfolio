@@ -77,9 +77,11 @@ function shelf(m: Model) {
   for (let go = true, t = 0; go && t < 60; t++) { go = false; for (let i = 0; i < 16; i++) for (let j = 0; j < i; j++) if (cost(at[i], j) + cost(at[j], i) < cost(at[i], i) + cost(at[j], j) - 1e-9) { [at[i], at[j]] = [at[j], at[i]]; go = true; } }
   return at.map((k) => all[k]);
 }
+/** Where a drop of glaze gathers its color from, and how much. */
+const BLOT: [number, number, number][] = [[0, 0, 3], [0.012, -0.02, 1], [-0.012, -0.03, 1], [0.006, -0.05, 0.8], [-0.006, 0.03, 0.6]];
 export const pots: Study = {
   id: "pots", name: "Thrown pots", group: "Made things", ...CARD,
-  says: "Sixteen pots, shared out by how much of each color there is. Each stands near its place in the picture, and is wide where its color is wide.",
+  says: "Sixteen pots, shared out by how much of each color there is. Each stands near its place in the picture, and is wide where its color is wide. The glaze is the part of the picture around it, run down the pot.",
   draw(c, m, { w, h, r }) {
     const u = w / 1080, g = ground(m, 0.88, 0.018), per = 4, rows = 4, list = shelf(m);
     fill(c, g, w, h);
@@ -96,6 +98,9 @@ export const pots: Study = {
       const prof = (t: number) => { const f = t * (R - 1), i = Math.floor(f), v = lerp(sm[i], sm[Math.min(R - 1, i + 1)], f - i) / mx; return PW * (0.34 + 0.66 * v ** 0.7) * (t < 0.03 ? 1 + (0.03 - t) * 2 : 1); };
       const over = m.pal.filter((q) => q !== s).map((q) => ({ q, v: m.adj[s.i][q.i] * (q.y < s.y ? 1.6 : 1) })).sort((a, b) => b.v - a.v)[0]?.q ?? s;
       const y0 = floor - PH, W2 = Math.ceil(PW * 1.15), cv = canvas(W2 * 2, PH + PW * 0.3), sd = (r() * 999) | 0, x2 = ctxOf(cv), im = x2.createImageData(cv.width, cv.height), d = im.data;
+      // The glaze: the picture around this color's middle, melted downward. Its own color stays in charge.
+      let qx = 0, qy = 0, qn = 0; own.forEach((v, i) => { if (v) { qx += i % m.w; qy += (i / m.w) | 0; qn++; } }); const gx0 = clamp(qx / qn / m.w, 0.16, 0.84), gy0 = clamp(qy / qn / m.h, 0.18, 0.82);
+      const glaze = (a: number, t: number, X: number): RGB => { const run = (fbm(X * 0.045 / u + 40, t * 2.2, sd + 5, 3) - 0.5) * 0.3, side = (fbm(X * 0.02 / u, t * 7 + 20, sd + 9, 3) - 0.5) * 0.12, U = clamp(gx0 + a * 0.16 + side, 0, 0.999), V = clamp(gy0 + (t - 0.5) * 0.36 + run, 0, 0.999); let L = 0, A = 0, B = 0, n = 0; for (const [i, j, k] of BLOT) { const l = m.pal[label(m, clamp(U + i, 0, 0.999), clamp(V + j, 0, 0.999))], z = l === s ? k * 1.5 : k; L += l.lab[0] * z; A += l.lab[1] * z; B += l.lab[2] * z; n += z; } return toRgb(mixLab([L / n, A / n, B / n], s.lab, 0.12)); };
       const drip = (x: number) => 0.05 + (fbm(x * 0.02 / u + 9, 1, sd, 2) - 0.5) * 0.02;
       for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) {
         const dx = x - W2; let t = y / PH, hit = -1;
@@ -103,7 +108,7 @@ export const pots: Study = {
         const rr = prof(clamp(t)), q = dx / rr;
         if (Math.abs(q) <= 1) { const sag = Math.sqrt(1 - q * q) * rr * 0.13; t = (y - sag) / PH; if (t >= 0 && t <= 1) hit = t; }
         if (hit < 0) continue;
-        const rad = prof(hit), a = clamp(dx / rad, -1, 1), sl = (prof(clamp(hit + 0.02)) - prof(clamp(hit - 0.02))) / (0.04 * PH), gl = drip(dx) - hit, col = gl > 0 ? over.rgb : s.rgb;
+        const rad = prof(hit), a = clamp(dx / rad, -1, 1), sl = (prof(clamp(hit + 0.02)) - prof(clamp(hit - 0.02))) / (0.04 * PH), gl = drip(dx) - hit, col = gl > 0 ? over.rgb : glaze(a, hit, dx);
         const lx = a * 0.9 + 0.34, f = 0.62 + 0.42 * Math.sqrt(Math.max(0, 1 - Math.min(1, lx * lx))) - sl * 0.1 + (fbm(dx * 0.05 / u, hit * 60, sd, 2) - 0.5) * 0.08 + (gl > 0 && gl < 0.012 ? 0.1 : 0);
         const sp = Math.exp(-(((a + 0.42) / 0.09) ** 2)) * 26 * (0.35 + 0.65 * noise(3, hit * 9, sd)) * (hit > 0.05 ? 1 : 0), i = (y * cv.width + x) * 4, edge = smooth(1, 0.96, Math.abs(dx) / rad);
         d[i] = clamp(col[0] * f + sp, 0, 255); d[i + 1] = clamp(col[1] * f + sp, 0, 255); d[i + 2] = clamp(col[2] * f + sp, 0, 255); d[i + 3] = 255 * edge;
@@ -145,37 +150,30 @@ export const weave: Study = {
   },
 };
 
+/** One flag for each part of the picture, laid out as that part is laid out. */
 export const flags: Study = {
-  id: "flags", name: "Flags for how they meet", group: "Made things", ...CARD,
-  says: "A disc means one color sits inside the other. Bands mean one lies above. Teeth mean they interlock.",
+  id: "flags", name: "Flags for every part", group: "Made things", ...CARD,
+  says: "The picture cut into twelve parts, and a flag for each. The part decides the design: bands where its colors lie in layers, stripes where they stand side by side, a disc where one color sits in the middle.",
   draw(c, m, { w, h }) {
-    const u = w / 1080, g = ground(m, 0.965), t = touching(m).filter((p) => dist(p.a.lab, p.b.lab) > 0.11).slice(0, 12), n = Math.max(1, t.length), cols = n > 6 ? 3 : n > 1 ? 2 : 1, rows = Math.ceil(n / cols), pad = 48 * u, gp = 34 * u;
-    fill(c, g, w, h);
-    const fw = (w - pad * 2 - gp * (cols - 1)) / cols, ch = (h - 190 * u - pad) / rows, fh = Math.min(fw * 0.66, ch - 58 * u), ink = inkOn(g);
-    let inside = 0;
-    t.forEach(({ a, b }, k) => {
-      const [A, B] = a.share > b.share ? [b, a] : [a, b], tot = m.adj[A.i].reduce((s, v) => s + v, 0), enc = m.adj[A.i][B.i] / (tot || 1), teeth = Math.round(clamp((m.adj[A.i][B.i] / Math.sqrt(A.share)) * 26, 0, 13)), dx = B.x - A.x, dy = (B.y - A.y) * (m.h / m.w), ang = Math.atan2(dy, dx), third = [...m.pal].filter((q) => q !== A && q !== B).sort((p, q) => m.adj[A.i][q.i] * m.adj[B.i][q.i] - m.adj[A.i][p.i] * m.adj[B.i][p.i]).at(-1);
-      const x = pad + (k % cols) * (fw + gp), y = pad + ((k / cols) | 0) * ch, cv = canvas(fw, fh), f = ctxOf(cv), share = clamp(A.share / (A.share + B.share), 0.24, 0.5);
-      f.fillStyle = css(B.rgb); f.fillRect(0, 0, fw, fh);
-      let how = "";
-      if (enc > 0.6) { how = "inside"; inside++; f.fillStyle = css(A.rgb); const cx = fw * lerp(0.28, 0.72, A.x), rad = fh * clamp(0.17 + share * 0.45, 0.2, 0.4); f.beginPath(); if (A.soft > 0.6) { f.moveTo(cx, fh / 2 - rad); f.lineTo(cx + rad * 1.3, fh / 2); f.lineTo(cx, fh / 2 + rad); f.lineTo(cx - rad * 1.3, fh / 2); } else f.arc(cx, fh / 2, rad, 0, 7); f.fill(); }
-      else {
-        const deg = Math.abs(Math.sin(ang)), vert = deg < 0.5, diag = deg > 0.42 && deg < 0.8;
-        f.save();
-        const flip = vert ? dx < 0 : dy < 0, z = teeth >= 5, stripe = third && m.adj[A.i][third.i] > 0.004;
-        const edge = (o: number) => { f.beginPath(); if (diag) { const q = fw * (share + 0.32) + o; if (dx * dy > 0) { f.moveTo(0, 0); f.lineTo(q, 0); f.lineTo(0, fh * (q / fw) * 1.25); } else { f.moveTo(0, fh); f.lineTo(q, fh); f.lineTo(0, fh - fh * (q / fw) * 1.25); } f.closePath(); } else { const L = vert ? fw : fh, S = vert ? fh : fw, q = L * share + o, N = z ? teeth : 1, am = z ? S / N * 0.55 : 0, P = (s: number, l: number) => { const v = flip ? L - l : l; vert ? f.lineTo(v, s) : f.lineTo(s, v); }; P(0, 0); for (let i = 0; i <= N; i++) { P((i / N) * S, q); if (i < N && z) P(((i + 0.5) / N) * S, q + am); } P(S, 0); f.closePath(); } };
-        if (stripe) { edge(fh * 0.075); f.fillStyle = css(third!.rgb); f.fill(); }
-        edge(0); f.fillStyle = css(A.rgb); f.fill(); f.restore();
-        how = z ? "interlocked" : diag ? "on a slant" : vert ? "side by side" : dy > 0 ? "above" : "below";
-      }
-      // Cloth: a slow wave moves and shades every column
-      for (let i = 0; i < fw; i++) { const s = Math.sin((i / fw) * 7.5 + k) * (i / fw), off = s * 6 * u; c.drawImage(cv as CanvasImageSource, i, 0, 1, fh, x + i, y + off, 1.3, fh); const l = Math.cos((i / fw) * 7.5 + k) * (0.35 + (i / fw) * 0.65); c.fillStyle = l > 0 ? `rgba(255,255,255,${l * 0.2})` : `rgba(0,0,0,${-l * 0.2})`; c.fillRect(x + i, y + off, 1.3, fh); }
-      c.fillStyle = css(ink, 0.8); c.fillRect(x - 5 * u, y - 9 * u, 4 * u, fh + 18 * u);
-      text(c, `${cap(nm(A))}, ${how}${how === "inside" || how === "above" || how === "below" ? " " : " with "}${nm(B)}`, x, y + fh + 34 * u, 20 * u, ink, { a: 0.8, max: fw });
-    });
-    const line = t.length ? `${t.length} pairs meet here. ${inside ? `In ${inside}, one color is held inside the other.` : "None is held inside another."}` : "Its colors are too alike to fly a flag.";
-    foot(c, { w, h } as never, "Flags for how they meet", line, g);
-    return line;
+    const u = w / 1080, g = ground(m, 0.965), ink = inkOn(g), wide = m.w >= m.h, cols = wide ? 4 : 3, rows = 12 / cols, pad = 48 * u, gp = 26 * u, fw = (w - pad * 2 - gp * (cols - 1)) / cols, room = h - 150 * u - pad, ch = (room - gp * (rows - 1)) / rows, fh = Math.min(ch, fw * 1.6), top = pad + (room - rows * fh - gp * (rows - 1)) / 2; fill(c, g, w, h);
+    const seen: string[] = [];
+    for (let k = 0; k < 12; k++) {
+      const X = k % cols, Y = (k / cols) | 0, x0 = Math.floor((X * m.w) / cols), x1 = Math.max(x0 + 1, Math.floor(((X + 1) * m.w) / cols)), y0 = Math.floor((Y * m.h) / rows), y1 = Math.max(y0 + 1, Math.floor(((Y + 1) * m.h) / rows)), N = (x1 - x0) * (y1 - y0);
+      const T = m.pal.map((s) => ({ s, n: 0, x: 0, y: 0, xx: 0, yy: 0 })); for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const q = T[m.map[y * m.w + x]], a = (x + 0.5 - x0) / (x1 - x0), b = (y + 0.5 - y0) / (y1 - y0); q.n++; q.x += a; q.y += b; q.xx += a * a; q.yy += b * b; }
+      const L = T.filter((q) => q.n > N * 0.05).map((q) => ({ s: q.s, v: q.n / N, x: q.x / q.n, y: q.y / q.n, r: Math.sqrt(Math.max(0, q.xx / q.n - (q.x / q.n) ** 2 + q.yy / q.n - (q.y / q.n) ** 2)) })).sort((a, b) => b.v - a.v).slice(0, 5), F = L[0]; if (!F) continue;
+      const cv = canvas(fw, fh), f = ctxOf(cv), W = cv.width, H = cv.height, tot = L.reduce((t, q) => t + q.v, 0), sd = (z: "x" | "y") => { const a = L.reduce((t, q) => t + q[z] * q.v, 0) / tot; return Math.sqrt(L.reduce((t, q) => t + q.v * (q[z] - a) ** 2, 0) / tot); }, sx = sd("x"), sy = sd("y"), dot = L.slice(1).find((q) => q.r < 0.27 && q.v < 0.4 && Math.abs(q.x - 0.5) < 0.3 && Math.abs(q.y - 0.5) < 0.3);
+      const box = (q: RGB, x: number, y: number, a: number, b: number) => { f.fillStyle = css(q); f.fillRect(x, y, a, b); }, poly = (q: RGB, ...p: [number, number][]) => { f.fillStyle = css(q); f.beginPath(); p.forEach(([x, y]) => f.lineTo(x * W, y * H)); f.fill(); }; box(F.s.rgb, 0, 0, W, H); let how = "plain";
+      if (L.length === 1) how = "plain";
+      else if (dot) { how = "disc"; const rest = L.filter((q) => q !== F && q !== dot).sort((a, b) => a.y - b.y); let t = 0, d = H; for (const q of rest) { const e = (q.v / tot) * H; if (q.y < 0.5) { box(q.s.rgb, 0, t, W, e); t += e; } else { d -= e; box(q.s.rgb, 0, d, W, e); } } f.fillStyle = css(dot.s.rgb); f.beginPath(); f.arc(lerp(0.3, 0.7, dot.x) * W, (t + d) / 2, Math.min(W * 0.34, (d - t) * 0.42, W * Math.sqrt(dot.v)), 0, 7); f.fill(); }
+      else if (Math.max(sx, sy) < 0.075) { how = "nested"; L.slice(1).forEach((q, i) => { const e = 1 - (i + 1) / L.length; f.fillStyle = css(q.s.rgb); f.beginPath(); f.moveTo(W / 2, H * (0.5 - e / 2)); f.lineTo(W * (0.5 + e / 2), H / 2); f.lineTo(W / 2, H * (0.5 + e / 2)); f.lineTo(W * (0.5 - e / 2), H / 2); f.fill(); }); }
+      else if (sx > sy * 0.6 && sy > sx * 0.6) { how = "slanted"; const down = L.reduce((t, q) => t + q.v * (q.x - 0.5) * (q.y - 0.5), 0) >= 0, z = (q: (typeof L)[0]) => (down ? q.x + q.y : 1 - q.x + q.y); let t = 0; for (const q of [...L].sort((a, b) => z(a) - z(b))) { const p = down ? (v: number): [number, number][] => [[v * 2, 0], [0, v * 2]] : (v: number): [number, number][] => [[1 - v * 2, 0], [1, v * 2]], e = t + q.v / tot, a = p(t), b = p(e); poly(q.s.rgb, a[0], b[0], b[1], a[1]); t = e; } }
+      else { how = sy > sx ? "banded" : "striped"; const v = sy > sx, S = v ? H : W; let t = 0; for (const q of [...L].sort((a, b) => (v ? a.y - b.y : a.x - b.x))) { const e = (q.v / tot) * S; v ? box(q.s.rgb, 0, t, W, e + 1) : box(q.s.rgb, t, 0, e + 1, H); t += e; } }
+      seen.push(how); const x = pad + X * (fw + gp), y = top + Y * (fh + gp);
+      // Cloth: a slow wave shades every column.
+      c.drawImage(cv as CanvasImageSource, x, y, fw, fh); for (let i = 0; i < fw; i++) { const l = Math.cos((i / fw) * 7.5 + X * 1.9 + Y) * (0.3 + (i / fw) * 0.7); c.fillStyle = l > 0 ? `rgba(255,255,255,${l * 0.15})` : `rgba(0,0,0,${-l * 0.15})`; c.fillRect(x + i, y, 1.3, fh); } c.fillStyle = css(ink, 0.75); c.fillRect(x - 5 * u, y - 7 * u, 4 * u, fh + 14 * u);
+    }
+    const of = (k: string) => seen.filter((v) => v === k).length, said = [["banded", "in layers"], ["striped", "side by side"], ["slanted", "on a slant"], ["disc", "around one spot"], ["nested", "all mixed together"], ["plain", "one color"]].map(([k, t]) => ({ n: of(k), t })).filter((q) => q.n).sort((a, b) => b.n - a.n), line = `Of 12 parts, ${said.slice(0, 3).map((q) => `${q.n} ${q.t}`).join(", ")}.`;
+    foot(c, { w, h } as never, "Flags for every part", line, g); return line;
   },
 };
 

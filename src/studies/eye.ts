@@ -1,8 +1,8 @@
 import { chroma, clamp, css, dist, inkOn, lerp, mixLab, pigment, shade, toLab, toRgb, type Lab, type RGB } from "../color.ts";
 import type { Model, Swatch } from "../analyze.ts";
-import { between, fbm, noise, shuffle, smooth } from "../kit.ts";
+import { between, noise, shuffle, smooth } from "../kit.ts";
 import { Paint, vary } from "../paint.ts";
-import { at, canvas, cap, CARD, chain, ctxOf, fill, foot, ground, inside, label, nm, pct, picture, pixels, STRIP, SQUARE, text, touching, uv, type Study } from "../study.ts";
+import { at, canvas, cap, CARD, ctxOf, fill, foot, ground, inside, label, nm, pct, picture, pixels, STRIP, SQUARE, text, touching, uv, type Study } from "../study.ts";
 
 /** Reversed color at flattened light: what the eye tires against. */
 export const reversed = (m: Model) => {
@@ -141,29 +141,21 @@ function touch(m: Model, s: Swatch, r: () => number) {
   const W = m.px?.w ?? m.w, H = m.px?.h ?? m.h; let v = 0, xx = 0, yy = 0, xy = 0, n = 0; for (let i = 0; i < 9000 && n < 500; i++) { const a = r(), b = r(); if (label(m, a, b) !== s.i) continue; const x = a * W, y = b * H, l = (p: number, q: number) => { const c = at(m, x + p, y + q); return (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) / 255; }, gx = l(2, 0) - l(-2, 0), gy = l(0, 2) - l(0, -2); v += Math.min(0.3, Math.hypot(gx, gy)); xx += gx * gx; yy += gy * gy; xy += gx * gy; n++; }
   const t = xx + yy || 1; return { rough: n ? v / n : 0, one: Math.sqrt((xx - yy) ** 2 + 4 * xy * xy) / t, ang: 0.5 * Math.atan2(2 * xy, xx - yy) + 1.5708 };
 }
-type Mat = (X: number, Y: number, k: number, ang: number) => [number, number]; // lightness shift, coverage of gaps
-const MATS: [string, Mat][] = [
-  ["glass", (X, Y) => { const t = (((X / 62) % 1) + 1) % 1; return [Math.sin(t * Math.PI) * 0.1 - 0.05 + (t < 0.05 ? -0.14 : 0) + Math.exp(-(((t - 0.24) / 0.05) ** 2)) * 0.16 + (fbm(X * 0.002, Y * 0.004, 2, 2) - 0.5) * 0.05, 0]; }],
-  ["silk", (X, Y) => [Math.sin(X * 0.017 + Y * 0.011 + fbm(X * 0.004, Y * 0.0022, 4, 3) * 13) * 0.095, 0]],
-  ["wash", (X, Y) => [(fbm(X * 0.006, Y * 0.006, 6, 4) - 0.5) * 0.24 + (noise(X * 0.5, Y * 0.5, 2) - 0.5) * 0.05, 0]],
-  ["felt", (X, Y) => { const a = noise(X * 0.32 + noise(X * 0.05, Y * 0.05, 1) * 9, Y * 0.32, 3), b = noise(X * 0.06, Y * 0.9, 7); return [(a - 0.5) * 0.16 + (b > 0.82 ? 0.08 : 0), 0]; }],
-  ["corduroy", (X, Y, _k, a) => { const q = X * Math.cos(a + 1.57) + Y * Math.sin(a + 1.57), t = (((q / 30) % 1) + 1) % 1; return [Math.sin(t * Math.PI) * 0.19 - 0.13 + (noise(X * 0.4, Y * 0.4, 5) - 0.5) * 0.08, 0]; }],
-  ["knit", (X, Y) => { const cx = (((X / 34) % 1) + 1) % 1, s = Math.abs(cx - 0.5) * 2, t = (((Y / 27 + s * 0.8) % 1) + 1) % 1; return [Math.sin(t * Math.PI) * 0.17 - 0.12 - (s < 0.08 || s > 0.94 ? 0.08 : 0) + (noise(X * 0.3, Y * 0.3, 2) - 0.5) * 0.05, 0]; }],
-  ["straw", (X, Y, _k, a) => { const u = X * Math.cos(a) + Y * Math.sin(a), v = -X * Math.sin(a) + Y * Math.cos(a), n = noise(v * 0.14, u * 0.006, 3); return [(n - 0.5) * 0.4 + (noise(v * 0.5, u * 0.02, 5) - 0.5) * 0.09, 0]; }],
-  ["gravel", (X, Y) => { let d1 = 9, d2 = 9, id = 0, hx = 0; const S = 36, i = Math.floor(X / S), j = Math.floor(Y / S); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const p = i + a + noise((i + a) * 7.3, (j + b) * 3.1, 1), q = j + b + noise((i + a) * 2.9, (j + b) * 8.7, 2), d = Math.hypot(X / S - p, Y / S - q); if (d < d1) { d2 = d1; d1 = d; id = noise((i + a) * 5.5, (j + b) * 6.5, 3); hx = X / S - p + Y / S - q; } else if (d < d2) d2 = d; } const e = d2 - d1; return [(id - 0.5) * 0.22 - hx * 0.14 - (e < 0.1 ? 0.24 * (1 - e / 0.1) : 0), 0]; }],
-];
+/** The largest square of the picture that is nearly all one color. */
+function patch(m: Model, k: number) {
+  const W = m.w + 1, S = new Int32Array(W * (m.h + 1)); for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) S[(y + 1) * W + x + 1] = +(m.map[y * m.w + x] === k) + S[y * W + x + 1] + S[(y + 1) * W + x] - S[y * W + x];
+  const short = Math.min(m.w, m.h), least = Math.max(4, Math.round(short * 0.07)); let best = { x: 0, y: 0, z: least, f: -1 };
+  for (let z = Math.round(short * 0.5); ; z = Math.max(least, Math.floor(z * 0.88))) { for (let y = 0; y + z <= m.h; y++) for (let x = 0; x + z <= m.w; x++) { const f = (S[(y + z) * W + x + z] - S[y * W + x + z] - S[(y + z) * W + x] + S[y * W + x]) / (z * z); if (f > best.f) best = { x, y, z, f }; } if (best.f > 0.86 || z === least) return best; best.f = -1; }
+}
 export const matter: Study = {
-  id: "matter", name: "Made of what it is", group: "Paint", ...STRIP,
-  says: "The image picks the texture. Its smoothest color becomes glass, its roughest gravel, and brushed ones follow their own direction.",
-  strips: (m) => clamp(m.pal.length, 3, 8),
+  id: "matter", name: "Up close", group: "Evidence", ...CARD,
+  says: "Every color where it is at its purest, magnified as far as the number says. The texture is the picture's own, so a smooth sky and a rough field do not look alike.",
   draw(c, m, { w, h, r }) {
-    const n = clamp(m.pal.length, 3, 8), sw = w / n, u = h / 2048, big = [...m.pal].sort((a, b) => b.share * (1 + b.C * 9) - a.share * (1 + a.C * 9)).slice(0, n), T = new Map(big.map((s) => [s.i, touch(m, s, r)])), flat = Math.max(...[...T.values()].map((t) => t.rough)) < 0.02, rank = [...big].sort((a, b) => T.get(a.i)!.rough - T.get(b.i)!.rough), mat = new Map(rank.map((s, i) => [s.i, flat ? 0 : Math.round((i / Math.max(1, rank.length - 1)) * 7)])), ord = chain(m).filter((s) => T.has(s.i)); while (ord.length < n) ord.push(ord[ord.length % big.length]);
-    ord.slice(0, n).forEach((s, k) => {
-      const x0 = Math.round(k * sw), W = Math.round((k + 1) * sw) - x0, t = T.get(s.i)!, [name, f] = MATS[mat.get(s.i)!], prev = ord[(k + n - 1) % n], next = ord[(k + 1) % n], dk = shade(s.rgb, s.L > 0.5 ? -0.32 : 0.22, 0.6);
-      pixels(c, W, h, (x, y) => { const X = (x0 + x) / u, Y = y / u, gx = (x0 + x) / w, line = 0.36 + Math.sin(gx * 7.2 + 0.4) * 0.13, line2 = line + 0.3 + Math.sin(gx * 5 + 2) * 0.05, [d] = f(X, Y, k, t.ang), v = y / h + d * 0.13, a = smooth(line - 0.045, line + 0.045, v), b = smooth(line2 - 0.045, line2 + 0.045, v), l0 = prev.lab, l1 = s.lab, l2 = next.lab, l = mixLab(mixLab(l0, l1, a), l2, b); return toRgb([clamp(l[0] + d), l[1], l[2]]); }, x0, 0);
-      const it = inkOn(prev.rgb), ib = inkOn(next.rgb); text(c, cap(name), x0 + 24 * u, 70 * u, 46 * u, it, { bold: true }); text(c, cap(nm(s)), x0 + 24 * u, h - 82 * u, 32 * u, ib, { bold: true, max: sw - 44 * u }); if (m.px) text(c, `roughness ${(t.rough * 100).toFixed(1)}`, x0 + 24 * u, h - 44 * u, 24 * u, ib, { a: 0.8 }); void dk;
-    });
-    const a = rank[0], b = rank.at(-1)!; return !m.px ? `${big.length} colors, each in a material of its own.` : flat ? "Every color here is perfectly flat, so it is all glass." : `${cap(nm(a))} is the smoothest color here and ${nm(b)} the roughest.`;
+    const u = w / 1080, g = ground(m, 0.965, 0.006), ink = inkOn(g), n = m.pal.length, cols = n > 6 ? 3 : n > 1 ? 2 : 1, rows = Math.ceil(n / cols), M = 48 * u, gp = 24 * u, foots = 150 * u, z = (w - 2 * M - gp * (cols - 1)) / cols, x0 = M, step = (h - foots - M) / rows, zh = Math.min(z * 1.25, step - 50 * u), p = picture(m), kx = p.width / m.w, ky = p.height / m.h; fill(c, g, w, h);
+    const list = m.pal.map((s) => ({ s, q: patch(m, s.i), t: touch(m, s, r).rough }));
+    list.forEach(({ s, q }, i) => { const x = x0 + (i % cols) * (z + gp), y = M + ((i / cols) | 0) * step; c.save(); c.beginPath(); c.roundRect(x, y, z, zh, 10 * u); c.clip(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; { const a = Math.min(1, z / zh), b = Math.min(1, zh / z); c.drawImage(p as CanvasImageSource, (q.x + (q.z * (1 - a)) / 2) * kx, (q.y + (q.z * (1 - b)) / 2) * ky, q.z * a * kx, q.z * b * ky, x, y, z, zh); }; c.restore(); const by = Math.max(1, Math.round(z / (q.z * (w / m.w)))); text(c, cap(nm(s)), x, y + zh + 28 * u, 22 * u, ink, { bold: true, max: z - 50 * u }); text(c, by > 1 ? `${by}x` : "1x", x + z, y + zh + 28 * u, 18 * u, ink, { a: 0.65, align: "right" }); });
+    const by = [...list].sort((a, b) => a.t - b.t), a = by[0], b = by.at(-1)!, line = !m.px ? `${n} colors, each where there is most of it.` : b.t < 0.02 ? "Every color here is flat, however close you look." : n < 2 ? "One color, up close." : `${cap(nm(a.s))} is the smoothest color here and ${nm(b.s)} the roughest.`;
+    foot(c, { w, h } as never, "Up close", line, g); return line;
   },
 };
 
