@@ -2,10 +2,10 @@ import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { Side } from "./Side.tsx";
 import { Stage } from "./Stage.tsx";
 import { Wall } from "./Wall.tsx";
-import { add, cur, note, stage } from "./state.ts";
+import { add, cur, note, stage, track } from "./state.ts";
 
 export function App() {
-  const [drag, setDrag] = createSignal(false); let deep = 0;
+  const [drag, setDrag] = createSignal(false); let deep = 0; track();
   onMount(() => {
     const has = (e: DragEvent) => e.dataTransfer?.types.includes("Files");
     const on: [string, (e: never) => void][] = [

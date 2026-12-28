@@ -1,5 +1,5 @@
 import { gradOf, packLine, packStops } from "./grad.ts";
-import { batch, createMemo, createSignal } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, on } from "solid-js";
 import { analyze, fit, type Model } from "./analyze.ts";
 import { dropWall, know, ask as send } from "./pool.ts";
 import { decode, encode, readSet } from "./share.ts";
@@ -35,7 +35,8 @@ const dark = matchMedia("(prefers-color-scheme: dark)"), [system, setSystem] = c
 export const night = () => asked() ?? system();
 export const setNight = (v: boolean) => { setAsked(v); };
 export const [shut, setShut] = createSignal(innerWidth < 1500);
-export const [big, setBig] = createSignal<"S" | "M" | "L">("M");
+export const [big, setBig] = createSignal<"S" | "M" | "L">("S");
+export const [kind, setKind] = createSignal("All");
 export const [view, setView] = createSignal<"studies" | "themes" | "textures" | "ranking">("studies");
 export const [note, setNote] = createSignal("");
 type Tune = { turn: number; tex?: string; grain: number; set?: Record<string, string> };
@@ -86,4 +87,19 @@ export const link = createMemo(() => { const m = model(), s = stage(); if (!m) r
   const set = s.study.id === "gradient" ? (() => { const g = gradOf(m, s.set, m.seed + s.turn * 7919); return { ...s.set, line: packLine(g.line), stops: packStops(g.stops), a: String(g.angle), ph: String(Math.round(g.phase * 100)) }; })() : s.set; if (set) p.set("k", Object.entries(set).map((e) => e.join(".")).join("_")); const b = brief(); if (s.study.theme && b) p.set("b", packBrief(b)); } return `${location.origin}${BLOG ? HOME : "/s"}?${p}`; });
 export const canLink = /^https?:/.test(location.protocol) && !document.documentElement.hasAttribute("data-artifact") && self === top;
 export { STUDIES };
-void choose(items()[0]).then(() => { const b = unpackBrief(q.get("b")); if (shared && b) setBrief(b); const s = studyBy(q.get("s")); const x = q.get("x")?.split(".").filter((t) => texture(t)).slice(0, 5), l = LAYOUTS.find(([l]) => l === q.get("l")); if (x?.length) setPicks(x); if (l) setLayout(l[0]); if (shared && s) { open(s, q.get("t") ?? undefined, +(q.get("r") ?? 0) || 0); const set = readSet(s, q.get("k")); if (Object.keys(set).length) tune({ set }); } });
+/** Opens the study a link or an address names, with its settings, or closes the one that is open. */
+const enter = (q: URLSearchParams) => { const s = studyBy(q.get("s")), x = q.get("x")?.split(".").filter((t) => texture(t)).slice(0, 5), l = LAYOUTS.find(([l]) => l === q.get("l")); if (x?.length) setPicks(x); if (l) setLayout(l[0]); if (!s) return setStage(); batch(() => { open(s, texture(q.get("t") ?? "") ? q.get("t")! : undefined, +(q.get("r") ?? 0) || 0); const set = readSet(s, q.get("k")); if (Object.keys(set).length) tune({ set }); }); };
+// The address follows the sample, the study and the view, so a refresh changes nothing. A picture of your own never goes in it.
+const [ready, setReady] = createSignal(false); let leaving = false;
+function sync() {
+  const s = stage(), it = cur()!, p = new URLSearchParams(), had = new URLSearchParams(location.search).has("s");
+  if (it.model && it.model === shared) p.set("c", q.get("c")!); else if (!it.own && it !== samples[0]) p.set("p", it.name);
+  if (s) { p.set("s", s.study.id); if (s.turn) p.set("r", String(s.turn)); if (s.tex) p.set("t", s.tex); if (s.picks) p.set("x", s.picks.join(".")); if (s.layout) p.set("l", s.layout); const set = Object.entries(s.set ?? {}); if (set.length) p.set("k", set.map((e) => e.join(".")).join("_")); }
+  if (big() !== "S") p.set("z", big()); if (asked() !== undefined) p.set("d", asked() ? "1" : "0"); if (kind() !== "All") p.set("g", kind());
+  const to = location.pathname + (p.size ? `?${p}` : "") + location.hash;
+  // Opening a study adds a step, so Back closes it. Closing one takes that step back.
+  if (!s && had && history.state?.over) { leaving = true; history.back(); } else if (s && !had) history.pushState({ over: true }, "", to); else if (to !== location.pathname + location.search + location.hash) history.replaceState(history.state, "", to);
+}
+export const track = () => { if (!/^https?:/.test(location.protocol) || self !== top) return; createEffect(on([ready, cur, stage, big, asked, kind], () => { if (ready() && cur()) sync(); })); addEventListener("popstate", () => { if (!leaving) enter(new URLSearchParams(location.search)); leaving = false; sync(); }); };
+{ const z = q.get("z"), g = q.get("g"), d = q.get("d"); if (z === "M" || z === "L") setBig(z); if (g && STUDIES.some((s) => s.group === g)) setKind(g); if (d) setAsked(d === "1"); }
+void choose((!shared && samples.find((s) => s.name === q.get("p"))) || items()[0]).then(() => { const b = unpackBrief(q.get("b")); if (shared && b) setBrief(b); batch(() => { enter(q); setReady(true); }); });

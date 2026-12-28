@@ -7,11 +7,11 @@ import type { Study } from "./study.ts";
 import { reversed, targets } from "./studies/eye.ts";
 import { cap, nm, picture } from "./study.ts";
 import { texture, TEXTURES } from "./textures.ts";
-import { ask, canLink, cur, group, idsFor, link, model, night, open, say, setLayout, setNight, setStage, stage, STUDIES, tune, kept, setKept } from "./state.ts";
+import { ask, canLink, cur, group, idsFor, link, model, night, open, say, setLayout, setNight, setStage, stage, tune, kept, setKept } from "./state.ts";
 import { Pick } from "./Side.tsx";
 import type { Out } from "./pool.ts";
 import { Note } from "./Ranking.tsx";
-import { bad, byRank, canRank, display, groupOf, idOf, order } from "./ranking.ts";
+import { byRank, canRank, idOf, wall } from "./ranking.ts";
 import { RankButton } from "./Wall.tsx";
 import { BLOG, count, CREDIT } from "./blog.ts";
 import { save } from "./save.ts";
@@ -34,7 +34,7 @@ export function Stage() {
     ask({ ...job(), frame: seen(), scale: 0.25 }).then((o) => (full ? o.bmp?.close() : show(o)), () => {});
   }));
   // The arrows follow the wall: OK first, then unranked, then Terrible.
-  const along = createMemo(() => { const l = [...order().flatMap((id) => display(id) ?? []), ...STUDIES.filter((s) => !groupOf(s.id)).map((study) => ({ study, tex: undefined as string | undefined })), ...bad().flatMap((id) => display(id) ?? [])], at = Math.max(l.findIndex((x) => x.study === st().study && x.tex === st().tex), l.findIndex((x) => x.study === st().study && !x.tex && !l.some((y) => y.study === x.study && y.tex === st().tex))); return { l, at }; }), step = (d: number) => { const { l, at } = along(), n = l[(at + d + l.length) % l.length]; open(n.study, n.tex); };
+  const along = createMemo(() => { const l = wall(); return { l, at: l.indexOf(st().study) }; }), step = (d: number) => { const { l, at } = along(), n = l[(at + d + l.length) % l.length]; open(n); };
   const n = () => stripsOf(st().study, model()!, st());
   const ok = (s: string) => { setDid(s); setTimeout(() => setDid((d) => (d === s ? "" : d)), 1300); };
   const file = () => `${cur()!.name}-${st().study.id}${st().tex ? "-" + st().tex : ""}${Object.entries(st().set ?? {}).map(([k, v]) => (st().study.free?.[k] ? "" : "-" + v)).join("")}`.replace(/[^\w-]+/g, "-").toLowerCase();

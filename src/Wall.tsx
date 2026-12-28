@@ -3,12 +3,12 @@ import { size } from "./share.ts";
 import { Survey } from "./Survey.tsx";
 import type { Model } from "./analyze.ts";
 import { Ranking } from "./Ranking.tsx";
-import { bad as terrible, bump, byRank, canRank, groupOf, idOf, order, place, ranks, unrank } from "./ranking.ts";
+import { bad as terrible, bump, canRank, groupOf, idOf, order, place, ranks, unrank, wall as inOrder } from "./ranking.ts";
 import { slide } from "./slide.ts";
 import { Themes } from "./Themes.tsx";
 import type { Study } from "./study.ts";
 import { TEXTURES } from "./textures.ts";
-import { ask, brief, setLayout, setPicks, cur, idsFor, model, open, setView, STUDIES, view, group, night, setNight, kept, big, setBig } from "./state.ts";
+import { ask, brief, setLayout, setPicks, cur, idsFor, model, open, setView, STUDIES, view, group, night, setNight, kept, big, setBig, kind, setKind } from "./state.ts";
 import { Pick } from "./Side.tsx";
 import { THEMES } from "./brief.ts";
 import { BLOG } from "./blog.ts";
@@ -23,12 +23,12 @@ export function justify(ts: Tile[], m: Model, w: number, want: number) {
   if (row.length) flush(true); return out;
 }
 export function Wall() {
-  const [w, setW] = createSignal(1000), [kind, setKind] = createSignal("All");
+  const [w, setW] = createSignal(1000);
   let box!: HTMLDivElement;
   onMount(() => { const ro = new ResizeObserver(() => setW(box.clientWidth)); ro.observe(box); onCleanup(() => ro.disconnect()); });
-  const tiles = createMemo(() => byRank(STUDIES.map((s): Tile => ({ key: s.id, study: s, name: s.name, group: s.group })), (t) => t.key).filter((t) => kind() === "All" || t.group === kind()));
+  const tiles = createMemo(() => inOrder().map((s): Tile => ({ key: s.id, study: s, name: s.name, group: s.group })).filter((t) => kind() === "All" || t.group === kind()));
   const groups = createMemo(() => { const m = new Map<string, number>([["All", STUDIES.length]]); STUDIES.forEach((t) => m.set(t.group, (m.get(t.group) ?? 0) + 1)); return [...m]; });
-  createEffect(on(view, () => setKind("All")));
+  createEffect(on(view, () => setKind("All"), { defer: true }));
   return (
     <main ref={box}>
       <nav>
@@ -36,7 +36,7 @@ export function Wall() {
         <div class="groups"><For each={view() === "studies" ? groups() : []}>{([g, n]) => <button classList={{ on: kind() === g }} onClick={() => setKind(g)}>{g} <em>{n}</em></button>}</For></div>
         <Show when={view() === "studies"}><div class="looks"><Pick name="Size" value={big()} items={[["S", "S"], ["M", "M"], ["L", "L"]]} set={(v) => setBig(v as "S")} /><Show when={STUDIES.some((s) => s.dark)}><Pick name="Background" value={night() ? "dark" : "light"} items={[["light", "Light"], ["dark", "Dark"]]} set={(v) => setNight(v === "dark")} /></Show></div></Show>
       </nav>
-      <Show when={view() === "studies"} fallback={view() === "themes" ? <Themes w={w()} /> : view() === "ranking" ? <Ranking /> : <Survey />}><Grid tiles={tiles()} w={w()} want={{ S: 200, M: 290, L: 440 }[big()] * (w() < 700 ? 0.72 : 1)} /></Show>
+      <Show when={view() === "studies"} fallback={view() === "themes" ? <Themes w={w()} /> : view() === "ranking" ? <Ranking /> : <Survey />}><Grid tiles={tiles()} w={w()} want={(w() < 700 ? { S: 180, M: 230, L: 320 } : { S: 200, M: 290, L: 440 })[big()]} /></Show>
     </main>);
 }
 
@@ -49,7 +49,7 @@ export function Grid(p: { tiles: Tile[]; w: number; want: number }) {
 }
 export function Card(p: { t: Tile; x: number; y: number; w: number; h: number }) {
   const [bad, setBad] = createSignal(false), [ready, setReady] = createSignal(false); let cv!: HTMLCanvasElement, root!: HTMLButtonElement, seen = false, go = () => {};
-  createEffect(on([() => (p.t.study.many ? group() : cur()), brief, () => p.t.study.dark && night(), () => !p.t.picks && kept()[p.t.study.id], () => big() === "L"], () => {
+  createEffect(on([() => (p.t.study.many ? group() : cur()), brief, () => p.t.study.dark && night(), () => !p.t.picks && kept()[p.t.study.id], big], () => {
     setReady(false); setBad(false); let live = true; onCleanup(() => (live = false)); if (!cur()) return;
     go = async () => {
       const s = p.t.study, z = size(s, model()!, kept()[s.id]), scale = Math.min(0.7, (untrack(() => p.h) * Math.min(2, devicePixelRatio)) / z.h);
