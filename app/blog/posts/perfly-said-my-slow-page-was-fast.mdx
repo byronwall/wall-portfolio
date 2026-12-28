@@ -44,12 +44,12 @@ It turns out Chrome already keeps track of this. When you record a trace, it wri
 
 ![The new perfly on the same five steps. Four long green bars between 750 and 2,250 ms, with three worker rows below them](/images/posts/perfly-said-my-slow-page-was-fast/after.webp)
 
-| ms | Real | 0.2.0 | Now |
+| ms | 0.2.0 | Now | Real |
 | --- | --- | --- | --- |
-| Load | 786 | 164 | 958 |
-| Pick plum | 654 | 3.7 | 751 |
-| Blotting paper | 1,035 | 146 | 1,228 |
-| Save | ? | 12.6 | 2,271 |
+| Load | 164 | 958 | 786 |
+| Pick plum | 3.7 | 751 | 654 |
+| Blotting paper | 146 | 1,228 | 1,035 |
+| Save | 12.6 | 2,271 | ? |
 
 Real is without perfly, and I don't have that one for the save. Those are the middle of three runs. perfly makes the page 15 to 22% slower while it records, so use it to find the code and then time your fix without it.
 
