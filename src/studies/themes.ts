@@ -91,7 +91,7 @@ function tree(m: Model): Node {
   return nodes[0];
 }
 export const oneplant: Study = {
-  id: "oneplant", name: "One plant", group: "Themes", theme: "garden", ...CARD,
+  id: "oneplant", dark: true, name: "One plant", group: "Themes", theme: "garden", ...CARD,
   says: "The whole picture as one plant. Each color grows from the color it touches most, with one leaf for each patch.",
   draw(c, m, o) {
     const { w, h, r } = o, u = w / 1080, L = o.look!, P = pulls(m), K = L.keep, night = L.time === "night", g = night ? hush([...m.pal].sort((a, b) => a.L - b.L)[0], 0.2, 0.04) : L.time === "dusk" ? hush([...m.pal].sort((a, b) => b.C - a.C)[0], 0.86, 0.06) : ground(m, 0.955, 0.016), soil = h - 250 * u, T = tree(m), lean = L.air === "wind" ? 0.17 : 0;

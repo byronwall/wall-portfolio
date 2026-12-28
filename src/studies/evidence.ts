@@ -53,7 +53,7 @@ export const palette: Study = {
 };
 
 export const roots: Study = {
-  id: "roots", name: "Roots", group: "Evidence", ...CARD, own: true,
+  id: "roots", dark: true, name: "Roots", group: "Evidence", ...CARD, own: true,
   opts: [{ id: "dots", name: "Roots", items: [["few", "Few"], ["some", "Some"], ["many", "Many"]] }],
   says: "Colors grouped by family and sized by share, each tied to the places where it sits.",
   draw(c, m, { w, h, r, ...o }) {
@@ -191,7 +191,7 @@ export function twins(m: Model) {
 }
 
 export const same: Study = {
-  id: "same", still: true, name: "Same color, two places", group: "Evidence", ...CARD,
+  id: "same", dark: true, still: true, name: "Same color, two places", group: "Evidence", ...CARD,
   says: "Two spots in your picture that look different and are the same. The bar proves it.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g = ground(m, 0.955), t = twins(m);
@@ -231,7 +231,7 @@ export function pulls(m: Model) {
 }
 
 export const loud: Study = {
-  id: "loud", still: true, name: "Loud for its size", group: "Evidence", ...CARD,
+  id: "loud", dark: true, still: true, name: "Loud for its size", group: "Evidence", ...CARD,
   says: "Left: how much of the picture each color covers. Right: how hard it pulls against its surroundings.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g = ground(m, 0.965), P = pulls(m), o = [...m.pal].sort((a, b) => b.L - a.L), y0 = 110 * u, H = h - 270 * u, xl = 48 * u, xr = w - 48 * u, cw = 150 * u;
@@ -259,7 +259,7 @@ export const loud: Study = {
 };
 
 export const terrain: Study = {
-  id: "terrain", still: true, name: "Stacked paper", group: "Made things", ...CARD,
+  id: "terrain", dark: true, still: true, name: "Stacked paper", group: "Made things", ...CARD,
   says: "The largest color is the bottom sheet. Every rarer color is cut out and laid one sheet higher, so the rarest sits on top.",
   draw(c, m, { w, h }) {
     const u = w / 1080, G = clamp(Math.round((480 * m.w) / m.h), 16, 270), gh = Math.max(4, Math.round((G * m.h) / m.w)), bg = ground(m, 0.93, 0.02), n = m.pal.length; fill(c, bg, w, h);
@@ -281,7 +281,7 @@ export const terrain: Study = {
 };
 
 export const cores: Study = {
-  id: "cores", name: "Drill cores", group: "Places", ...STRIP,
+  id: "cores", dark: true, name: "Drill cores", group: "Places", ...STRIP,
   says: "Straight down through the picture at eight points: what lies over what, and how thick.",
   strips: () => 8,
   draw(c, m, { w, h, r }) {
@@ -361,7 +361,7 @@ export const lamps: Study = {
 
 type Node = { rgb: RGB; lab: Lab; s: number; kids?: [Node, Node]; cost: number; x: number; y: number };
 export const oneColor: Study = {
-  id: "one", still: true, name: "Down to one color", group: "Paint", ...CARD,
+  id: "one", dark: true, still: true, name: "Down to one color", group: "Paint", ...CARD,
   says: "The closest colors join first. The last join is the color that never fit in.",
   draw(c, m, { w, h }) {
     const u = w / 760, g = ground(m, 0.955);
@@ -490,7 +490,7 @@ export const domino: Study = {
 };
 
 export const common: Study = {
-  id: "common", still: true, name: "Common ground", group: "Together", many: true, ...CARD,
+  id: "common", dark: true, still: true, name: "Common ground", group: "Together", many: true, ...CARD,
   says: "Two images in gray. Only the colors they share stay lit.",
   draw(c, m, { w, h, all }) {
     const u = w / 1080, a = m, b = all.find((q) => q !== m) ?? m, g = ground(m, 0.965);
@@ -514,7 +514,7 @@ export const common: Study = {
 };
 
 export const guess: Study = {
-  id: "guess", still: true, name: "Guess the picture", group: "Together", ...CARD,
+  id: "guess", dark: true, still: true, name: "Guess the picture", group: "Together", ...CARD, own: true,
   says: "How few blocks of color it takes before you know what this is.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g = ground(m, 0.13, 0.015), cols = 7, rows = Math.max(3, Math.round((cols * m.h) / m.w)), pad = 48 * u, W = w - pad * 2, cw = W / cols, ch = Math.min(cw, (h - 300 * u) / rows), y0 = (h - 190 * u - ch * rows) / 2 + 10 * u;

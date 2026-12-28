@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { lch, css, toRgb, type Lab } from "./color.ts";
-import { footerOf, size, stripsOf } from "./share.ts";
+import { frameSize, size, stripsOf } from "./share.ts";
 import { studyBy } from "./studies/index.ts";
 import { LAYOUTS } from "./studies/survey.ts";
 import type { Study } from "./study.ts";
@@ -19,19 +19,19 @@ import { GradientEditor, PickOne } from "./Gradient.tsx";
 import { zip } from "./zip.ts";
 
 export function Stage() {
-  const [out, setOut] = createSignal<Out>(), [busy, setBusy] = createSignal(false), [err, setErr] = createSignal(""), [did, setDid] = createSignal(""), [guess, setGuess] = createSignal<Lab[]>(), [play, setPlay] = createSignal(false), [feed, setFeed] = createSignal(false), [trying, setTrying] = createSignal(false), [box, setBox] = createSignal({ w: 800, h: 700 }), [mark, setMark] = createSignal(BLOG), [codes, setCodes] = createSignal(true), [near, setNear] = createSignal(false), [past, setPast] = createSignal<Snap[]>([]), [every, setEvery] = createSignal(false);
+  const [out, setOut] = createSignal<Out>(), [busy, setBusy] = createSignal(false), [err, setErr] = createSignal(""), [did, setDid] = createSignal(""), [guess, setGuess] = createSignal<Lab[]>(), [play, setPlay] = createSignal(false), [feed, setFeed] = createSignal(false), [trying, setTrying] = createSignal(false), [box, setBox] = createSignal({ w: 800, h: 700 }), [mark, setMark] = createSignal(BLOG), [codes, setCodes] = createSignal(true), [shown, setShown] = createSignal(false), [near, setNear] = createSignal(false), [past, setPast] = createSignal<Snap[]>([]), [every, setEvery] = createSignal(false);
   const isSurvey = () => st().study.id === "survey";
   let cv!: HTMLCanvasElement, area!: HTMLDivElement;
-  const st = () => stage()!, list = () => codes() && !st().study.own, z = createMemo(() => { const { w, h } = size(st().study, model()!, st()); return { w, h: h + footerOf(w, h, list(), mark()) }; });
+  const st = () => stage()!, framed = () => codes() && !st().study.own, seen = () => shown() && framed(), z = createMemo(() => { const { w, h } = size(st().study, model()!, st()); return seen() ? frameSize(w, h) : { w, h }; });
   onMount(() => { const ro = new ResizeObserver(() => setBox({ w: area.clientWidth - 48, h: area.clientHeight - 48 })); ro.observe(area); const k = (e: KeyboardEvent) => { if (e.key === "Escape") return document.querySelector(":popover-open") ? undefined : play() ? setPlay(false) : near() ? setNear(false) : setStage(); if ((e.target as HTMLElement).matches("input:not([type=checkbox]),select,textarea")) return; if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1); }; addEventListener("keydown", k); document.documentElement.classList.add("staged"); onCleanup(() => { ro.disconnect(); removeEventListener("keydown", k); document.documentElement.classList.remove("staged"); }); });
-  const job = () => ({ study: st().study.id, ids: idsFor(st().study), turn: st().turn, tex: st().tex, grain: st().grain, picks: st().picks, layout: st().layout, set: st().set, night: night(), guess: guess(), foot: true, list: list(), credit: mark() ? CREDIT : undefined });
-  createEffect(on(createMemo(() => st().study), () => { setGuess(); setPlay(false); setFeed(false); setTrying(false); setNear(false); setPast([]); setEvery(false); }));
-  createEffect(on([stage, guess, cur, mark, codes, night, group], () => {
+  const job = () => ({ study: st().study.id, ids: idsFor(st().study), turn: st().turn, tex: st().tex, grain: st().grain, picks: st().picks, layout: st().layout, set: st().set, night: night(), guess: guess(), credit: mark() ? CREDIT : undefined });
+  createEffect(on(createMemo(() => st().study), () => { setGuess(); setPlay(false); setFeed(false); setTrying(false); setNear(false); setPast([]); setEvery(false); setShown(false); }));
+  createEffect(on([stage, guess, cur, () => seen() && mark(), seen, night, group], () => {
     let live = true; onCleanup(() => (live = false)); setErr(""); setBusy(true); const big = z().w > 1400 ? 0.75 : 1;
     // A small one first, so a click answers at once; the full one replaces it.
     const show = (o: Out) => { if (!live) return o.bmp?.close(); cv.width = o.bmp!.width; cv.height = o.bmp!.height; cv.getContext("bitmaprenderer")!.transferFromImageBitmap(o.bmp!); setOut(o); };
-    let full = false; ask({ ...job(), scale: big }).then((o) => { full = true; show(o); if (live) setBusy(false); }, () => live && (setErr("This study could not be drawn for this picture."), setBusy(false)));
-    ask({ ...job(), scale: 0.25 }).then((o) => (full ? o.bmp?.close() : show(o)), () => {});
+    let full = false; ask({ ...job(), frame: seen(), scale: big }).then((o) => { full = true; show(o); if (live) setBusy(false); }, () => live && (setErr("This study could not be drawn for this picture."), setBusy(false)));
+    ask({ ...job(), frame: seen(), scale: 0.25 }).then((o) => (full ? o.bmp?.close() : show(o)), () => {});
   }));
   // The arrows follow the wall: OK first, then unranked, then Terrible.
   const along = createMemo(() => { const l = [...order().flatMap((id) => display(id) ?? []), ...STUDIES.filter((s) => !groupOf(s.id)).map((study) => ({ study, tex: undefined as string | undefined })), ...bad().flatMap((id) => display(id) ?? [])], at = Math.max(l.findIndex((x) => x.study === st().study && x.tex === st().tex), l.findIndex((x) => x.study === st().study && !x.tex && !l.some((y) => y.study === x.study && y.tex === st().tex))); return { l, at }; }), step = (d: number) => { const { l, at } = along(), n = l[(at + d + l.length) % l.length]; open(n.study, n.tex); };
@@ -39,8 +39,7 @@ export function Stage() {
   const ok = (s: string) => { setDid(s); setTimeout(() => setDid((d) => (d === s ? "" : d)), 1300); };
   const file = () => `${cur()!.name}-${st().study.id}${st().tex ? "-" + st().tex : ""}${Object.entries(st().set ?? {}).map(([k, v]) => (st().study.free?.[k] ? "" : "-" + v)).join("")}`.replace(/[^\w-]+/g, "-").toLowerCase();
   const act = async (id: string, f: () => Promise<void | boolean>) => { try { setDid(id + "…"); if ((await f()) === false) setDid(""); else ok(id); } catch (e) { setDid(""); say(e instanceof Error && e.message ? e.message : "That did not work."); } };
-  const shot = () => !!model()!.px && !st().study.many;
-  const png = (as: "png" | "card" | "strips" | "beside") => { if (as !== "strips" || !feed()) count(`color_study_${as}`, st().study.id); return ask({ ...job(), scale: as === "card" ? 0.6 : as === "beside" && z().w > 2400 ? 0.7 : 1, as }); };
+  const png = (as: "png" | "card" | "strips") => { if (as !== "strips" || !feed()) count(`color_study_${as}`, st().study.id); return ask({ ...job(), scale: as === "card" ? 0.6 : 1, frame: as === "png" && framed(), as }); };
   const copyPng = () => act("copy", async () => { await navigator.clipboard.write([new ClipboardItem({ "image/png": png("png").then((o) => o.blobs[0]) })]); });
   const fitted = () => Math.min(box().w / z().w, box().h / z().h), k = () => (near() ? Math.max(1, fitted() * 1.8) : fitted());
   // The point you click stays under the pointer.
@@ -74,8 +73,9 @@ export function Stage() {
           <Show when={st().study.wears}><div class="choice" role="group" aria-label="Finish"><h3>Finish <Show when={wears().length > 8}><button class="more" onClick={() => setEvery(!every())}>{every() ? "Show fewer" : `Show all ${wears().length + 1}`}</button></Show></h3><div class="chips"><Chip name="As drawn" on={!st().tex} how={{ ...st(), tex: undefined }} go={() => change({ tex: undefined })} /><For each={some()}>{(t) => <Chip name={texture(t)!.name} on={st().tex === t} how={{ ...st(), tex: t }} go={() => change({ tex: t })} />}</For></div></div></Show>
           <Show when={!isSurvey() && (st().study.wears || st().tex)}><label class="grain" classList={{ off: !st().tex }}><span>Finish size</span><input type="range" min="0.5" max="2.5" step="0.1" disabled={!st().tex} value={st().grain} onChange={(e) => change({ grain: +e.currentTarget.value })} /></label></Show>
           <Show when={st().study.dark}><Pick name="Background" value={night() ? "dark" : "light"} items={[["light", "Light"], ["dark", "Dark"]]} set={(v) => setNight(v === "dark")} /></Show>
-          <div class="choice"><h3>Under the picture</h3>
-            <Show when={!st().study.own}><label class="mark"><input type="checkbox" checked={codes()} onChange={(e) => setCodes(e.currentTarget.checked)} /> Every color with its code</label></Show>
+          <div class="saved">
+            <Show when={!st().study.own} fallback={<h3>The saved picture</h3>}><Pick name="The saved picture" value={codes() ? "all" : "one"} items={[["all", "Picture, colors, study"], ["one", "Study only"]]} set={(v) => { setCodes(v === "all"); if (v === "one") setShown(false); }} /></Show>
+            <Show when={framed()}><Framed job={job()} on={shown()} go={() => setShown(!shown())} /></Show>
             <label class="mark"><input type="checkbox" checked={mark()} onChange={(e) => setMark(e.currentTarget.checked)} /> A small byroni.us credit</label></div>
           <Show when={!BLOG && !isSurvey()}><button class="try" onClick={() => setTrying(!trying())}>{trying() ? "Hide textures" : st().study.wears ? "Try the other textures" : "Try a texture on this"}<span class="busy" classList={{ on: busy() }}>Drawing…</span></button><Show when={trying()}><div class="chips"><For each={TEXTURES.map((t) => t.id).filter((t) => !st().study.wears?.includes(t))}>{(t) => <Chip name={texture(t)!.name} on={st().tex === t} how={{ ...st(), tex: t }} go={() => tune({ tex: st().tex === t ? undefined : t })} />}</For></div></Show></Show>
           <Show when={canRank()}><div class="judge"><RankButton id={idOf(st().study.id, st().tex)} /><Note id={idOf(st().study.id, st().tex)} /></div></Show>
@@ -85,13 +85,18 @@ export function Stage() {
           <Show when={st().study.id === "memory"}><button class="act main all" onClick={() => { setGuess(); setPlay(!play()); }}>{play() ? "Stop" : guess() ? "Try again" : "Start"}</button></Show>
           <Btn id="png" main go={() => act("png", async () => save(`${file()}.png`, (await png("png")).blobs[0]))}>Save picture</Btn>
           <Btn id="copy" done="Copied" go={copyPng}>Copy picture</Btn>
-          <Show when={shot()}><Btn id="beside" go={() => act("beside", async () => save(`${file()}-beside.png`, (await png("beside")).blobs[0]))}>Save with original</Btn></Show>
           <Show when={canLink && !st().study.many}><Btn id="link" done="Copied" go={() => act("link", () => { count("color_study_link", st().study.id); return navigator.clipboard.writeText(link()); })}>Copy link</Btn></Show>
           <Show when={n()}><Btn id="strips" go={() => act("strips", async () => { const b = (await png("strips")).blobs; return save(`${file()}-strips.zip`, await zip(b.map((blob, i) => ({ name: `${file()}-${String(i + 1).padStart(2, "0")}.png`, blob })))); })}>{`Save ${n()} strips`}</Btn><button class="act" classList={{ on: feed() }} onClick={() => setFeed(!feed())}>See as a post</button></Show>
           <Show when={!BLOG}><Btn id="card" go={() => act("card", async () => save(`${file()}-link-card.png`, (await png("card")).blobs[0]))}>Save link card</Btn></Show>
         </div>
       </aside>
     </div>);
+}
+/** What Save picture will write, small. A click shows it on the stage. */
+function Framed(p: { job: Omit<Parameters<typeof ask>[0], "scale">; on: boolean; go: () => void }) {
+  let cv!: HTMLCanvasElement; const z = () => { const s = size(studyBy(p.job.study)!, model()!, p.job); return frameSize(s.w, s.h); };
+  createEffect(on(() => p.job, (job) => { let live = true; onCleanup(() => (live = false)); void ask({ ...job, frame: true, scale: Math.min(0.5, 620 / z().w) }).then((o) => { if (!live) return o.bmp?.close(); cv.width = o.bmp!.width; cv.height = o.bmp!.height; cv.getContext("bitmaprenderer")!.transferFromImageBitmap(o.bmp!); }, () => {}); }));
+  return <button class="framed" classList={{ on: p.on }} aria-pressed={p.on} onClick={p.go}><canvas ref={cv} style={{ "aspect-ratio": `${z().w} / ${z().h}` }} /><span>{p.on ? "Back to the study" : "See it large"}</span></button>;
 }
 const chips = new Map<string, ImageBitmap>();
 type Snap = { turn: number; set?: Record<string, string>; tex?: string; grain: number };

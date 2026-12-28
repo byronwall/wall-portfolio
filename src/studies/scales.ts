@@ -13,7 +13,7 @@ function main(m: Model, n: number): Swatch[] {
   return hueOrder(o);
 }
 export const scales: Study = {
-  id: "scales", dark: true, name: "Color scales", group: "Use", ...CARD, own: true, still: true,
+  id: "scales", dark: true, name: "Color scales", group: "Use", ...CARD, still: true,
   says: "Every main color of the picture as a full scale, light to dark, with a code for each step. The dot marks the step that is the picture's own color.",
   opts: [{ id: "n", name: "Colors", items: [["8", "Eight"], ["5", "Five"], ["all", "All"]] }, { id: "from", name: "Steps", items: [["built", "Even steps"], ["real", "Real shades only"]] }],
   draw(c, m, o) {

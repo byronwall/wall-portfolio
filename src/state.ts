@@ -30,7 +30,10 @@ export const MOST = 9;
 export const group = createMemo(() => { const l = items(), own = l.filter((i) => i.own), c = chosen()?.filter((id) => l.some((i) => i.id === id)); return c ?? (own.length > 1 ? own.slice(0, MOST) : [...own, ...l.filter((i) => !i.own)].slice(0, 6)).map((i) => i.id); });
 /** Puts a picture in or takes it out. One always stays. */
 export const toggle = (it: Item) => { const g = group(); if (!g.includes(it.id)) return g.length < MOST ? setChosen([...g, it.id]) : say(`${MOST} pictures is the most this study takes.`); if (g.length > 1) setChosen(g.filter((id) => id !== it.id)); };
-export const [night, setNight] = createSignal(false);
+const dark = matchMedia("(prefers-color-scheme: dark)"), [system, setSystem] = createSignal(dark.matches), [asked, setAsked] = createSignal<boolean>(); dark.addEventListener("change", (e) => { setSystem(e.matches); setAsked(); });
+/** Whether studies are drawn on a dark ground: like the page, until you choose. */
+export const night = () => asked() ?? system();
+export const setNight = (v: boolean) => { setAsked(v); };
 export const [shut, setShut] = createSignal(innerWidth < 1500);
 export const [big, setBig] = createSignal<"S" | "M" | "L">("M");
 export const [view, setView] = createSignal<"studies" | "themes" | "textures" | "ranking">("studies");
@@ -80,7 +83,7 @@ export const idsFor = (s: Study) => (s.many ? group() : cur() ? [cur()!.id] : []
 const HOME = "/tools/color-studies";
 export const open = (study: Study, t?: string, turn = 0) => setStage({ study, turn, grain: 1, ...(kept()[study.id] as Tune | undefined ?? {}), ...(t ? { tex: t } : {}), ...(study.id === "survey" ? { picks: picks().length ? picks() : undefined, layout: layout() } : {}) });
 export const link = createMemo(() => { const m = model(), s = stage(); if (!m) return ""; const p = new URLSearchParams({ c: encode(m) }); if (s) { p.set("s", s.study.id); if (s.turn) p.set("r", String(s.turn)); if (s.tex) p.set("t", s.tex); if (s.picks) p.set("x", s.picks.join(".")); if (s.layout) p.set("l", s.layout); // A link holds no picture, so a gradient carries the stops it found.
-  const set = s.study.id === "gradient" ? (() => { const g = gradOf(m, s.set, m.seed + s.turn * 7919); return { ...s.set, line: packLine(g.line), stops: packStops(g.stops), a: String(g.angle) }; })() : s.set; if (set) p.set("k", Object.entries(set).map((e) => e.join(".")).join("_")); const b = brief(); if (s.study.theme && b) p.set("b", packBrief(b)); } return `${location.origin}${BLOG ? HOME : "/s"}?${p}`; });
+  const set = s.study.id === "gradient" ? (() => { const g = gradOf(m, s.set, m.seed + s.turn * 7919); return { ...s.set, line: packLine(g.line), stops: packStops(g.stops), a: String(g.angle), ph: String(Math.round(g.phase * 100)) }; })() : s.set; if (set) p.set("k", Object.entries(set).map((e) => e.join(".")).join("_")); const b = brief(); if (s.study.theme && b) p.set("b", packBrief(b)); } return `${location.origin}${BLOG ? HOME : "/s"}?${p}`; });
 export const canLink = /^https?:/.test(location.protocol) && !document.documentElement.hasAttribute("data-artifact") && self === top;
 export { STUDIES };
 void choose(items()[0]).then(() => { const b = unpackBrief(q.get("b")); if (shared && b) setBrief(b); const s = studyBy(q.get("s")); const x = q.get("x")?.split(".").filter((t) => texture(t)).slice(0, 5), l = LAYOUTS.find(([l]) => l === q.get("l")); if (x?.length) setPicks(x); if (l) setLayout(l[0]); if (shared && s) { open(s, q.get("t") ?? undefined, +(q.get("r") ?? 0) || 0); const set = readSet(s, q.get("k")); if (Object.keys(set).length) tune({ set }); } });

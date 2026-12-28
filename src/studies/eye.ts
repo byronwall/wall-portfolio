@@ -27,7 +27,7 @@ export const stare: Study = {
 };
 
 export const blur: Study = {
-  id: "blur", still: true, name: "Color is a blur", group: "Your eye", ...CARD,
+  id: "blur", dark: true, still: true, name: "Color is a blur", group: "Your eye", ...CARD,
   says: "Sharp gray plus a rough smear of color makes a picture that looks perfect. The eye reads detail from light.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g = ground(m, 0.13, 0.012); fill(c, g, w, h);
@@ -118,7 +118,7 @@ export function route(m: Model, a: [number, number], b: [number, number]) {
 export const farPair = (m: Model): [Swatch, Swatch] => { let b: [Swatch, Swatch] = [m.pal[0], m.pal[1] ?? m.pal[0]], v = 0; for (const p of m.pal) for (const q of m.pal) if (p.i < q.i && p.share > 0.006 && q.share > 0.006) { const d = dist(p.lab, q.lab); if (d > v) { v = d; b = [p, q]; } } return b; };
 const seat = (m: Model, s: Swatch): [number, number] => { const b = m.blobs.find((q) => q.c === s.i)!; let o: [number, number] = [b.x / m.w, b.y / m.h], d = 9; for (let i = 0; i < 4000; i++) { const x = (i * 0.618034) % 1, y = (i * 0.7548777) % 1; if (label(m, x, y) === s.i) { const q = Math.hypot(x - b.x / m.w, y - b.y / m.h); if (q < d) { d = q; o = [x, y]; } } } return o; };
 export const across: Study = {
-  id: "across", still: true, name: "Smoothest way across", group: "Evidence", ...CARD,
+  id: "across", dark: true, still: true, name: "Smoothest way across", group: "Evidence", ...CARD,
   says: "The gentlest route between the two most unlike colors, pulled straight below. The ring marks the jump no route avoids.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g = ground(m, 0.13, 0.014), [A, B] = farPair(m), R = route(m, seat(m, A), seat(m, B)), b = inside(m, 0, 0, w, h * 0.66); b.y = 0; fill(c, g, w, h); c.drawImage(picture(m) as CanvasImageSource, b.x, b.y, b.w, b.h);
@@ -136,7 +136,7 @@ export const across: Study = {
 const CVD: [string, number[]][] = [["Red-weak eye", [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998]], ["Green-weak eye", [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.01182, 0.04294, 0.968881]], ["Blue-weak eye", [1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.3039]]];
 const see = (c: RGB, k: number): RGB => { const l = c.map((v) => (v / 255) ** 2.2), M = CVD[k][1]; return [0, 1, 2].map((i) => 255 * clamp(M[i * 3] * l[0] + M[i * 3 + 1] * l[1] + M[i * 3 + 2] * l[2]) ** (1 / 2.2)) as RGB; };
 export const plate: Study = {
-  id: "plate", name: "Who can't tell", group: "Your eye", ...CARD,
+  id: "plate", dark: true, name: "Who can't tell", group: "Your eye", ...CARD,
   says: "Two colors from your picture that some eyes cannot separate. The shape is there, then it is gone.",
   draw(c, m, { w, h, r }) {
     const u = w / 1080, g = ground(m, 0.955), hue1 = (l: Lab, q: Lab) => Math.hypot(l[1] - q[1], l[2] - q[2]); fill(c, g, w, h); let best = { a: m.pal[0], b: m.pal[1] ?? m.pal[0], k: 1, s: -9 };
@@ -206,7 +206,7 @@ export function targets(m: Model): Swatch[] {
   const o: Swatch[] = []; for (const s of [...m.pal].sort((a, b) => b.share ** 0.5 * (1 + 4 * b.C) - a.share ** 0.5 * (1 + 4 * a.C))) if (o.length < 5 && o.every((q) => dist(q.lab, s.lab) > 0.09)) o.push(s); return o;
 }
 export const memory: Study = {
-  id: "memory", still: true, name: "From memory", group: "Your eye", ...CARD,
+  id: "memory", dark: true, still: true, name: "From memory", group: "Your eye", ...CARD,
   says: "Look for eight seconds, then set the colors from memory. Most people remember them brighter than they were.",
   draw(c, m, { w, h, guess }) {
     const u = w / 1080, T = targets(m), g = ground(m, 0.955), ink = inkOn(g); fill(c, g, w, h);

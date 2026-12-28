@@ -1,9 +1,9 @@
-import { build, type Model } from "./analyze.ts";
+import { build, type Model, type Swatch } from "./analyze.ts";
 import { look, type Brief, type Look } from "./brief.ts";
 import { css, dist, inkOn, toLab, type RGB } from "./color.ts";
 import { rng } from "./kit.ts";
 import type { Ctx } from "./paint.ts";
-import { canvas, ctxOf, fill, FONT, ground, inside, pct, picture, setNight, text, wordsLast, type Pick5, type Study } from "./study.ts";
+import { canvas, ctxOf, fill, FONT, ground, pct, picture, setNight, text, wordsLast, type Pick5, type Study } from "./study.ts";
 import { applyTexture, texture } from "./textures.ts";
 
 const SIDE = 40;
@@ -53,24 +53,32 @@ export function render({ study, m, all, turn, scale, guess, tex, grain, picks, l
   return { cv, line };
 }
 
-/** The study beside the picture it came from. */
-export function beside(m: Model, art: ReturnType<typeof canvas>) {
-  const H = art.height, d = ctxOf(art).getImageData(2, 2, 1, 1).data, g: RGB = [d[0], d[1], d[2]], pad = H * 0.036, W = Math.round(Math.max(H * 0.5, Math.min(H * 0.8, ((H - 2 * pad) * m.w) / m.h + 2 * pad))), cv = canvas(W + art.width, H), c = ctxOf(cv); fill(c, g, W + art.width, H);
-  const b = inside(m, pad, pad, W - pad * 1.4, H - 2 * pad); c.imageSmoothingQuality = "high"; c.drawImage(picture(m) as CanvasImageSource, b.x, b.y, b.w, b.h); c.drawImage(art as CanvasImageSource, W, 0); return cv;
-}
-const unit = (w: number, h: number) => Math.min(w / 1080, (1.45 * h) / 1350);
-/** How much taller a picture gets with its color row and credit. */
-export const footerOf = (w: number, h: number, list = true, credit = true) => Math.round((list ? 196 : credit ? 52 : 0) * unit(w, h));
-/** The same footer under every shared picture: every color with its hex code, and the credit. A study that lists its own colors gets only the credit. */
-export function withColors(m: Model, art: ReturnType<typeof canvas>, credit?: string, list = true) {
-  if (!list && !credit) return art;
-  const w = art.width, h = art.height, u = unit(w, h), cv = canvas(w, h + footerOf(w, h, list, !!credit)), c = ctxOf(cv), a = ctxOf(art), at = (x: number, y: number) => { const d = a.getImageData(Math.round(x), Math.round(y), 1, 1).data; return [d[0], d[1], d[2]] as RGB; };
-  // A plain ground runs on into the footer. A picture that fills its frame gets a ground of its own.
-  const low = [0.01, 0.3, 0.6, 0.99].map((x) => at(x * (w - 1), h - 3)), g = low.every((q) => dist(toLab(...q), toLab(...low[0])) < 0.03) ? low[0] : ground(m, 0.965, 0.006), ink = inkOn(g), P = list ? m.pal : [], M = 48 * u, gp = 8 * u, cw = (w - 2 * M + gp) / Math.max(P.length, 6);
-  fill(c, g, w, cv.height); c.drawImage(art as CanvasImageSource, 0, 0);
-  P.forEach((s, i) => { const x = M + i * cw, y = h + 18 * u; c.fillStyle = css(s.rgb); c.fillRect(x, y, cw - gp, 72 * u); if (dist(s.lab, toLab(...g)) < 0.06) { c.strokeStyle = css(ink, 0.25); c.lineWidth = 1.5 * u; c.strokeRect(x, y, cw - gp, 72 * u); } text(c, s.hex, x, y + 100 * u, 23 * u, ink, { bold: true, max: cw - gp }); text(c, pct(s.share), x, y + 124 * u, 17 * u, ink, { a: 0.65 }); });
-  if (credit) text(c, credit, w - M, cv.height - 16 * u, 16 * u, ink, { a: 0.6, align: "right" });
+/** Wide pictures get the source above them, so the study keeps its size on a phone. Everything else gets it on the left. */
+const wide = (w: number, h: number) => w / h > 1.5;
+export function frameSize(w: number, h: number) { return wide(w, h) ? { w, h: Math.round(h + w * 0.2) } : { w: Math.round(w + Math.max(w, h * 0.8) * 0.36), h }; }
+/** What gets shared, read in order: the picture, its colors, then what the study found in them. */
+export function frame(all: Model[], art: ReturnType<typeof canvas>, study: Study, line: string, credit?: string) {
+  const m = all[0], w = art.width, h = art.height, top = wide(w, h), z = frameSize(w, h), cv = canvas(z.w, z.h), c = ctxOf(cv), a = ctxOf(art), n = m.pal.length, at = (x: number, y: number) => { const d = a.getImageData(Math.round(x), Math.round(y), 1, 1).data; return [d[0], d[1], d[2]] as RGB; };
+  // A study on plain ground runs on into the frame. One that fills its box gets a ground of its own.
+  const edge = top ? [0.01, 0.3, 0.6, 0.99].map((x) => at(x * (w - 1), 2)) : [0.01, 0.3, 0.6, 0.99].map((y) => at(2, y * (h - 1))), g = edge.every((q) => dist(toLab(...q), toLab(...edge[0])) < 0.03) ? edge[0] : ground(m, 0.965, 0.006), ink = inkOn(g);
+  fill(c, g, z.w, z.h); c.imageSmoothingQuality = "high"; const pic = (x: number, y: number, W: number, H: number) => { const cols = Math.ceil(Math.sqrt(all.length)), rows = Math.ceil(all.length / cols), gap = all.length > 1 ? W * 0.03 : 0, cw = (W - gap * (cols - 1)) / cols, ch = (H - gap * (rows - 1)) / rows; let R = 0, B = 0; all.forEach((q, i) => { const k = Math.min(cw / q.w, ch / q.h), X = (i % cols) * (cw + gap), Y = ((i / cols) | 0) * (ch + gap); c.drawImage(picture(q) as CanvasImageSource, x + X, y + Y, q.w * k, q.h * k); R = Math.max(R, X + q.w * k); B = Math.max(B, Y + q.h * k); }); return { w: R, h: B }; };
+  const chip = (s: Swatch, x: number, y: number, W: number, H: number, u: number) => { c.fillStyle = css(s.rgb); c.beginPath(); c.roundRect(x, y, W, H, 5 * u); c.fill(); if (dist(s.lab, toLab(...g)) < 0.06) { c.strokeStyle = css(ink, 0.3); c.lineWidth = 1.5 * u; c.stroke(); } };
+  if (top) {
+    const u = w / 1600, H = z.h - h, M = 32 * u, b = pic(M, M, 420 * u, H - 2 * M), x = M + b.w + 36 * u, W = w - M - x, cols = n > 6 ? Math.ceil(n / 2) : n, rows = Math.ceil(n / cols), cw = (W + 14 * u) / cols, y0 = M + 82 * u, rh = (H - M - y0 + 12 * u) / rows;
+    c.drawImage(art as CanvasImageSource, 0, H); text(c, study.name, x, M + 32 * u, 40 * u, ink, { bold: true }); text(c, line, x, M + 64 * u, 23 * u, ink, { a: 0.7, max: W - (credit ? 200 * u : 0) }); if (credit) text(c, credit, w - M, M + 64 * u, 19 * u, ink, { a: 0.6, align: "right" });
+    m.pal.forEach((s, i) => { const X = x + (i % cols) * cw, Y = y0 + ((i / cols) | 0) * rh, bh = rh - 12 * u - 30 * u; chip(s, X, Y, cw - 14 * u, bh, u); text(c, s.hex, X, Y + bh + 24 * u, 24 * u, ink, { bold: true, max: (cw - 14 * u) * 0.68 }); text(c, pct(s.share), X + cw - 14 * u, Y + bh + 24 * u, 18 * u, ink, { a: 0.65, align: "right" }); });
+    return cv;
+  }
+  const P = z.w - w, u = P / 390, M = 28 * u, W = P - M, b = pic(M, M, W - M * 0.4, h * 0.36), y0 = M + b.h + 26 * u, name = study.strips || study.w === study.h, end = h - M - (credit ? 40 * u : 0) - (name ? 56 * u : 0), rh = Math.min(84 * u, (end - y0) / n), RW = W - M * 0.4; c.drawImage(art as CanvasImageSource, P, 0);
+  m.pal.forEach((s, i) => { const y = y0 + i * rh, bh = Math.min(rh - 10 * u, 62 * u), f = Math.min(32 * u, bh * 0.68); chip(s, M, y, 84 * u, bh, u); text(c, s.hex, M + 100 * u, y + bh / 2 + f * 0.35, f, ink, { bold: true }); text(c, pct(s.share), M + RW, y + bh / 2 + f * 0.32, f * 0.78, ink, { a: 0.65, align: "right" }); });
+  if (name) text(c, study.name, M, h - M - (credit ? 36 * u : 0), 32 * u, ink, { bold: true, max: RW });
+  if (credit) text(c, credit, M, h - M, 21 * u, ink, { a: 0.6 });
   return cv;
+}
+/** Only the credit, for a study saved without the frame. */
+export function signed(m: Model, art: ReturnType<typeof canvas>, credit?: string) {
+  if (!credit) return art; const w = art.width, h = art.height, u = Math.min(w / 1080, (1.45 * h) / 1350), cv = canvas(w, Math.round(h + 52 * u)), c = ctxOf(cv), d = ctxOf(art).getImageData(2, h - 3, 1, 1).data, e = ctxOf(art).getImageData(w >> 1, h - 3, 1, 1).data, g: RGB = dist(toLab(d[0], d[1], d[2]), toLab(e[0], e[1], e[2])) < 0.03 ? [d[0], d[1], d[2]] : ground(m, 0.965, 0.006);
+  fill(c, g, w, cv.height); c.drawImage(art as CanvasImageSource, 0, 0); text(c, credit, w - 48 * u, cv.height - 16 * u, 16 * u, inkOn(g), { a: 0.6, align: "right" }); return cv;
 }
 function wrap(c: Ctx, s: string, max: number) {
   const o = [""]; for (const w of s.split(" ")) { const t = o.at(-1) ? `${o.at(-1)} ${w}` : w; if (c.measureText(t).width > max && o.at(-1)) o.push(w); else o[o.length - 1] = t; } return o;

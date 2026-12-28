@@ -19,9 +19,12 @@ const ORDER = "gradients gradient spill shadesin scales stack fan comb tracks ki
 const rank = (s: Study) => (ORDER.indexOf(s.id) + 100) % 100;
 /** Not Terrible, but Byron found no use for it in the 28 December review. */
 const RETIRED = ["one"];
+/** Waiting for a section of their own, for work on several pictures at once. */
+const ASIDE = ["spill"];
+export const aside = all.filter((s) => ASIDE.includes(s.id));
 /** The blog version leaves out these and everything ranked Terrible. */
-const kept = (s: Study): Study[] => { if (!BLOG) return [s]; if (lineup.bad.includes(s.id) || RETIRED.includes(s.id)) return []; return [s.wears ? { ...s, wears: s.wears.filter((t) => !lineup.bad.includes(`${s.id}-${t}`)) } : s]; };
+const kept = (s: Study): Study[] => { if (ASIDE.includes(s.id)) return []; if (!BLOG) return [s]; if (lineup.bad.includes(s.id) || RETIRED.includes(s.id)) return []; return [s.wears ? { ...s, wears: s.wears.filter((t) => !lineup.bad.includes(`${s.id}-${t}`)) } : s]; };
 export const STUDIES: Study[] = all.sort((a, b) => rank(a) - rank(b)).flatMap(kept);
 /** The image itself, so a texture can go straight on it. */
 export const PICTURE: Study = { id: "picture", name: "The picture", says: "Your picture, made of something else.", group: "Paint", w: 1080, h: 1080, fit: true, draw(c, m, { w, h }) { c.imageSmoothingEnabled = true; c.drawImage(picture(m) as CanvasImageSource, 0, 0, w, h); return m.name === "shared palette" ? "The colors of a picture, and where they sat." : "Your picture, made of something else."; } };
-export const studyBy = (id: string | null) => [...STUDIES, PICTURE].find((s) => s.id === id);
+export const studyBy = (id: string | null) => [...STUDIES, ...aside, PICTURE].find((s) => s.id === id);

@@ -80,6 +80,7 @@ export function inside(m: Model, x: number, y: number, w: number, h: number) {
 let night = false;
 /** Turns light grounds dark until the next call. */
 export const setNight = (v: boolean) => { night = v; };
+export const isNight = () => night;
 /** The ground is mixed from the image: its average hue, nearly neutral. */
 export function ground(m: Model, L = 0.955, C = 0.012): RGB {
   if (night && L > 0.8) { L = 0.2 + (0.965 - L) * 0.6; C *= 1.6; }

@@ -18,7 +18,7 @@ export function shades(m: Model, k: number): RGB[][] {
   return got.map((all) => { const g = all.sort((a, b) => a.d - b.d).slice(0, Math.max(1, Math.ceil(all.length * 0.85))); g.sort((a, b) => b.L - a.L); const n = Math.max(1, Math.min(k, g.length)); return Array.from({ length: n }, (_, i) => { const s = g.slice(((i * g.length) / n) | 0, Math.max((((i + 1) * g.length) / n) | 0, (((i * g.length) / n) | 0) + 1)); return [0, 1, 2].map((q) => s.reduce((t, e) => t + e.c[q], 0) / s.length) as RGB; }); });
 }
 export const shadesin: Study = {
-  id: "shadesin", dark: true, name: "Color breakdown", group: "Evidence", ...CARD, own: true, still: true,
+  id: "shadesin", dark: true, name: "Color breakdown", group: "Evidence", ...CARD, still: true,
   says: "Each column is a family of colors, as wide as its part of the picture. Inside each block are that color's real shades, from light to dark.",
   draw(c, m, o) {
     const { w, h } = o, u = w / 1080, bg = ground(m), ink = inkOn(bg), n = m.pal.length, cols = n > 4 ? 3 : 2, rows = Math.ceil(n / cols), rh = 62 * u, yb = h - 150 * u - rows * rh, H = yb - 26 * u, sh = shades(m, 14); fill(c, bg, w, h);

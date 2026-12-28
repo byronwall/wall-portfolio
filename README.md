@@ -1,6 +1,6 @@
 # Color studies
 
-Drop in a picture and see what its colors are doing, not only which ones are there. 56 studies, 58 textures, 6 themes, and a texture survey puts up to five on one surface.
+Drop in a picture and see what its colors are doing, not only which ones are there. 55 studies, 58 textures, 6 themes, and a texture survey puts up to five on one surface.
 
 ```bash
 pnpm install
@@ -11,7 +11,7 @@ pnpm check:draw     # draws everything on every sample and on awkward inputs
 
 ## What to try
 
-- **Your own photos.** Drop three to ten at once. Spilled out draws all of them side by side.
+- **Your own photos.** Drop three to ten at once. Domino rail and Common ground use all of them.
 - **Two pictures of one place** at different hours. Common ground shows which colors stayed.
 - **A picture with one small bright thing.** Loud for its size and Take one away show how much work it does.
 - **A gray or foggy picture.** Blotting paper and Take one away find the color inside it.
@@ -42,9 +42,11 @@ In the app, Themes has the same instructions behind Copy agent prompt, and Edit 
 - `src/share.ts` packs the palette and a 40-cell map into a link of about 900 characters. The picture is never in the link.
 - `tools/` renders the same studies in Node: `shot.ts` for one study, `textures.ts` for a texture sheet, `serve.ts` for link previews.
 
+Spilled out, which draws several pictures at once, is set aside in `src/studies/index.ts` until there is a section for that kind of study.
+
 Seven of the sample pictures in `public/samples` were painted by `tools/samples.ts`. The other six are public-domain pictures from Wikimedia Commons, credited in `tools/blog.ts`. `public/thumbs` holds a 180-pixel copy of each.
 
-Every saved or copied picture gets the same footer, `withColors` in `src/share.ts`: every color with its hex code and share. Studies that already show the codes leave it out.
+Every saved or copied picture gets the same frame, `frame` in `src/share.ts`: the source picture, then its colors with their codes, then the study. They go on the left, or above a study that is already wide. Studies that show the source themselves (`own`) are saved as they are.
 
 ## The version on the blog
 

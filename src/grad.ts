@@ -42,12 +42,12 @@ export function lines(m: Model, seed: number): Line[] {
 export const packLine = (l: Line) => l.map((v) => Math.round(clamp(v) * 1000)).join("-");
 export const packStops = (s: Stop[]) => s.map((q) => `${hex(q.c).slice(1)}:${q.at}`).join("~");
 /** Settings beyond the listed options, with what each may hold. */
-export const FREE: Record<string, RegExp> = { line: /^\d{1,4}(-\d{1,4}){3}$/, stops: /^[0-9a-f]{6}:\d{1,3}(~[0-9a-f]{6}:\d{1,3}){1,11}$/, a: /^\d{1,3}$/, bend: /^\d{1,3}$/, grain: /^\d{1,3}$/ };
+export const FREE: Record<string, RegExp> = { line: /^\d{1,4}(-\d{1,4}){3}$/, stops: /^[0-9a-f]{6}:\d{1,3}(~[0-9a-f]{6}:\d{1,3}){1,11}$/, a: /^\d{1,3}$/, bend: /^\d{1,3}$/, ph: /^\d{1,3}$/, grain: /^\d{1,3}$/ };
 /** The gradient the settings describe. Anything not set comes from the picture. */
 export function gradOf(m: Model, set: Record<string, string> | undefined, seed: number, k = 0): Grad {
   const s = set ?? {}, line = s.line ? (s.line.split("-").map((v) => +v / 1000) as Line) : lines(m, seed)[k], num = (id: string, or: number, top = 100) => (s[id] ? clamp(+s[id], 0, top) : or);
   const stops = s.stops ? s.stops.split("~").map((q) => { const [c, a] = q.split(":"); return { c: hexRgb(c), at: clamp(+a, 0, 100) }; }).sort((a, b) => a.at - b.at) : stopsOn(m, line, +(s.n ?? 5));
-  return { line, stops, angle: num("a", angleOf(m, line), 359), shape: s.shape ?? "folds", bend: num("bend", 50), grain: num("grain", 25), phase: Math.round((((seed + k * 131) % 997) / 997) * 100) / 100 };
+  return { line, stops, angle: num("a", angleOf(m, line), 359), shape: s.shape ?? "folds", bend: num("bend", 50), grain: num("grain", 25), phase: num("ph", Math.round((((seed + k * 131) % 997) / 997) * 100)) / 100 };
 }
 /** The color at 0-100. */
 export function colorAt(stops: Stop[], v: number): RGB { const j = stops.findIndex((s) => s.at >= v); if (j <= 0) return stops[j < 0 ? stops.length - 1 : 0].c; const a = stops[j - 1], b = stops[j]; return b.at === a.at ? b.c : toRgb(mixLab(toLab(...a.c), toLab(...b.c), (v - a.at) / (b.at - a.at))); }

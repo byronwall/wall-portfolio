@@ -2,9 +2,11 @@ import { chroma, clamp, css, dist, hue, inkOn, lerp, mixLab, pigment, shade, toL
 import type { Blob, Model, Swatch } from "../analyze.ts";
 import { between, fbm, noise, pick, rng, shuffle, smooth } from "../kit.ts";
 import type { Ctx } from "../paint.ts";
-import { at, canvas, cap, CARD, chain, ctxOf, darker, fill, foot, ground, label, nm, pct, pixels, chose, STRIP, SQUARE, text, touching, uv, type Study } from "../study.ts";
+import { at, canvas, cap, CARD, chain, ctxOf, darker, fill, foot, ground, label, nm, pct, pixels, chose, isNight, STRIP, SQUARE, text, touching, uv, type Study } from "../study.ts";
 
 const mul = (a: RGB, b: RGB, t: number): RGB => [a[0] * lerp(1, b[0] / 255, t), a[1] * lerp(1, b[1] / 255, t), a[2] * lerp(1, b[2] / 255, t)];
+/** On dark paper the paint is opaque: it covers instead of tinting. */
+const lay = (a: RGB, b: RGB, t: number): RGB => { if (!isNight()) return mul(a, b, t); const k = clamp(t); return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)]; };
 const paper = (x: number, y: number, s = 0) => (noise(x * 0.8, y * 0.8, s) - 0.5) * 5 + (fbm(x * 0.05, y * 0.05, s + 2, 2) - 0.5) * 6;
 
 /** One color's biggest region as a soft mask, sampled -1..1 around its own center. */
@@ -33,7 +35,7 @@ function sail(own: Int8Array, CW: number, CH: number, low: number, a: number, b:
 }
 
 export const islands: Study = {
-  id: "islands", name: "Island chart", group: "Places", ...CARD,
+  id: "islands", dark: true, name: "Island chart", group: "Places", ...CARD,
   says: "Each color is an island with the outline of its real shape in the image. Ferries run between colors that touch, round the other islands.",
   draw(c, m, { w, h, r }) {
     const u = w / 1080, base = ground(m, 0.965, 0.008), n = Math.min(11, m.pal.length), H = h - 130 * u;
@@ -42,7 +44,7 @@ export const islands: Study = {
       for (const b of is) if (a !== b) { const dx = b.x - a.x || 1, dy = b.y - a.y, d = Math.hypot(dx, dy), want = (a.R + b.R) * 0.68 + 22 * u; if (d < want) { const k = ((want - d) / d) * 0.24; a.x -= dx * k; a.y -= dy * k; b.x += dx * k; b.y += dy * k; } }
       const e = a.R * 0.62 + 24 * u; a.x = clamp(a.x, Math.min(e, w / 2), Math.max(w - e, w / 2)); a.y = clamp(a.y, Math.min(e, H / 2), Math.max(H - e, H / 2));
     }
-    const sea = toRgb([0.9, m.pal[0].lab[1] * 0.15, -0.018]);
+    const sea = toRgb(isNight() ? [0.36, m.pal[0].lab[1] * 0.2, -0.03] : [0.9, m.pal[0].lab[1] * 0.15, -0.018]);
     // Pigment: soft coast, dark dried edge, grains in the paper, and bleeding where two islands come close
     const CW = Math.ceil(w / 4), CH = Math.ceil(h / 4), own = new Int8Array(CW * CH).fill(-1);
     pixels(c, w, h, (x, y) => {
@@ -54,9 +56,9 @@ export const islands: Study = {
         const v = q.f.at(a + wx * 0.45, b + wy * 0.45); if (v > near) { two = near; near = v; who = i; } else two = Math.max(two, v);
       });
       // One color to a place: where two islands meet, a channel stays open between them.
-      if (who >= 0) { const e = near + (noise(X * 0.09, Y * 0.09, 2) - 0.5) * 0.09, cov = smooth(0.24, 0.34, e) * (two > 0.12 ? smooth(0.05, 0.14, near - two) : 1); if (cov > 0) { const rim = Math.exp(-(((e - 0.35) / 0.055) ** 2)); p = mul(p, is[who].s.rgb, cov * clamp(0.62 + pool * 0.38 + rim * 0.3 + (gr - 0.5) * 0.2 + near * 0.12, 0, 1.08)); if (cov > 0.6 && !(x % 4) && !(y % 4)) own[(y / 4) * CW + x / 4] = who; } }
+      if (who >= 0) { const e = near + (noise(X * 0.09, Y * 0.09, 2) - 0.5) * 0.09, cov = smooth(0.24, 0.34, e) * (two > 0.12 ? smooth(0.05, 0.14, near - two) : 1); if (cov > 0) { const rim = Math.exp(-(((e - 0.35) / 0.055) ** 2)); p = lay(p, is[who].s.rgb, cov * clamp(0.62 + pool * 0.38 + rim * 0.3 + (gr - 0.5) * 0.2 + near * 0.12, 0, 1.08)); if (cov > 0.6 && !(x % 4) && !(y % 4)) own[(y / 4) * CW + x / 4] = who; } }
       const shore = smooth(0.0, 0.2, near) * (1 - smooth(0.24, 0.32, near));
-      if (near < 0.33) p = mul(p, sea, clamp((0.28 + shore * 0.95) * (0.7 + pool * 0.6)));
+      if (near < 0.33) p = lay(p, sea, clamp((0.28 + shore * 0.95) * (0.7 + pool * 0.6)));
       return p;
     });
     // The point of each island farthest from its coast holds its name and its port.
@@ -64,7 +66,7 @@ export const islands: Study = {
     for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) { const i = y * CW + x; if (own[i] < 0) continue; if (!x || !y || x === CW - 1 || y === CH - 1) { D[i] = 1; continue; } dt(i, i - 1, 1); dt(i, i - CW, 1); dt(i, i - CW - 1, 1.4); dt(i, i - CW + 1, 1.4); }
     for (let y = CH - 2; y > 0; y--) for (let x = CW - 2; x > 0; x--) { const i = y * CW + x; if (own[i] < 0) continue; dt(i, i + 1, 1); dt(i, i + CW, 1); dt(i, i + CW + 1, 1.4); dt(i, i + CW - 1, 1.4); }
     const spot = is.map((q) => ({ x: q.x, y: q.y, d: 0 })); D.forEach((d, i) => { const o = own[i]; if (o >= 0 && d > spot[o].d) spot[o] = { x: (i % CW) * 4, y: ((i / CW) | 0) * 4, d }; });
-    const by = new Map(is.map((q, i) => [q.s.i, spot[i]])), ink: RGB = [44, 48, 58], fer = touching(m).filter((t) => by.has(t.a.i) && by.has(t.b.i)).slice(0, 7), vm = fer[0]?.v ?? 1;
+    const by = new Map(is.map((q, i) => [q.s.i, spot[i]])), ink: RGB = isNight() ? [226, 228, 232] : [44, 48, 58], fer = touching(m).filter((t) => by.has(t.a.i) && by.has(t.b.i)).slice(0, 7), vm = fer[0]?.v ?? 1;
     // Ferries sail round the other islands, with bigger dots for a longer shared border. One with no way through does not run.
     const run = fer.flatMap((t) => { const p = sail(own, CW, CH, (H / 4) | 0, is.findIndex((q) => q.s === t.a), is.findIndex((q) => q.s === t.b), by.get(t.a.i)!, by.get(t.b.i)!); return p ? [{ t, p }] : []; });
     for (const { t, p } of run) {
@@ -207,7 +209,7 @@ export const flags: Study = {
 };
 
 export const front: Study = {
-  id: "front", name: "Warm front", group: "Places", ...CARD,
+  id: "front", dark: true, name: "Warm front", group: "Places", ...CARD,
   says: "The line where warm color meets cool color, drawn as weather. The more vivid side is pushing.",
   draw(c, m, { w, h, r }) {
     const u = w / 1080, G = 60, gh = Math.max(8, Math.round((G * m.h) / m.w)), g = ground(m, 0.965), mapH = Math.min(h - 170 * u, (w * gh) / G * 1.35);
@@ -302,7 +304,7 @@ export const houses: Study = {
 };
 
 export const meadow: Study = {
-  id: "meadow", name: "Things inside things", group: "Places", ...STRIP,
+  id: "meadow", dark: true, name: "Things inside things", group: "Places", ...STRIP,
   says: "Every flower is a real case of one color surrounded by another: the eye is inside, the petals are around it.",
   strips: () => 6,
   draw(c, m, { w, h, r }) {
@@ -393,23 +395,23 @@ function within(m: Model, s: Swatch, r: () => number) {
   return [];
 }
 export const blot: Study = {
-  id: "blot", name: "Blotting paper", group: "Paint", ...STRIP, wears: ["riso", "aquatint", "wiped", "ikat", "woodblock", "stone", "bloom", "tied", "wax", "dabs", "halftone", "dither", "herringbone", "ribbed", "spray", "felt", "pencil", "crayon"],
+  id: "blot", dark: true, name: "Blotting paper", group: "Paint", ...STRIP, wears: ["riso", "aquatint", "wiped", "ikat", "woodblock", "stone", "bloom", "tied", "wax", "dabs", "halftone", "dither", "herringbone", "ribbed", "spray", "felt", "pencil", "crayon"],
   says: "One color climbs the paper and splits into the shades hiding inside it. A gray may be holding violet and rust.",
   strips: (m) => clamp(m.pal.length, 1, 10),
   draw(c, m, { w, h, r }) {
-    const list = [...m.pal].slice(0, 10).sort((a, b) => a.H - b.H), n = list.length, sw = w / n, u = h / 2048, base: RGB = [248, 247, 243], all = list.map((s) => within(m, s, r)), most = Math.max(0.03, ...all.map((p) => Math.max(...p.map((q) => q.d)))); let wide = { s: list[0], d: -1 };
+    const list = [...m.pal].slice(0, 10).sort((a, b) => a.H - b.H), n = list.length, sw = w / n, u = h / 2048, base: RGB = isNight() ? [30, 29, 28] : [248, 247, 243], word: RGB = isNight() ? [238, 237, 233] : [32, 32, 34], all = list.map((s) => within(m, s, r)), most = Math.max(0.03, ...all.map((p) => Math.max(...p.map((q) => q.d)))); let wide = { s: list[0], d: -1 };
     list.forEach((s, k) => {
       const parts = all[k], far = Math.max(...parts.map((p) => p.d)), x0 = Math.round(k * sw), W = Math.round((k + 1) * sw) - x0; if (far > wide.d) wide = { s, d: far };
       const foot0 = 0.86, reach = lerp(0.3, 0.74, far / most), tall = parts.map((p) => Math.max(p.n, 0.09)), sum = tall.reduce((a, b) => a + b, 0), bands = parts.map((p, i) => ({ rgb: toRgb(p.lab), y: foot0 - 0.06 - (reach * tall.slice(0, i + 1).reduce((a, b) => a + b, 0)) / sum, a: clamp(0.6 + p.n * 1.2, 0.6, 0.95), t: Math.min(0.13, ((reach * tall[i]) / sum) * 0.62) }));
       const line = (x: number) => (fbm((x0 + x) * 0.006 / u, 2, 4, 3) - 0.5) * 0.1 + (noise((x0 + x) * 0.07 / u, 5, 6) - 0.5) * 0.02, off = Float32Array.from({ length: W }, (_, x) => line(x)), front = Math.min(...bands.map((b) => b.y)) - 0.035;
       pixels(c, W, h, (x, y) => {
         const X = (x0 + x) / u, Y = y / u, v = y / h + off[x], fib = (noise(X * 0.35, Y * 0.02, 8) - 0.5) * 7 + (noise(X, Y, 9) - 0.5) * 5, side = smooth(0, 0.1, x / W) * smooth(1, 0.9, x / W); let p: RGB = [base[0] + fib, base[1] + fib, base[2] + fib];
-        const wet = smooth(front - 0.004, front + 0.006, v) * side; if (wet > 0) { const tide = Math.exp(-(((v - front) / 0.006) ** 2)); p = mul(p, toRgb([0.9, s.lab[1] * 0.4, s.lab[2] * 0.4]), wet * (0.45 + tide * 0.55)); }
-        for (const b of bands) { const d = v - b.y, q = d < 0 ? Math.exp(-((d / 0.007) ** 2)) : Math.exp(-((d / b.t) ** 2)) * (1 + 0.35 * Math.exp(-d / 0.01)); if (q > 0.01) p = mul(p, b.rgb, clamp(q * b.a * side * (0.85 + fib * 0.02))); }
-        const dx = (x - W / 2) / (W * 0.33), dy = (y / h - foot0) / 0.052, e = Math.hypot(dx, dy) + (noise(X * 0.05, Y * 0.05, k) - 0.5) * 0.22; if (e < 1.05) p = mul(p, s.rgb, smooth(1.04, 0.95, e) * (0.86 + 0.2 * smooth(0.75, 0.98, e)));
+        const wet = smooth(front - 0.004, front + 0.006, v) * side; if (wet > 0) { const tide = Math.exp(-(((v - front) / 0.006) ** 2)); p = lay(p, toRgb([isNight() ? 0.33 : 0.9, s.lab[1] * 0.4, s.lab[2] * 0.4]), wet * (0.45 + tide * 0.55)); }
+        for (const b of bands) { const d = v - b.y, q = d < 0 ? Math.exp(-((d / 0.007) ** 2)) : Math.exp(-((d / b.t) ** 2)) * (1 + 0.35 * Math.exp(-d / 0.01)); if (q > 0.01) p = lay(p, b.rgb, clamp(q * b.a * side * (0.85 + fib * 0.02))); }
+        const dx = (x - W / 2) / (W * 0.33), dy = (y / h - foot0) / 0.052, e = Math.hypot(dx, dy) + (noise(X * 0.05, Y * 0.05, k) - 0.5) * 0.22; if (e < 1.05) p = lay(p, s.rgb, smooth(1.04, 0.95, e) * (0.86 + 0.2 * smooth(0.75, 0.98, e)));
         const cut = Math.min(x, W - 1 - x) < 3 * u ? 0.88 : 1; return [clamp(p[0] * cut, 0, 255), clamp(p[1] * cut, 0, 255), clamp(p[2] * cut, 0, 255)];
       }, x0, 0);
-      text(c, cap(nm(s)), x0 + 24 * u, h - 86 * u, 34 * u, [32, 32, 34], { bold: true, max: sw - 44 * u }); text(c, parts.length < 2 ? "One shade" : `${parts.length} shades`, x0 + 24 * u, h - 48 * u, 24 * u, [32, 32, 34], { a: 0.62 });
+      text(c, cap(nm(s)), x0 + 24 * u, h - 86 * u, 34 * u, word, { bold: true, max: sw - 44 * u }); text(c, parts.length < 2 ? "One shade" : `${parts.length} shades`, x0 + 24 * u, h - 48 * u, 24 * u, word, { a: 0.62 });
     });
     return wide.d < 0.02 ? "Every color here is pure: one shade each." : `${cap(nm(wide.s))} hides the most: its shades spread furthest from the average.`;
   },
