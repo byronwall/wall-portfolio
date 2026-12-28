@@ -1,7 +1,8 @@
+import { gradOf, packLine, packStops } from "./grad.ts";
 import { batch, createMemo, createSignal } from "solid-js";
 import { analyze, fit, type Model } from "./analyze.ts";
 import { dropWall, know, ask as send } from "./pool.ts";
-import { decode, encode } from "./share.ts";
+import { decode, encode, readSet } from "./share.ts";
 import { STUDIES, studyBy } from "./studies/index.ts";
 import { LAYOUTS } from "./studies/survey.ts";
 import { texture } from "./textures.ts";
@@ -55,7 +56,10 @@ async function load(it: Item, src: Blob | string = it.src) {
 }
 let want = 0;
 export async function choose(it: Item) {
-  const n = ++want; dropWall(); await load(it); if (n === want) setCur(it);
+  const n = ++want; dropWall(); await load(it); if (n !== want) return;
+  // Stops belong to the picture they came from. The line can stay.
+  const s = stage(), free = (t: Tune) => { if (!t.set?.stops) return t; const { stops: _, ...set } = t.set; return { ...t, set: Object.keys(set).length ? set : undefined }; };
+  batch(() => { if (cur() && cur() !== it) { setKept(Object.fromEntries(Object.entries(kept()).map(([k, t]) => [k, free(t)]))); if (s?.set?.stops) setStage({ ...s, ...free(s) }); } setCur(it); });
 }
 export async function add(list: Iterable<File>) {
   const ok: Item[] = [], bad: string[] = [];
@@ -75,7 +79,8 @@ export const model = () => cur()?.model;
 export const idsFor = (s: Study) => (s.many ? group() : cur() ? [cur()!.id] : []);
 const HOME = "/tools/color-studies";
 export const open = (study: Study, t?: string, turn = 0) => setStage({ study, turn, grain: 1, ...(kept()[study.id] as Tune | undefined ?? {}), ...(t ? { tex: t } : {}), ...(study.id === "survey" ? { picks: picks().length ? picks() : undefined, layout: layout() } : {}) });
-export const link = createMemo(() => { const m = model(), s = stage(); if (!m) return ""; const p = new URLSearchParams({ c: encode(m) }); if (s) { p.set("s", s.study.id); if (s.turn) p.set("r", String(s.turn)); if (s.tex) p.set("t", s.tex); if (s.picks) p.set("x", s.picks.join(".")); if (s.layout) p.set("l", s.layout); if (s.set) p.set("k", Object.entries(s.set).map((e) => e.join(".")).join("_")); const b = brief(); if (s.study.theme && b) p.set("b", packBrief(b)); } return `${location.origin}${BLOG ? HOME : "/s"}?${p}`; });
+export const link = createMemo(() => { const m = model(), s = stage(); if (!m) return ""; const p = new URLSearchParams({ c: encode(m) }); if (s) { p.set("s", s.study.id); if (s.turn) p.set("r", String(s.turn)); if (s.tex) p.set("t", s.tex); if (s.picks) p.set("x", s.picks.join(".")); if (s.layout) p.set("l", s.layout); // A link holds no picture, so a gradient carries the stops it found.
+  const set = s.study.id === "gradient" ? (() => { const g = gradOf(m, s.set, m.seed + s.turn * 7919); return { ...s.set, line: packLine(g.line), stops: packStops(g.stops), a: String(g.angle) }; })() : s.set; if (set) p.set("k", Object.entries(set).map((e) => e.join(".")).join("_")); const b = brief(); if (s.study.theme && b) p.set("b", packBrief(b)); } return `${location.origin}${BLOG ? HOME : "/s"}?${p}`; });
 export const canLink = /^https?:/.test(location.protocol) && !document.documentElement.hasAttribute("data-artifact") && self === top;
 export { STUDIES };
-void choose(items()[0]).then(() => { const b = unpackBrief(q.get("b")); if (shared && b) setBrief(b); const s = studyBy(q.get("s")); const x = q.get("x")?.split(".").filter((t) => texture(t)).slice(0, 5), l = LAYOUTS.find(([l]) => l === q.get("l")); if (x?.length) setPicks(x); if (l) setLayout(l[0]); if (shared && s) { open(s, q.get("t") ?? undefined, +(q.get("r") ?? 0) || 0); const set = Object.fromEntries((q.get("k") ?? "").split("_").map((e) => e.split(".")).filter(([a, b]) => s.opts?.some((o) => o.id === a && o.items.some(([v]) => v === b)))); if (Object.keys(set).length) tune({ set }); } });
+void choose(items()[0]).then(() => { const b = unpackBrief(q.get("b")); if (shared && b) setBrief(b); const s = studyBy(q.get("s")); const x = q.get("x")?.split(".").filter((t) => texture(t)).slice(0, 5), l = LAYOUTS.find(([l]) => l === q.get("l")); if (x?.length) setPicks(x); if (l) setLayout(l[0]); if (shared && s) { open(s, q.get("t") ?? undefined, +(q.get("r") ?? 0) || 0); const set = readSet(s, q.get("k")); if (Object.keys(set).length) tune({ set }); } });

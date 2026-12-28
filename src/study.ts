@@ -7,8 +7,8 @@ import type { Ctx } from "./paint.ts";
 export type Opts = { w: number; h: number; r: Rng; seed: number; all: Model[]; guess?: Lab[]; look?: Look } & Pick5;
 /** The texture survey's own choices. */
 export type Pick5 = { picks?: string[]; layout?: "strips" | "bands" | "chart" | "blots" | "patch"; grain?: number; set?: Record<string, string>; night?: boolean };
-/** One choice a study offers. The first item is the default. */
-export type Opt = { id: string; name: string; items: [string, string][] };
+/** One choice a study offers. The first item is the default, unless `or` names another. */
+export type Opt = { id: string; name: string; items: [string, string][]; or?: string };
 /** What was chosen, or the default. */
 export const chose = (o: Pick5, id: string, or: string) => o.set?.[id] ?? or;
 export type Study = {
@@ -22,6 +22,7 @@ export type Study = {
   fit?: boolean; // takes the shape of the image
   wears?: string[]; // textures that make this study better, offered as finished versions
   opts?: Opt[]; // choices the person can make
+  free?: Record<string, RegExp>; // settings with no list of choices, and what each may hold
   own?: boolean; // already lists its colors with hex codes, so it gets no color row below
   still?: boolean; // the same every time, so there is nothing to draw again
   dark?: boolean; // also works on a dark ground

@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createCanvas } from "./node.ts";
-import { decode, render, shareCard } from "../src/share.ts";
+import { decode, render, shareCard, readSet } from "../src/share.ts";
 import { PICTURE, studyBy } from "../src/studies/index.ts";
 import { LAYOUTS } from "../src/studies/survey.ts";
 import { unpackBrief } from "../src/agent.ts";
@@ -9,7 +9,7 @@ import { texture } from "../src/textures.ts";
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 function read(req: IncomingMessage) {
   const u = new URL(req.url!, "http://x"), code = u.searchParams.get("c") ?? "", m = code.length < 4000 ? decode(code) : undefined, study = (() => { const s = studyBy(u.searchParams.get("s")); return s && !s.many ? s : studyBy("palette")!; })(), turn = Math.min(999, Math.abs(+(u.searchParams.get("r") ?? 0) | 0));
-  return { u, m, study, turn, tex: u.searchParams.get("t") ?? undefined, picks: u.searchParams.get("x")?.split(".").slice(0, 5), layout: LAYOUTS.find(([l]) => l === u.searchParams.get("l"))?.[0], set: Object.fromEntries((u.searchParams.get("k") ?? "").split("_").map((e) => e.split(".")).filter(([a, b]) => study.opts?.some((q) => q.id === a && q.items.some(([v]) => v === b)))), brief: unpackBrief(u.searchParams.get("b")) };
+  return { u, m, study, turn, tex: u.searchParams.get("t") ?? undefined, picks: u.searchParams.get("x")?.split(".").slice(0, 5), layout: LAYOUTS.find(([l]) => l === u.searchParams.get("l"))?.[0], set: readSet(study, u.searchParams.get("k")), brief: unpackBrief(u.searchParams.get("b")) };
 }
 /** Link preview: tags for /s, and the picture they point to. */
 export function og(req: IncomingMessage, res: ServerResponse): boolean {

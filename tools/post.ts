@@ -5,7 +5,7 @@ const art = (id: string, m = harbor, scale = 0.5) => render({ study: studyBy(id)
 put("train-map", withColors(plum, beside(plum, art("metro", plum, 0.75))));
 const grid = (ids: string[], n: number, m = harbor) => { const w = 420, h = 525, g = 16, c = createCanvas(n * w + (n - 1) * g, Math.ceil(ids.length / n) * (h + g) - g), x = c.getContext("2d"); x.fillStyle = "#f7f7f5"; x.fillRect(0, 0, c.width, c.height); ids.forEach((id, i) => { const a: any = art(id, m), k = Math.min(w / a.width, h / a.height), W = a.width * k, H = a.height * k; x.drawImage(a, (i % n) * (w + g) + (w - W) / 2, ((i / n) | 0) * (h + g) + (h - H) / 2, W, H); }); return c; };
 put("kept", grid(["islands", "pots", "tubes", "roots", "contact", "shadesin"], 3, plum));
-put("rollers", art("press", harbor, 0.6)); put("blotter", art("blot", plum, 0.6));
+put("rollers", art("press", harbor, 0.6)); put("blotter", art("blot", plum, 0.6)); put("gradients", art("gradients", harbor, 1.1));
 { const many = await Promise.all(["plum", "cliffs", "poster", "fans", "spring", "birds"].map(S)); put("six", render({ study: studyBy("spill")!, m: many[0], all: many, turn: 0, scale: 1.2 }).cv); }
 const S2 = await Promise.all(["plum", "cliffs", "reef", "fans", "poster", "plum", "birds", "cliffs"].map(S));
 { // The card on the tools page, 16 by 10

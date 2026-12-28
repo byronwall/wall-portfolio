@@ -38,6 +38,8 @@ export function decode(s: string): Model | undefined {
 }
 
 export type Job = { study: Study; m: Model; all: Model[]; turn: number; scale: number; guess?: [number, number, number][]; tex?: string; brief?: Partial<Brief> } & Pick5;
+/** Reads the choices in a link. Only what the study offers gets through. */
+export const readSet = (s: Study, k: string | null): Record<string, string> => Object.fromEntries((k ?? "").split("_").map((e) => e.split(".")).filter(([a, b]) => b !== undefined && (s.opts?.some((o) => o.id === a && o.items.some(([v]) => v === b)) || s.free?.[a]?.test(b))));
 export const size = (s: Study, m: Model, o: Pick5 = {}) => { if (s.dims) return s.dims(m, o); const k = Math.min(1080 / m.w, 1350 / m.h); return s.fit ? { w: m.w * k, h: m.h * k } : { w: s.w * (s.strips?.(m, o) ?? 1), h: s.h }; };
 /** How many tall strips a study can be cut into, or 0. */
 export const stripsOf = (s: Study, m: Model, o: Pick5 = {}) => (s.id === "survey" ? ((o.layout ?? "strips") !== "bands" && o.layout !== "chart" && o.layout !== "patch" ? Math.round(s.dims!(m, o).w / 372) : 0) : s.strips?.(m, o) ?? 0);

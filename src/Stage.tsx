@@ -1,12 +1,13 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { lch, css, toRgb, type Lab } from "./color.ts";
 import { footerOf, size, stripsOf } from "./share.ts";
+import { studyBy } from "./studies/index.ts";
 import { LAYOUTS } from "./studies/survey.ts";
 import type { Study } from "./study.ts";
 import { reversed, targets } from "./studies/eye.ts";
 import { cap, nm, picture } from "./study.ts";
 import { texture, TEXTURES } from "./textures.ts";
-import { ask, canLink, cur, group, idsFor, link, model, night, open, say, setLayout, setNight, setStage, stage, STUDIES, tune } from "./state.ts";
+import { ask, canLink, cur, group, idsFor, link, model, night, open, say, setLayout, setNight, setStage, stage, STUDIES, tune, kept, setKept } from "./state.ts";
 import { Pick } from "./Side.tsx";
 import type { Out } from "./pool.ts";
 import { Note } from "./Ranking.tsx";
@@ -14,10 +15,11 @@ import { bad, byRank, canRank, display, groupOf, idOf, order } from "./ranking.t
 import { RankButton } from "./Wall.tsx";
 import { BLOG, count, CREDIT } from "./blog.ts";
 import { save } from "./save.ts";
+import { GradientEditor, PickOne } from "./Gradient.tsx";
 import { zip } from "./zip.ts";
 
 export function Stage() {
-  const [out, setOut] = createSignal<Out>(), [busy, setBusy] = createSignal(false), [err, setErr] = createSignal(""), [did, setDid] = createSignal(""), [guess, setGuess] = createSignal<Lab[]>(), [play, setPlay] = createSignal(false), [feed, setFeed] = createSignal(false), [trying, setTrying] = createSignal(false), [box, setBox] = createSignal({ w: 800, h: 700 }), [mark, setMark] = createSignal(BLOG), [codes, setCodes] = createSignal(true), [near, setNear] = createSignal(false), [past, setPast] = createSignal<number[]>([]), [every, setEvery] = createSignal(false);
+  const [out, setOut] = createSignal<Out>(), [busy, setBusy] = createSignal(false), [err, setErr] = createSignal(""), [did, setDid] = createSignal(""), [guess, setGuess] = createSignal<Lab[]>(), [play, setPlay] = createSignal(false), [feed, setFeed] = createSignal(false), [trying, setTrying] = createSignal(false), [box, setBox] = createSignal({ w: 800, h: 700 }), [mark, setMark] = createSignal(BLOG), [codes, setCodes] = createSignal(true), [near, setNear] = createSignal(false), [past, setPast] = createSignal<Snap[]>([]), [every, setEvery] = createSignal(false);
   const isSurvey = () => st().study.id === "survey";
   let cv!: HTMLCanvasElement, area!: HTMLDivElement;
   const st = () => stage()!, list = () => codes() && !st().study.own, z = createMemo(() => { const { w, h } = size(st().study, model()!, st()); return { w, h: h + footerOf(w, h, list(), mark()) }; });
@@ -35,7 +37,7 @@ export function Stage() {
   const along = createMemo(() => { const l = [...order().flatMap((id) => display(id) ?? []), ...STUDIES.filter((s) => !groupOf(s.id)).map((study) => ({ study, tex: undefined as string | undefined })), ...bad().flatMap((id) => display(id) ?? [])], at = Math.max(l.findIndex((x) => x.study === st().study && x.tex === st().tex), l.findIndex((x) => x.study === st().study && !x.tex && !l.some((y) => y.study === x.study && y.tex === st().tex))); return { l, at }; }), step = (d: number) => { const { l, at } = along(), n = l[(at + d + l.length) % l.length]; open(n.study, n.tex); };
   const n = () => stripsOf(st().study, model()!, st());
   const ok = (s: string) => { setDid(s); setTimeout(() => setDid((d) => (d === s ? "" : d)), 1300); };
-  const file = () => `${cur()!.name}-${st().study.id}${st().tex ? "-" + st().tex : ""}${Object.values(st().set ?? {}).map((v) => "-" + v).join("")}`.replace(/[^\w-]+/g, "-").toLowerCase();
+  const file = () => `${cur()!.name}-${st().study.id}${st().tex ? "-" + st().tex : ""}${Object.entries(st().set ?? {}).map(([k, v]) => (st().study.free?.[k] ? "" : "-" + v)).join("")}`.replace(/[^\w-]+/g, "-").toLowerCase();
   const act = async (id: string, f: () => Promise<void | boolean>) => { try { setDid(id + "…"); if ((await f()) === false) setDid(""); else ok(id); } catch (e) { setDid(""); say(e instanceof Error && e.message ? e.message : "That did not work."); } };
   const shot = () => !!model()!.px && !st().study.many;
   const png = (as: "png" | "card" | "strips" | "beside") => { if (as !== "strips" || !feed()) count(`color_study_${as}`, st().study.id); return ask({ ...job(), scale: as === "card" ? 0.6 : as === "beside" && z().w > 2400 ? 0.7 : 1, as }); };
@@ -43,9 +45,10 @@ export function Stage() {
   const fitted = () => Math.min(box().w / z().w, box().h / z().h), k = () => (near() ? Math.max(1, fitted() * 1.8) : fitted());
   // The point you click stays under the pointer.
   const zoom = (e: MouseEvent) => { const b = cv.getBoundingClientRect(), u = (e.clientX - b.left) / b.width, v = (e.clientY - b.top) / b.height; setNear(!near()); if (near()) area.scrollTo(u * cv.offsetWidth + 24 - (e.clientX - area.getBoundingClientRect().left), v * cv.offsetHeight + 24 - (e.clientY - area.getBoundingClientRect().top)); };
-  const again = () => { setPast([...past(), st().turn]); tune({ turn: 1 + Math.floor(Math.random() * 99999) }); }, undo = () => { const l = past(); tune({ turn: l.at(-1)! }); setPast(l.slice(0, -1)); };
-  const changed = () => !!st().set || !!st().tex || !!st().turn || st().grain !== 1, reset = () => { setPast([]); tune({ set: undefined, tex: undefined, turn: 0, grain: 1 }); };
-  const with_ = (id: string, v: string, or: string) => { const { [id]: _, ...rest } = st().set ?? {}, set = v === or ? rest : { ...rest, [id]: v }; return Object.keys(set).length ? set : undefined; };
+  const snap = () => { const { turn, set, tex, grain } = st(); setPast([...past().slice(-59), { turn, set, tex, grain }]); }, change = (p: Partial<Snap>) => { snap(); tune(p); };
+  const again = () => { const { line: _, stops: __, a: ___, ...rest } = st().set ?? {}; change({ turn: 1 + Math.floor(Math.random() * 99999), set: Object.keys(rest).length ? rest : undefined }); }, undo = () => { const l = past(); tune(l.at(-1)!); setPast(l.slice(0, -1)); };
+  const changed = () => !!st().set || !!st().tex || !!st().turn || st().grain !== 1, reset = () => { change({ set: undefined, tex: undefined, turn: 0, grain: 1 }); };
+  const with_ = (id: string, v: string, or: string) => { const { [id]: _, ...rest } = st().set ?? {}; if (id === "n") delete rest.stops; const set = v === or ? rest : { ...rest, [id]: v }; return Object.keys(set).length ? set : undefined; };
   const wears = () => byRank(st().study.wears ?? [], (t) => idOf(st().study.id, t)), some = () => (every() || wears().length <= 8 ? wears() : wears().filter((t, i) => i < 7 || t === st().tex));
   const Btn = (p: { id: string; children: string; done?: string; main?: boolean; go: () => void }) => <button class="act" classList={{ main: p.main }} disabled={did() === p.id + "…"} onClick={p.go}><span classList={{ hide: did() === p.id }}>{p.children}</span><span class="done" classList={{ show: did() === p.id }}>{p.done ?? "Saved"}</span></button>;
   return (
@@ -63,12 +66,14 @@ export function Stage() {
         <div class="body2">
           <h2>{st().study.name}</h2>
           <p class="find">{out()?.line}</p><p class="says">{st().study.says}</p>
+          <Show when={!st().study.still || st().study.opts || st().study.wears}><div class="redo"><Show when={!st().study.still}><button class="act" onClick={again}>{/^gradient/.test(st().study.id) ? "New lines" : "Draw again"}</button></Show><button class="act" disabled={!past().length} onClick={undo}>Undo</button><button class="act" disabled={!changed()} onClick={reset}>Reset</button></div></Show>
           <Show when={isSurvey()}><Pick name="Layout" value={st().layout ?? "strips"} items={LAYOUTS as unknown as [string, string][]} set={(id) => { setLayout(id as "strips"); setStage({ ...st(), layout: id as "strips" }); }} /></Show>
-          <For each={st().study.opts}>{(q) => { const at = () => st().set?.[q.id] ?? q.items[0][0]; return <div class="choice" role="group" aria-label={q.name}><h3>{q.name}</h3><div class="chips" classList={{ few: q.items.length < 4 }}><For each={q.items}>{([v, name]) => <Chip name={name} on={at() === v} how={{ ...st(), set: with_(q.id, v, q.items[0][0]) }} go={() => tune({ set: with_(q.id, v, q.items[0][0]) })} />}</For></div></div>; }}</For>
-          <Show when={st().study.wears}><div class="choice" role="group" aria-label="Finish"><h3>Finish <Show when={wears().length > 8}><button class="more" onClick={() => setEvery(!every())}>{every() ? "Show fewer" : `Show all ${wears().length + 1}`}</button></Show></h3><div class="chips"><Chip name="As drawn" on={!st().tex} how={{ ...st(), tex: undefined }} go={() => tune({ tex: undefined })} /><For each={some()}>{(t) => <Chip name={texture(t)!.name} on={st().tex === t} how={{ ...st(), tex: t }} go={() => tune({ tex: t })} />}</For></div></div></Show>
-          <Show when={!isSurvey() && (st().study.wears || st().tex)}><label class="grain" classList={{ off: !st().tex }}><span>Finish size</span><input type="range" min="0.5" max="2.5" step="0.1" disabled={!st().tex} value={st().grain} onChange={(e) => tune({ grain: +e.currentTarget.value })} /></label></Show>
+          <For each={st().study.opts}>{(q) => { const def = q.or ?? q.items[0][0], at = () => st().set?.[q.id] ?? def; return <div class="choice" role="group" aria-label={q.name}><h3>{q.name}</h3><div class="chips" classList={{ few: q.items.length < 4 }}><For each={q.items}>{([v, name]) => <Chip name={name} on={at() === v} how={{ ...st(), set: with_(q.id, v, def) }} go={() => change({ set: with_(q.id, v, def) })} />}</For></div></div>; }}</For>
+          <Show when={st().study.id === "gradients"}><PickOne go={(line) => { const { turn } = st(); setKept({ ...kept(), gradient: { turn, grain: 1, set: { line } } }); open(studyBy("gradient")!); }} /></Show>
+          <Show when={st().study.id === "gradient"}><GradientEditor begin={snap} put={(set) => tune({ set })} file={`${cur()!.name}-gradient`.replace(/[^\w-]+/g, "-").toLowerCase()} /></Show>
+          <Show when={st().study.wears}><div class="choice" role="group" aria-label="Finish"><h3>Finish <Show when={wears().length > 8}><button class="more" onClick={() => setEvery(!every())}>{every() ? "Show fewer" : `Show all ${wears().length + 1}`}</button></Show></h3><div class="chips"><Chip name="As drawn" on={!st().tex} how={{ ...st(), tex: undefined }} go={() => change({ tex: undefined })} /><For each={some()}>{(t) => <Chip name={texture(t)!.name} on={st().tex === t} how={{ ...st(), tex: t }} go={() => change({ tex: t })} />}</For></div></div></Show>
+          <Show when={!isSurvey() && (st().study.wears || st().tex)}><label class="grain" classList={{ off: !st().tex }}><span>Finish size</span><input type="range" min="0.5" max="2.5" step="0.1" disabled={!st().tex} value={st().grain} onChange={(e) => change({ grain: +e.currentTarget.value })} /></label></Show>
           <Show when={st().study.dark}><Pick name="Background" value={night() ? "dark" : "light"} items={[["light", "Light"], ["dark", "Dark"]]} set={(v) => setNight(v === "dark")} /></Show>
-          <Show when={!st().study.still || st().study.opts || st().study.wears}><div class="redo"><Show when={!st().study.still}><button class="act" onClick={again}>Draw again</button><button class="act" disabled={!past().length} onClick={undo}>Undo</button></Show><button class="act" disabled={!changed()} onClick={reset}>Reset</button></div></Show>
           <div class="choice"><h3>Under the picture</h3>
             <Show when={!st().study.own}><label class="mark"><input type="checkbox" checked={codes()} onChange={(e) => setCodes(e.currentTarget.checked)} /> Every color with its code</label></Show>
             <label class="mark"><input type="checkbox" checked={mark()} onChange={(e) => setMark(e.currentTarget.checked)} /> A small byroni.us credit</label></div>
@@ -89,6 +94,7 @@ export function Stage() {
     </div>);
 }
 const chips = new Map<string, ImageBitmap>();
+type Snap = { turn: number; set?: Record<string, string>; tex?: string; grain: number };
 type How = { study: Study; set?: Record<string, string>; tex?: string; turn: number };
 /** One choice, drawn: this study as it would be with that choice made, so you see what it does before you press it. */
 function Chip(p: { name: string; on: boolean; how: How; go: () => void }) {

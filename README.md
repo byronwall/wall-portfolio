@@ -1,6 +1,6 @@
 # Color studies
 
-Drop in a picture and see what its colors are doing, not only which ones are there. 54 studies, 58 textures, 6 themes, and a texture survey puts up to five on one surface.
+Drop in a picture and see what its colors are doing, not only which ones are there. 56 studies, 58 textures, 6 themes, and a texture survey puts up to five on one surface.
 
 ```bash
 pnpm install
@@ -16,6 +16,7 @@ pnpm check:draw     # draws everything on every sample and on awkward inputs
 - **A picture with one small bright thing.** Loud for its size and Take one away show how much work it does.
 - **A gray or foggy picture.** Blotting paper and Take one away find the color inside it.
 - **A screenshot.** Fewest tubes and Design system are the useful ones.
+- **A sky, a sunset, a neon sign.** Gradient turns a line across it into CSS, Tailwind, SVG, canvas code or an image.
 - **Something ugly.** A receipt, a parking lot, a cluttered desk. If a study looks good on that, it is a good study.
 
 ## Rank and comment
@@ -36,6 +37,7 @@ In the app, Themes has the same instructions behind Copy agent prompt, and Edit 
 
 - `src/analyze.ts` turns a picture into a `Model`: the palette, where each color sits, which colors touch.
 - `src/studies/` holds the studies. Each is one `draw` function that works from the `Model`.
+- `src/grad.ts` finds gradients in a picture and writes each export. `pnpm check:draw` runs the exported canvas code and compares it with what the tool draws.
 - `src/textures.ts` holds the textures. Each is one function from a place to a color. Words are drawn after the texture, so they stay sharp.
 - `src/share.ts` packs the palette and a 40-cell map into a link of about 900 characters. The picture is never in the link.
 - `tools/` renders the same studies in Node: `shot.ts` for one study, `textures.ts` for a texture sheet, `serve.ts` for link previews.
