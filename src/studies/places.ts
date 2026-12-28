@@ -342,7 +342,7 @@ function within(m: Model, s: Swatch, r: () => number) {
   return [];
 }
 export const blot: Study = {
-  id: "blot", name: "Blotting paper", group: "Paint", ...STRIP,
+  id: "blot", name: "Blotting paper", group: "Paint", ...STRIP, wears: ["riso", "ikat", "halftone", "herringbone", "ribbed", "spray", "felt", "pencil", "dither", "corduroy", "crayon", "grain"],
   says: "One color climbs the paper and splits into the shades hiding inside it. A gray may be holding violet and rust.",
   strips: (m) => clamp(m.pal.length, 1, 10),
   draw(c, m, { w, h, r }) {

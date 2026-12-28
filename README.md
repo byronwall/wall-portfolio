@@ -1,6 +1,6 @@
 # Color studies
 
-Drop in a picture and see what its colors are doing, not only which ones are there. 36 studies, 49 textures, and any texture can go on any study.
+Drop in a picture and see what its colors are doing, not only which ones are there. 37 studies, 49 textures, and a texture survey puts up to five on one surface.
 
 ```bash
 pnpm install

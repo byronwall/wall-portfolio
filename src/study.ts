@@ -3,14 +3,18 @@ import type { Model, Swatch } from "./analyze.ts";
 import type { Rng } from "./kit.ts";
 import type { Ctx } from "./paint.ts";
 
-export type Opts = { w: number; h: number; r: Rng; seed: number; all: Model[]; guess?: Lab[] };
+export type Opts = { w: number; h: number; r: Rng; seed: number; all: Model[]; guess?: Lab[] } & Pick5;
+/** The texture survey's own choices. */
+export type Pick5 = { picks?: string[]; layout?: "strips" | "bands" | "chart" | "blots" | "patch"; grain?: number };
 export type Study = {
+  dims?: (m: Model, o: Pick5) => { w: number; h: number };
   id: string; name: string;
   says: string; // what this shows that a swatch list cannot
   group: "Paint" | "Evidence" | "Places" | "Made things" | "Your eye" | "Together" | "Use";
   w: number; h: number; // one frame, in export pixels
   strips?: (m: Model) => number; // a rail of this many tall strips, drawn as one wide picture
   fit?: boolean; // takes the shape of the image
+  wears?: string[]; // textures that make this study better, offered as finished versions
   many?: boolean; // needs two or more images
   draw: (c: Ctx, m: Model, o: Opts) => string | void; // returns a one-line finding, for the caption and post text
 };
@@ -71,14 +75,17 @@ export function ground(m: Model, L = 0.955, C = 0.012): RGB {
 export const fill = (c: Ctx, col: RGB, w: number, h: number) => { c.fillStyle = css(col); c.fillRect(0, 0, w, h); };
 let late: (() => void)[] | undefined;
 /** Holds words back while `f` draws, then runs `mid` and writes them on top. A texture goes under the words. */
-export function wordsLast(f: () => void, mid: () => void) { const q: (() => void)[] = (late = []); try { f(); } finally { late = undefined; } mid(); q.forEach((g) => g()); }
+export function wordsLast(f: () => void, mid: () => void) { const was = late, q: (() => void)[] = (late = []); try { f(); } finally { late = was; } mid(); q.forEach((g) => g()); }
 export const FONT = "'Schibsted Grotesk', 'Helvetica Neue', Arial, sans-serif";
-export function text(c: Ctx, s: string, x: number, y: number, size: number, col: RGB | string, o: { bold?: boolean; align?: CanvasTextAlign; a?: number; max?: number } = {}) {
+/** A soft edge in the opposite tone, for words on a busy texture. */
+const halo = (c: Ctx, s: string, x: number, y: number, size: number) => { const v = String(c.fillStyle), dark = v[0] === "#" ? parseInt(v.slice(1, 3), 16) < 128 : +v.match(/\d+/)![0] < 128; c.save(); c.strokeStyle = dark ? "rgba(255,255,255,.8)" : "rgba(0,0,0,.45)"; c.lineWidth = size * 0.24; c.lineJoin = "round"; c.strokeText(s, x, y); c.restore(); };
+export function text(c: Ctx, s: string, x: number, y: number, size: number, col: RGB | string, o: { bold?: boolean; align?: CanvasTextAlign; a?: number; max?: number; halo?: boolean } = {}) {
   c.font = `${o.bold ? 700 : 500} ${size}px ${FONT}`;
   c.textAlign = o.align ?? "left"; c.textBaseline = "alphabetic";
   c.fillStyle = typeof col === "string" ? col : css(col, o.a ?? 1);
   if (o.max && c.measureText(s).width > o.max) c.font = `${o.bold ? 700 : 500} ${(size * o.max) / c.measureText(s).width}px ${FONT}`;
-  if (late) { const { font, textAlign, fillStyle, globalAlpha } = c, tf = c.getTransform(); late.push(() => { c.save(); c.setTransform(tf); Object.assign(c, { font, textAlign, fillStyle, globalAlpha, textBaseline: "alphabetic" }); c.fillText(s, x, y); c.restore(); }); return; }
+  if (late) { const { font, textAlign, fillStyle, globalAlpha } = c, tf = c.getTransform(); late.push(() => { c.save(); c.setTransform(tf); Object.assign(c, { font, textAlign, fillStyle, globalAlpha, textBaseline: "alphabetic" }); halo(c, s, x, y, size); c.fillText(s, x, y); c.restore(); }); return; }
+  if (o.halo) halo(c, s, x, y, size);
   c.fillText(s, x, y);
 }
 /** Name and finding at the foot of a card. */

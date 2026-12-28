@@ -1,15 +1,15 @@
 import type { Model } from "./analyze.ts";
-import { render, shareCard } from "./share.ts";
-import { canvas, ctxOf } from "./study.ts";
+import { render, shareCard, stripsOf } from "./share.ts";
+import { canvas, ctxOf, type Pick5 } from "./study.ts";
 import { studyBy } from "./studies/index.ts";
 import { texture } from "./textures.ts";
-export type Ask = { tex?: string; grain?: number; n: number; study: string; ids: number[]; turn: number; scale: number; guess?: [number, number, number][]; as?: "png" | "card" | "strips" };
+export type Ask = Pick5 & { tex?: string; n: number; study: string; ids: number[]; turn: number; scale: number; guess?: [number, number, number][]; as?: "png" | "card" | "strips" };
 const ms = new Map<number, Model>(); let fonts: Promise<unknown> = Promise.resolve();
 export async function answer(a: Ask, get: (id: number) => Model) {
-  const all = a.ids.map(get), study = studyBy(a.study)!, r = render({ study, m: all[0], all, turn: a.turn, scale: a.scale, guess: a.guess, tex: a.tex, grain: a.grain });
+  const all = a.ids.map(get), study = studyBy(a.study)!, r = render({ study, m: all[0], all, turn: a.turn, scale: a.scale, guess: a.guess, tex: a.tex, grain: a.grain, picks: a.picks, layout: a.layout });
   let cv = r.cv as OffscreenCanvas; const blobs: Blob[] = [];
   if (a.as === "card") { const c = canvas(1200, 630); shareCard(ctxOf(c), all[0], r, study.id === "picture" ? texture(a.tex)?.name ?? study.name : study.name); cv = c as OffscreenCanvas; }
-  if (a.as === "strips") { const n = study.strips!(all[0]); for (let i = 0; i < n; i++) { const c = canvas(study.w, study.h); ctxOf(c).drawImage(cv, -i * study.w, 0); blobs.push(await (c as OffscreenCanvas).convertToBlob({ type: "image/png" })); } }
+  if (a.as === "strips") { const n = stripsOf(study, all[0], a); for (let i = 0; i < n; i++) { const sw = cv.width / n, c = canvas(sw, cv.height); ctxOf(c).drawImage(cv, -i * sw, 0); blobs.push(await (c as OffscreenCanvas).convertToBlob({ type: "image/png" })); } }
   else if (a.as) blobs.push(await cv.convertToBlob({ type: "image/png" }));
   return { line: r.line, bmp: a.as ? undefined : cv.transferToImageBitmap(), blobs };
 }

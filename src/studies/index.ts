@@ -2,9 +2,10 @@ import { picture, type Study } from "../study.ts";
 import * as evidence from "./evidence.ts";
 import * as places from "./places.ts";
 import * as eye from "./eye.ts";
-const all = [...Object.values(evidence), ...Object.values(places), ...Object.values(eye)].filter((v): v is Study => typeof v === "object" && "draw" in v);
+import { survey } from "./survey.ts";
+const all = [...Object.values(evidence), ...Object.values(places), ...Object.values(eye), survey].filter((v): v is Study => typeof v === "object" && "draw" in v);
 // Strongest first; anything not named here follows.
-const ORDER = "palette matter islands loud cores same lamps weave across meadow plate sea jar roots metro takeaway press houses blur zoom tubes pots handshakes stare terrain front blot rug flags floor one job guess memory domino common".split(" ");
+const ORDER = "palette blot survey matter islands loud cores same lamps weave across meadow plate sea jar roots metro takeaway press houses blur zoom tubes pots handshakes stare terrain front rug flags floor one job guess memory domino common".split(" ");
 const rank = (s: Study) => (ORDER.indexOf(s.id) + 100) % 100;
 export const STUDIES: Study[] = all.sort((a, b) => rank(a) - rank(b));
 /** The image itself, so a texture can go straight on it. */

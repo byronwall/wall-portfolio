@@ -3,6 +3,9 @@ import { analyze, fit, type Model } from "./analyze.ts";
 import { dropWall, know, ask } from "./pool.ts";
 import { decode, encode } from "./share.ts";
 import { STUDIES, studyBy } from "./studies/index.ts";
+import { LAYOUTS } from "./studies/survey.ts";
+import { texture } from "./textures.ts";
+import type { Layout } from "./studies/survey.ts";
 import type { Study } from "./study.ts";
 
 export type Item = { id: number; name: string; src: string; own: boolean; model?: Model };
@@ -15,10 +18,11 @@ const q = new URLSearchParams(location.search), shared = q.get("c") ? decode(q.g
 export const [items, setItems] = createSignal<Item[]>([...(shared ? [{ id: next++, name: "Shared palette", src: "", own: true, model: shared }] : []), ...samples]);
 export const [cur, setCur] = createSignal<Item>();
 export const [pair, setPair] = createSignal<number[]>([]); // others used by the studies that take several images
-export const [tex, setTex] = createSignal<string>(); // on the whole wall
 export const [view, setView] = createSignal<"studies" | "textures">("studies");
 export const [note, setNote] = createSignal("");
-export const [stage, setStage] = createSignal<{ study: Study; turn: number; tex?: string; grain: number }>();
+export const [stage, setStage] = createSignal<{ study: Study; turn: number; tex?: string; grain: number; picks?: string[]; layout?: Layout }>();
+export const [picks, setPicks] = createSignal<string[]>([]);
+export const [layout, setLayout] = createSignal<Layout>("strips");
 let timer = 0;
 export const say = (s: string) => { setNote(s); clearTimeout(timer); timer = window.setTimeout(() => setNote(""), 3200); };
 
@@ -48,8 +52,8 @@ export function drop(it: Item) { const l = items().filter((i) => i !== it); setI
 
 export const model = () => cur()?.model;
 export const idsFor = (s: Study) => (cur() ? [cur()!.id, ...(s.many ? pair() : [])] : []);
-export const open = (study: Study, t?: string, turn = 0) => setStage({ study, turn, tex: t ?? tex(), grain: 1 });
-export const link = createMemo(() => { const m = model(), s = stage(); if (!m) return ""; const p = new URLSearchParams({ c: encode(m) }); if (s) { p.set("s", s.study.id); if (s.turn) p.set("r", String(s.turn)); if (s.tex) p.set("t", s.tex); } return `${location.origin}/s?${p}`; });
+export const open = (study: Study, t?: string, turn = 0) => setStage({ study, turn, tex: t, grain: 1, ...(study.dims ? { picks: picks().length ? picks() : undefined, layout: layout() } : {}) });
+export const link = createMemo(() => { const m = model(), s = stage(); if (!m) return ""; const p = new URLSearchParams({ c: encode(m) }); if (s) { p.set("s", s.study.id); if (s.turn) p.set("r", String(s.turn)); if (s.tex) p.set("t", s.tex); if (s.picks) p.set("x", s.picks.join(".")); if (s.layout) p.set("l", s.layout); } return `${location.origin}/s?${p}`; });
 export const canLink = /^https?:/.test(location.protocol) && !document.documentElement.hasAttribute("data-artifact") && self === top;
 export { ask, STUDIES };
-void choose(items()[0]).then(() => { const s = studyBy(q.get("s")); if (shared && s) open(s, q.get("t") ?? undefined, +(q.get("r") ?? 0) || 0); });
+void choose(items()[0]).then(() => { const s = studyBy(q.get("s")); const x = q.get("x")?.split(".").filter((t) => texture(t)).slice(0, 5), l = LAYOUTS.find(([l]) => l === q.get("l")); if (x?.length) setPicks(x); if (l) setLayout(l[0]); if (shared && s) open(s, q.get("t") ?? undefined, +(q.get("r") ?? 0) || 0); });

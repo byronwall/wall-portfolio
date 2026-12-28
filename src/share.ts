@@ -2,7 +2,7 @@ import { build, families, type Model } from "./analyze.ts";
 import { css, inkOn, type RGB } from "./color.ts";
 import { rng } from "./kit.ts";
 import type { Ctx } from "./paint.ts";
-import { canvas, ctxOf, fill, FONT, ground, text, wordsLast, type Study } from "./study.ts";
+import { canvas, ctxOf, fill, FONT, ground, text, wordsLast, type Pick5, type Study } from "./study.ts";
 import { applyTexture, texture } from "./textures.ts";
 
 const SIDE = 40;
@@ -36,12 +36,14 @@ export function decode(s: string): Model | undefined {
   } catch { return; }
 }
 
-export type Job = { study: Study; m: Model; all: Model[]; turn: number; scale: number; guess?: [number, number, number][]; tex?: string; grain?: number };
-export const size = (s: Study, m: Model) => { const k = Math.min(1080 / m.w, 1350 / m.h); return s.fit ? { w: m.w * k, h: m.h * k } : { w: s.w * (s.strips?.(m) ?? 1), h: s.h }; };
+export type Job = { study: Study; m: Model; all: Model[]; turn: number; scale: number; guess?: [number, number, number][]; tex?: string } & Pick5;
+export const size = (s: Study, m: Model, o: Pick5 = {}) => { if (s.dims) return s.dims(m, o); const k = Math.min(1080 / m.w, 1350 / m.h); return s.fit ? { w: m.w * k, h: m.h * k } : { w: s.w * (s.strips?.(m) ?? 1), h: s.h }; };
+/** How many tall strips a study can be cut into, or 0. */
+export const stripsOf = (s: Study, m: Model, o: Pick5 = {}) => (s.dims ? ((o.layout ?? "strips") !== "bands" && o.layout !== "chart" && o.layout !== "patch" ? Math.round(s.dims(m, o).w / 372) : 0) : s.strips?.(m) ?? 0);
 /** Draws one study. The same call serves the wall, the stage, exports and the link preview. */
-export function render({ study, m, all, turn, scale, guess, tex, grain }: Job) {
-  const z = size(study, m), w = Math.round(z.w * scale), h = Math.round(z.h * scale), cv = canvas(w, h), seed = m.seed + turn * 7919;
-  let line = ""; const draw = () => { line = study.draw(ctxOf(cv), m, { w, h, r: rng(seed), seed, all, guess }) || study.says; }, t = texture(tex);
+export function render({ study, m, all, turn, scale, guess, tex, grain, picks, layout }: Job) {
+  const z = size(study, m, { picks, layout }), w = Math.round(z.w * scale), h = Math.round(z.h * scale), cv = canvas(w, h), seed = m.seed + turn * 7919;
+  let line = ""; const draw = () => { line = study.draw(ctxOf(cv), m, { w, h, r: rng(seed), seed, all, guess, picks, layout, grain }) || study.says; }, t = texture(tex);
   if (t) wordsLast(draw, () => applyTexture(cv, m, t, scale, grain)); else draw();
   return { cv, line };
 }
