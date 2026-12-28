@@ -1,50 +1,29 @@
 import { clamp, css, dist, inkOn, lerp, mixLab, pigment, shade, toLab, toRgb, type Lab, type RGB } from "../color.ts";
 import { families, type Model } from "../analyze.ts";
-import { between, fbm, noise, rng, smooth } from "../kit.ts";
-import { Paint, vary, type Ctx } from "../paint.ts";
+import { between, fbm, noise, smooth } from "../kit.ts";
+import { Paint, vary } from "../paint.ts";
 import { at, canvas, cap, CARD, chain, cover, ctxOf, fill, foot, ground, inside, label, nm, pct, picture, pixels, STRIP, SQUARE, text, touching, uv, type Study } from "../study.ts";
 
-/** A brush lying on the surface, loaded with one color. */
-function brush(c: Ctx, x: number, y: number, ang: number, k: number, tip: RGB) {
-  c.save(); c.translate(x, y); c.rotate(ang); c.scale(k, k);
-  c.save(); c.shadowColor = "rgba(0,0,0,.4)"; c.shadowBlur = 14 * k; c.shadowOffsetX = 9 * k; c.shadowOffsetY = 14 * k;
-  const g = c.createLinearGradient(0, -14, 0, 14);
-  g.addColorStop(0, "#5b2c20"); g.addColorStop(0.3, "#b4573a"); g.addColorStop(1, "#3d1a14");
-  c.fillStyle = g; c.beginPath(); c.moveTo(150, -13); c.bezierCurveTo(300, -19, 420, -10, 760, -5); c.lineTo(760, 5); c.bezierCurveTo(420, 10, 300, 19, 150, 13); c.fill();
-  const f = c.createLinearGradient(0, -20, 0, 20);
-  f.addColorStop(0, "#777"); f.addColorStop(0.25, "#f4f1ea"); f.addColorStop(0.55, "#9b978f"); f.addColorStop(1, "#4d4a46");
-  c.fillStyle = f; c.beginPath(); c.moveTo(48, -20); c.lineTo(152, -13); c.lineTo(152, 13); c.lineTo(48, 20); c.fill();
-  c.fillStyle = "#c9a56a"; c.beginPath(); c.moveTo(50, -20); c.quadraticCurveTo(-40, -30, -70, -6); c.quadraticCurveTo(-40, 28, 50, 20); c.fill();
-  c.restore();
-  const r = rng(7);
-  for (let i = 0; i < 90; i++) {
-    const v = (r() - 0.5) * 2, dark = between(r, -0.12, 0.12);
-    c.strokeStyle = css(shade(tip, dark), 0.9); c.lineWidth = between(r, 1, 3);
-    c.beginPath(); c.moveTo(between(r, -5, 34), v * 21); c.quadraticCurveTo(-40, v * 24, -86 + Math.abs(v) * 26 + r() * 12, v * 11 + 3); c.stroke();
-  }
-  c.strokeStyle = "rgba(255,255,255,.45)"; c.lineWidth = 2.5; c.beginPath(); c.moveTo(14, -12); c.quadraticCurveTo(-30, -17, -60, -5); c.stroke();
-  c.restore();
-}
-
 export const palette: Study = {
-  id: "palette", name: "Brush just set down", group: "Paint", ...CARD,
+  id: "palette", name: "Mixing palette", group: "Paint", ...CARD,
   says: "Paints are dragged together only where those colors touch in the image. A bigger pile is more of the picture.",
   draw(c, m, { w, h, r }) {
     const u = w / 1080, p = new Paint(w, h), order = chain(m).slice(0, 12), n = order.length, tone = r() * 99;
     const pos = new Map<number, [number, number]>();
-    // Old, dry stains first
-    for (let i = 0; i < 26; i++) { const s = m.pal[(r() * m.pal.length) | 0]; p.stroke({ x: w * between(r, 0.2, 0.8), y: h * between(r, 0.25, 0.8), len: between(r, 90, 300) * u, wid: between(r, 30, 80) * u, ang: r() * 3.1, rgb: toRgb(mixLab(s.lab, [0.8, 0, 0.01], 0.55)), dry: 1, thick: 0.12 }, r); }
-    const mixes = touching(m).slice(0, 7);
+    const mixes = touching(m).slice(0, 5), spots: [number, number][] = [];
     order.forEach((s, i) => {
       const a = -2.5 + (i / n) * 6.2832 * 0.94 + between(r, -0.05, 0.05), k = 0.86 + between(r, -0.05, 0.03);
       const e = 3.2, ca = Math.cos(a), sa = Math.sin(a), q = 1 / (Math.abs(ca) ** e + Math.abs(sa) ** e) ** (1 / e);
       pos.set(s.i, [w / 2 + ca * q * k * w * 0.46, h * 0.485 + sa * q * k * h * 0.455]);
     });
+    // Each mix sits between its own two piles, pulled in from the rim and clear of the others.
+    const inn = (p: [number, number], t: number): [number, number] => [lerp(p[0], w / 2, t), lerp(p[1], h * 0.485, t)]; for (const { a, b } of mixes) { const A = pos.get(a.i) ?? [w / 2, h / 2], B = pos.get(b.i) ?? [w / 2, h / 2]; spots.push(inn([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], 0.42)); }
+    for (let t = 0; t < 60; t++) for (let i = 0; i < spots.length; i++) for (let j = 0; j < i; j++) { const [p, q] = [spots[i], spots[j]], dx = p[0] - q[0] || 1, dy = p[1] - q[1], d = Math.hypot(dx, dy), k = Math.max(0, 250 * u - d) / d / 4; p[0] += dx * k; p[1] += dy * k; q[0] -= dx * k; q[1] -= dy * k; }
     // Drags: from each pile toward its neighbor, meeting in the middle
     mixes.forEach(({ a, b, v }, i) => {
       const A = pos.get(a.i), B = pos.get(b.i);
       if (!A || !B) return;
-      const an = (i / mixes.length) * 6.28 + 0.6, mx = w / 2 + Math.cos(an) * w * 0.19 + between(r, -20, 20) * u, my = h * 0.485 + Math.sin(an) * h * 0.2;
+      const [mx, my] = spots[i];
       const rad = (52 + 330 * Math.sqrt(v) * 0.35) * u, half = pigment([[a.rgb, 1], [b.rgb, 1]]);
       for (const [P, s] of [[A, a], [B, b]] as const) {
         const dx = mx - P[0], dy = my - P[1], L = Math.hypot(dx, dy);
@@ -67,8 +46,6 @@ export const palette: Study = {
     });
     const g = ground(m, 0.86, 0.01);
     p.render(c, (x, y) => { const k = (fbm((x / u) * 0.004 + tone, (y / u) * 0.004, 3) - 0.5) * 16 + (noise(x * 0.9, y * 0.9, 5) - 0.5) * 5; return [g[0] + k, g[1] + k, g[2] + k]; }, 0.55);
-    const hot = [...m.pal].filter((s) => s.share < 0.2).sort((a, b) => b.C - a.C)[0] ?? m.pal[0];
-    brush(c, w * 0.47, h * 0.53, 0.62 + between(r, -0.25, 0.2), 0.98 * u, hot.rgb);
     return mixes.length ? `Most mixed: ${nm(mixes[0].a)} and ${nm(mixes[0].b)}. They share ${pct(mixes[0].v)} of all the borders.` : "One color, so nothing to mix.";
   },
 };

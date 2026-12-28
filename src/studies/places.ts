@@ -375,27 +375,26 @@ export const blot: Study = {
 
 export const press: Study = {
   id: "press", name: "Ink rollers", group: "Paint", ...STRIP,
-  says: "Rollers touch only where colors touch in the image, and trade ink as they turn. Top is the first turn, bottom the last.",
-  strips: () => 5,
+  says: "Rollers touch only where colors touch in the image, and trade ink as they turn. Top is pure ink, the foot is what each roller ends with.",
+  strips: (m) => Math.min(7, m.pal.length),
   draw(c, m, { w, h, r }) {
     const list = m.pal.slice(0, 7), n = list.length, C = 96, links = touching(m).filter((t) => t.a.i < n && t.b.i < n).sort((p, q) => q.v ** 0.5 * dist(q.a.lab, q.b.lab) - p.v ** 0.5 * dist(p.a.lab, p.b.lab)), grp = list.map((_, i) => i), tree: [number, number][] = [], find = (i: number): number => (grp[i] === i ? i : find(grp[i])); for (const t of links) { const a = find(t.a.i), b = find(t.b.i); if (a !== b) { grp[a] = b; tree.push([t.a.i, t.b.i]); } }
-    const strips = 5, sw = w / strips, W = 40, rows = 400, SP = 4, rad = list.map((s) => 0.6 + Math.sqrt(s.share) * 1.5), ink: Lab[][][] = list.map((s) => Array.from({ length: C }, () => Array.from({ length: W }, () => s.lab))), out = canvas(W * strips, rows), o = ctxOf(out), im = o.createImageData(W * strips, rows);
-    const lead = [...list].sort((a, b) => b.C * Math.sqrt(b.share) - a.C * Math.sqrt(a.share)).map((s) => s.i);
+    const strips = n, sw = w / strips, W = 40, rows = 400, SP = 4, rad = list.map((s) => 0.6 + Math.sqrt(s.share) * 1.5), ink: Lab[][][] = list.map((s) => Array.from({ length: C }, () => Array.from({ length: W }, () => s.lab))), out = canvas(W * strips, rows), o = ctxOf(out), im = o.createImageData(W * strips, rows);
+    const lead = chain(m).filter((s) => s.i < n).map((s) => s.i), end: RGB[] = [];
     // Lab blending stays fast here; each contact pulls both sides toward the pigment mix
     const memo = new Map<number, Lab>(), key = (l: Lab) => (Math.round(l[0] * 25) * 32 + Math.round(l[1] * 40) + 16) * 32 + Math.round(l[2] * 40) + 16, blend = (a: Lab, b: Lab) => { const k = key(a) * 32768 + key(b); let q = memo.get(k); if (!q) memo.set(k, (q = toLab(...pigment([[toRgb(a), 1], [toRgb(b), 1]])))); return q; };
     for (let y = 0; y < rows; y++) {
       for (const [a, b] of tree) { const K = Float32Array.from({ length: W }, (_, x) => 0.04 + 0.95 * Math.max(0, fbm(x * 0.13 + a * 7, y * 0.007, a * 5 + b, 3) - 0.36) ** 1.2); for (let s = 0; s < 5; s++) { const ia = Math.floor(((y + s * 0.2) * SP) / rad[a]) % C, ib = Math.floor(((y + s * 0.2) * SP) / rad[b] + C / 2) % C; for (let x = 0; x < W; x++) { const p = ink[a][ia][x], q = ink[b][ib][x], k = K[x], z = blend(p, q); ink[a][ia][x] = mixLab(p, z, k); ink[b][ib][x] = mixLab(q, z, k); } } }
-      for (let s = 0; s < strips; s++) { const a = lead[s % n], i = Math.floor((y * SP) / rad[a]) % C; for (let x = 0; x < W; x++) { const l = ink[a][i][x], p = toRgb(l), j = (y * W * strips + s * W + x) * 4; im.data[j] = p[0]; im.data[j + 1] = p[1]; im.data[j + 2] = p[2]; im.data[j + 3] = 255; } }
+      for (let s = 0; s < strips; s++) { const a = lead[s % n], i = Math.floor((y * SP) / rad[a]) % C; for (let x = 0; x < W; x++) { const p = toRgb(mixLab(list[a].lab, ink[a][i][x], smooth(0.08, 0.2, y / rows))), j = (y * W * strips + s * W + x) * 4; im.data[j] = p[0]; im.data[j + 1] = p[1]; im.data[j + 2] = p[2]; im.data[j + 3] = 255; } }
     }
     o.putImageData(im, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(out as CanvasImageSource, 0, 0, w, h);
-    // Paper shows through the thin ink
-    const d = c.getImageData(0, 0, Math.round(w), Math.round(h)), D = d.data; for (let i = 0, p = 0; i < D.length; i += 4, p++) { const x = p % d.width, y = (p / d.width) | 0, k = noise(x * 0.7 / u1(h), y * 0.7 / u1(h), 4) > 0.86 ? 0.35 : 0, l = (noise(x * 0.5, y * 0.008, 7) - 0.5) * 14; D[i] = clamp(lerp(D[i], 246, k) + l, 0, 255); D[i + 1] = clamp(lerp(D[i + 1], 244, k) + l, 0, 255); D[i + 2] = clamp(lerp(D[i + 2], 238, k) + l, 0, 255); } c.putImageData(d, 0, 0);
+    // The foot of each strip is one flat color: all the ink its roller holds at the end.
+    for (let s = 0; s < strips; s++) { const t = [0, 0, 0]; for (const q of ink[lead[s]]) for (const l of q) l.forEach((v, k) => (t[k] += v / (C * W))); end.push(toRgb(t as Lab)); c.fillStyle = css(end[s]); c.fillRect(s * sw, h * 0.92, sw + 1, h * 0.08 + 1); }
     const u = h / 2048; for (let s = 0; s < strips; s++) { const q = list[lead[s % n]]; text(c, cap(nm(q)), s * sw + 24 * u, 60 * u, 36 * u, inkOn(q.rgb), { bold: true, max: sw - 44 * u }); c.fillStyle = "rgba(0,0,0,.25)"; if (s) c.fillRect(s * sw - 1, 0, 2, h); }
-    const dirt = lead.slice(0, strips).map((a) => ({ a, d: dist(ink[a][0][W >> 1], list[a].lab) })).sort((p, q) => q.d - p.d)[0]; void r;
-    return `${cap(nm(list[dirt.a]))} changes most once the rollers start to share ink.`;
+    const dirt = lead.map((a, i) => ({ a, d: dist(toLab(...end[i]), list[a].lab) })).sort((p, q) => q.d - p.d)[0]; void r;
+    return !tree.length ? "One color, so no ink to trade." : `${cap(nm(list[dirt.a]))} changes most once the rollers start to share ink.`;
   },
 };
-const u1 = (h: number) => h / 2048;
 
 export const floor: Study = {
   id: "floor", name: "Same rules, no picture", group: "Made things", ...SQUARE,
