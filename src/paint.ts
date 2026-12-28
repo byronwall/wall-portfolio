@@ -93,7 +93,7 @@ export class Paint {
   /** Light from the top left; paint throws a short shadow. `ground` fills bare pixels. */
   render(ctx: Ctx, ground: (x: number, y: number) => RGB, gloss = 0.5) {
     const { w, h, hgt, wet, col } = this, im = ctx.createImageData(w, h), d = im.data, k = 1000 / Math.max(w, h);
-    const off = Math.max(2, Math.round(4 / k)), H = (x: number, y: number) => hgt[clamp(y, 0, h - 1) * w + clamp(x, 0, w - 1)] * wet[clamp(y, 0, h - 1) * w + clamp(x, 0, w - 1)];
+    const off = Math.max(2, Math.round(4 / k)), up = new Float64Array(w * h), H = (x: number, y: number) => up[(y < 0 ? 0 : y >= h ? h - 1 : y) * w + (x < 0 ? 0 : x >= w ? w - 1 : x)]; for (let i = 0; i < up.length; i++) up[i] = hgt[i] * wet[i];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x, a = wet[i], g = ground(x, y);
       let sh = 0;
