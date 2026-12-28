@@ -16,7 +16,7 @@ export async function answer(a: Ask, get: (id: number) => Model) {
 }
 if (typeof document === "undefined" && typeof self !== "undefined") self.onmessage = async (e: MessageEvent) => {
   const d = e.data;
-  if (d.fonts) { fonts = Promise.all(d.fonts.map(async ([w, u]: [string, string]) => { const f = new FontFace("Schibsted Grotesk", `url(${u})`, { weight: w }); (self as unknown as { fonts: FontFaceSet }).fonts.add(await f.load()); })).catch(() => {}); return; }
+  if (d.fonts) { fonts = Promise.all(d.fonts.map(async ([n, w, u]: [string, string, string]) => { const f = new FontFace(n, `url(${u})`, { weight: w }); (self as unknown as { fonts: FontFaceSet }).fonts.add(await f.load()); })).catch(() => {}); return; }
   if (d.model) { ms.set(d.id, d.model); return; }
   await fonts;
   try { const r = await answer(d, (id) => ms.get(id)!); postMessage({ n: d.n, ...r }, { transfer: r.bmp ? [r.bmp] : [] }); } catch (err) { console.error(d.study, err); postMessage({ n: d.n, bad: String(err) }); }

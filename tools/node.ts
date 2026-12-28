@@ -2,6 +2,7 @@ import { createCanvas, GlobalFonts, loadImage } from "@napi-rs/canvas";
 import { analyze, fit } from "../src/analyze.ts";
 const f = new URL("../node_modules/@fontsource/schibsted-grotesk/files/", import.meta.url).pathname;
 for (const w of [500, 700]) GlobalFonts.registerFromPath(`${f}schibsted-grotesk-latin-${w}-normal.woff2`, "Schibsted Grotesk");
+GlobalFonts.registerFromPath(new URL("../node_modules/@fontsource/newsreader/files/newsreader-latin-400-normal.woff2", import.meta.url).pathname, "Newsreader");
 (globalThis as Record<string, unknown>).OffscreenCanvas = function (w: number, h: number) { return createCanvas(w, h); };
 export { createCanvas };
 

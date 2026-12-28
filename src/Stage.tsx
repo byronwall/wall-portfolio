@@ -22,7 +22,7 @@ export function Stage() {
   const [out, setOut] = createSignal<Out>(), [busy, setBusy] = createSignal(false), [err, setErr] = createSignal(""), [did, setDid] = createSignal(""), [guess, setGuess] = createSignal<Lab[]>(), [play, setPlay] = createSignal(false), [feed, setFeed] = createSignal(false), [trying, setTrying] = createSignal(false), [box, setBox] = createSignal({ w: 800, h: 700 }), [mark, setMark] = createSignal(true), [codes, setCodes] = createSignal(true), [shown, setShown] = createSignal(false), [near, setNear] = createSignal(false), [past, setPast] = createSignal<Snap[]>([]), [every, setEvery] = createSignal(false);
   const isSurvey = () => st().study.id === "survey";
   let cv!: HTMLCanvasElement, area!: HTMLDivElement;
-  const st = () => stage()!, framed = () => codes() && !st().study.own, seen = () => shown() && framed(), z = createMemo(() => { const { w, h } = size(st().study, model()!, st()); return seen() ? frameSize(w, h, mark()) : { w, h }; });
+  const st = () => stage()!, framed = () => codes() && !st().study.own, seen = () => shown() && framed(), z = createMemo(() => { const { w, h } = size(st().study, model()!, st()); return seen() ? frameSize(w, h) : { w, h }; });
   onMount(() => { const ro = new ResizeObserver(() => setBox({ w: area.clientWidth - 48, h: area.clientHeight - 48 })); ro.observe(area); const k = (e: KeyboardEvent) => { if (e.key === "Escape") return document.querySelector(":popover-open") ? undefined : play() ? setPlay(false) : near() ? setNear(false) : setStage(); if ((e.target as HTMLElement).matches("input:not([type=checkbox]),select,textarea")) return; if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1); }; addEventListener("keydown", k); document.documentElement.classList.add("staged"); onCleanup(() => { ro.disconnect(); removeEventListener("keydown", k); document.documentElement.classList.remove("staged"); }); });
   const job = () => ({ study: st().study.id, ids: idsFor(st().study), turn: st().turn, tex: st().tex, grain: st().grain, picks: st().picks, layout: st().layout, set: st().set, night: night(), framed: framed(), guess: guess(), credit: mark() ? CREDIT : undefined });
   createEffect(on(createMemo(() => st().study), () => { setGuess(); setPlay(false); setFeed(false); setTrying(false); setNear(false); setPast([]); setEvery(false); setShown(false); }));
@@ -94,7 +94,7 @@ export function Stage() {
 }
 /** What Save picture will write, small. A click shows it on the stage. */
 function Framed(p: { job: Omit<Parameters<typeof ask>[0], "scale">; on: boolean; go: () => void }) {
-  let cv!: HTMLCanvasElement; const z = () => { const s = size(studyBy(p.job.study)!, model()!, p.job); return frameSize(s.w, s.h, !!p.job.credit); };
+  let cv!: HTMLCanvasElement; const z = () => { const s = size(studyBy(p.job.study)!, model()!, p.job); return frameSize(s.w, s.h); };
   createEffect(on(() => p.job, (job) => { let live = true; onCleanup(() => (live = false)); void ask({ ...job, frame: true, scale: Math.min(0.5, 620 / z().w) }).then((o) => { if (!live) return o.bmp?.close(); cv.width = o.bmp!.width; cv.height = o.bmp!.height; cv.getContext("bitmaprenderer")!.transferFromImageBitmap(o.bmp!); }, () => {}); }));
   return <button class="framed" classList={{ on: p.on }} aria-pressed={p.on} onClick={p.go}><canvas ref={cv} style={{ "aspect-ratio": `${z().w} / ${z().h}` }} /><span>{p.on ? "Back to the study" : "See it large"}</span></button>;
 }

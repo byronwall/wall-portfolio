@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@fontsource/newsreader':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@fontsource/schibsted-grotesk':
         specifier: ^6.0.0
         version: 6.0.0
@@ -116,6 +119,9 @@ packages:
   '@babel/types@7.29.20':
     resolution: {integrity: sha512-Ba/6lOf3owPUZdMZL2e28M8VRCJ9MTC8Kni0sIdTAneihvp+frPRIuVDBMktmpx2Wpk74ZH7OYQ+SZq+KN58Kg==}
     engines: {node: '>=6.9.0'}
+
+  '@fontsource/newsreader@6.0.1':
+    resolution: {integrity: sha512-aW5ALT2fLUME1KoiXQx4g1MN8/Hwk51wB6FpXwnIUOwmgNpoDuPFN1PFHzwlnz73wR7T62/x/vQ5Obbw+ITY1A==}
 
   '@fontsource/schibsted-grotesk@6.0.0':
     resolution: {integrity: sha512-6C0NIxhXmb8bsFETK4REkqKSOteNIgTINyznCq8oi3WsPcPGpAWJLHXj4GvbEUpsxVRQV1mX2M3N1BKhWK7CTA==}
@@ -902,6 +908,8 @@ snapshots:
     dependencies:
       '@babel/helper-string-parser': 7.29.20
       '@babel/helper-validator-identifier': 7.29.20
+
+  '@fontsource/newsreader@6.0.1': {}
 
   '@fontsource/schibsted-grotesk@6.0.0': {}
 

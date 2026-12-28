@@ -16,6 +16,7 @@
     "check:draw": "node tools/check.ts"
   },
   "dependencies": {
+    "@fontsource/newsreader": "^6.0.1",
     "@fontsource/schibsted-grotesk": "^6.0.0",
     "@napi-rs/canvas": "^1.2.1",
     "solid-js": "^1.9.21"

@@ -92,6 +92,8 @@ export const fill = (c: Ctx, col: RGB, w: number, h: number) => { c.fillStyle = 
 let late: (() => void)[] | undefined;
 /** Holds words back while `f` draws, then runs `mid` and writes them on top. A texture goes under the words. */
 export function wordsLast(f: () => void, mid: () => void) { const was = late, q: (() => void)[] = (late = []); try { f(); } finally { late = was; } mid(); q.forEach((g) => g()); }
+/** For the shared page only: its codes and credit are captions in a book. */
+export const SERIF = "Newsreader, Georgia, serif";
 export const FONT = "'Schibsted Grotesk', 'Helvetica Neue', Arial, sans-serif";
 /** A soft edge in the opposite tone, for words on a busy texture. */
 const halo = (c: Ctx, s: string, x: number, y: number, size: number) => { const v = String(c.fillStyle), dark = v[0] === "#" ? parseInt(v.slice(1, 3), 16) < 128 : +v.match(/\d+/)![0] < 128; c.save(); c.strokeStyle = dark ? "rgba(255,255,255,.8)" : "rgba(0,0,0,.45)"; c.lineWidth = size * 0.24; c.lineJoin = "round"; c.strokeText(s, x, y); c.restore(); };

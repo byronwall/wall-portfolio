@@ -1,9 +1,9 @@
-import { build, type Model, type Swatch } from "./analyze.ts";
+import { build, type Model } from "./analyze.ts";
 import { look, type Brief, type Look } from "./brief.ts";
-import { css, dist, inkOn, toLab, toRgb, type RGB } from "./color.ts";
+import { css, dist, inkOn, toLab, type RGB } from "./color.ts";
 import { rng } from "./kit.ts";
 import type { Ctx } from "./paint.ts";
-import { canvas, ctxOf, fill, ground, pct, picture, setNight, text, wordsLast, type Pick5, type Study } from "./study.ts";
+import { SERIF, canvas, ctxOf, fill, ground, pct, picture, setNight, text, wordsLast, type Pick5, type Study } from "./study.ts";
 import { applyTexture, texture } from "./textures.ts";
 
 const SIDE = 40;
@@ -55,29 +55,23 @@ export function render({ study, m, all, turn, scale, guess, tex, grain, picks, l
   return { cv, line };
 }
 
-/** Wide pictures get the source above them, so the study keeps its size on a phone. Everything else gets it on the left. */
-const wide = (w: number, h: number) => w / h > 1.5;
-export function frameSize(w: number, h: number, credit = true) { return wide(w, h) ? { w, h: Math.round(h + w * (credit ? 0.127 : 0.115)) } : { w: Math.round(w + Math.max(w, h * 0.8) * 0.25), h }; }
-/** What gets shared: the picture and its colors on a panel of their own, then the study. */
+/** The measures of a shared page. A wide study gets a smaller unit, so its foot stays in proportion. */
+const page = (w: number, h: number) => { const u = Math.min(w, 1.1 * Math.sqrt(w * h)) / 1080, M = 96 * u, H = 250 * u; return { u, M, H, w: Math.round(w + 2 * M), h: Math.round(M + h + 44 * u + H + M) }; };
+export const frameSize = (w: number, h: number) => { const p = page(w, h); return { w: p.w, h: p.h }; };
+/** What gets shared: a page from an art book. The study with wide margins, then the picture and its colors under it. */
 export function frame(all: Model[], art: ReturnType<typeof canvas>, credit?: string) {
-  const m = all[0], w = art.width, h = art.height, top = wide(w, h), z = frameSize(w, h, !!credit), cv = canvas(z.w, z.h), c = ctxOf(cv), a = ctxOf(art), n = m.pal.length, at = (x: number, y: number) => { const d = a.getImageData(Math.round(x), Math.round(y), 1, 1).data; return [d[0], d[1], d[2]] as RGB; };
-  // The panel takes a plain ground from the study and moves it a step, darker on light and lighter on dark. A strong color stays the study's own.
-  const edge = [0.01, 0.3, 0.6, 0.99].map((t) => (top ? at(t * (w - 1), 2) : at(2, t * (h - 1)))), flat = edge.every((q) => dist(toLab(...q), toLab(...edge[0])) < 0.03), [L, A, B] = toLab(...(flat && Math.hypot(...toLab(...edge[0]).slice(1)) < 0.045 ? edge[0] : ground(m, 0.965, 0.006))), g = toRgb([L > 0.5 ? L - 0.075 : L + 0.085, A * 1.3, B * 1.3]), ink = inkOn(g);
-  fill(c, g, z.w, z.h); c.imageSmoothingQuality = "high";
-  const pic = (x: number, y: number, W: number, H: number) => { const cols = Math.ceil(Math.sqrt(all.length)), rows = Math.ceil(all.length / cols), gap = all.length > 1 ? W * 0.03 : 0, cw = (W - gap * (cols - 1)) / cols, ch = (H - gap * (rows - 1)) / rows; let R = 0, B = 0; all.forEach((q, i) => { const k = Math.min(cw / q.w, ch / q.h), X = (i % cols) * (cw + gap), Y = ((i / cols) | 0) * (ch + gap); c.drawImage(picture(q) as CanvasImageSource, x + X, y + Y, q.w * k, q.h * k); R = Math.max(R, X + q.w * k); B = Math.max(B, Y + q.h * k); }); return { w: R, h: B }; };
-  const block = (s: Swatch, x: number, y: number, W: number, H: number, u: number) => { c.fillStyle = css(s.rgb); c.beginPath(); c.roundRect(x, y, W, H, 5 * u); c.fill(); if (dist(s.lab, toLab(...g)) < 0.05) { c.strokeStyle = css(ink, 0.3); c.lineWidth = 1.5 * u; c.stroke(); } return inkOn(s.rgb); };
-  if (top) {
-    // Two rows, so the codes stay readable on a phone. Each row fills the width.
-    const u = w / 1600, H = z.h - h, M = 22 * u, T = H - 2 * M - (credit ? 19 * u : 0), b = pic(M, M, 460 * u, T), x = M + b.w + 14 * u, gap = 7 * u, rows = n > 5 ? 2 : 1, first = Math.ceil(n / rows), bh = (T + gap) / rows - gap;
-    c.drawImage(art as CanvasImageSource, 0, H);
-    m.pal.forEach((s, i) => { const low = i >= first, k = low ? n - first : first, bw = (w - M - x + gap) / k - gap, X = x + (low ? i - first : i) * (bw + gap), Y = M + (low ? bh + gap : 0), f = Math.min(25 * u, ((w - M - x) / first - 26 * u) / 4.3), q = block(s, X, Y, bw, bh, u); text(c, s.hex, X + 10 * u, Y + bh / 2 - f * 0.12, f, q, { bold: true }); text(c, pct(s.share), X + 10 * u, Y + bh / 2 + f * 0.86, f * 0.84, q, { a: 0.8 }); });
-    if (credit) text(c, credit, w - M, H - 12 * u, 16 * u, ink, { a: 0.65, align: "right" });
-    return cv;
-  }
-  // The list keeps its own height, so it stays quiet beside the study. The rest of the panel is empty.
-  const P = z.w - w, u = P / 300, M = 20 * u, W = P - 2 * M, b = pic(M, M, W, h * 0.42), y0 = M + b.h + 12 * u, end = h - M - (credit ? 24 * u : 0), gap = 4 * u, bh = Math.min(43 * u, (end - y0 + gap) / n - gap); c.drawImage(art as CanvasImageSource, P, 0);
-  m.pal.forEach((s, i) => { const y = y0 + i * (bh + gap), f = Math.min(24 * u, bh * 0.6), q = block(s, M, y, W, bh, u); text(c, s.hex, M + 13 * u, y + bh / 2 + f * 0.35, f, q, { bold: true }); text(c, pct(s.share), M + W - 13 * u, y + bh / 2 + f * 0.33, f * 0.82, q, { a: 0.8, align: "right" }); });
-  if (credit) text(c, credit, M, h - M + 4 * u, 16.5 * u, ink, { a: 0.65, max: W });
+  const m = all[0], w = art.width, h = art.height, { u, M, H, ...z } = page(w, h), cv = canvas(z.w, z.h), c = ctxOf(cv), a = ctxOf(art), at = (x: number, y: number) => { const d = a.getImageData(Math.round(x * (w - 1)), Math.round(y * (h - 1)), 1, 1).data; return [d[0], d[1], d[2]] as RGB; };
+  // A study on a plain quiet ground lends it to the whole page. Any other study sits on paper, as a plate.
+  const edge = [[0.01, 0.01], [0.99, 0.01], [0.01, 0.5], [0.99, 0.5], [0.01, 0.99], [0.99, 0.99], [0.3, 0.01], [0.7, 0.99]].map(([x, y]) => at(x, y)), flat = edge.every((q) => dist(toLab(...q), toLab(...edge[0])) < 0.03) && Math.hypot(...toLab(...edge[0]).slice(1)) < 0.045, g = flat ? edge[0] : ground(m, 0.975, 0.004), ink = inkOn(g);
+  const put = (s: string, x: number, y: number, f: number, al: number, right = false) => { c.font = `400 ${f}px ${SERIF}`; c.textAlign = right ? "right" : "left"; c.textBaseline = "alphabetic"; c.fillStyle = css(ink, al); c.fillText(s, x, y); return c.measureText(s).width; };
+  fill(c, g, z.w, z.h); c.imageSmoothingQuality = "high"; c.drawImage(art as CanvasImageSource, M, M);
+  // The picture fills the foot's height, or its widest space. Several pictures share it as a grid.
+  const y = M + h + 44 * u, cols = Math.ceil(Math.sqrt(all.length)), rows = Math.ceil(all.length / cols), pg = all.length > 1 ? 8 * u : 0, cw = (360 * u - pg * (cols - 1)) / cols, ch = (H - pg * (rows - 1)) / rows; let R = 0, B = 0;
+  all.forEach((q, i) => { const k = Math.min(cw / q.w, ch / q.h), X = (i % cols) * (cw + pg), Y = ((i / cols) | 0) * (ch + pg); c.drawImage(picture(q) as CanvasImageSource, M + X, y + Y, q.w * k, q.h * k); R = Math.max(R, X + q.w * k); B = Math.max(B, Y + q.h * k); });
+  // Separate swatches as tall as the picture, in one row when each has room for its code and share, else in two.
+  const n = m.pal.length, x0 = M + R + 34 * u, W = M + w - x0, gap = 14 * u, sr = (W + gap) / n - gap < 94 * u ? 2 : 1, per = Math.ceil(n / sr), bw = Math.min(200 * u, (W + gap) / per - gap), T = Math.max(B, 190 * u), rg = 18 * u, rh = (T + rg) / sr - rg, f = Math.min(19 * u, bw / 5.6);
+  m.pal.forEach((s, i) => { const X = x0 + (i % per) * (bw + gap), Y = y + ((i / per) | 0) * (rh + rg), bh = rh - 27 * u; c.fillStyle = css(s.rgb); c.fillRect(X, Y, bw, bh); if (dist(s.lab, toLab(...g)) < 0.05) { c.strokeStyle = css(ink, 0.25); c.lineWidth = u; c.strokeRect(X + u / 2, Y + u / 2, bw - u, bh - u); } const tw = put(s.hex.slice(1), X, Y + rh - 2 * u, f, 0.9); put(pct(s.share), X + tw + f * 0.38, Y + rh - 2 * u, f, 0.5); });
+  if (credit) put(credit, M + w, z.h - M * 0.42, 17 * u, 0.55, true);
   return cv;
 }
 /** Only the credit, for a study saved without the frame. */
