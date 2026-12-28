@@ -201,13 +201,13 @@ function gap(a: Pt[], b: Pt[]) {
   for (const [p, q, f] of [[a, b, 1], [b, a, -1]] as const) for (let i = 0; i < p.length; i++) { const s = p[i], t = p[(i + 1) % p.length], l = Math.hypot(t[0] - s[0], t[1] - s[1]); if (l < 1e-6) continue; const X = (t[1] - s[1]) / l, Y = -(t[0] - s[0]) / l; let e = 1e9; for (const v of q) e = Math.min(e, (v[0] - s[0]) * X + (v[1] - s[1]) * Y); if (e > d) { d = e; nx = X * f; ny = Y * f; } }
   return { d, nx, ny };
 }
-/** True when the gap is over `min`. It stops at the first axis that shows it. x and y move a. */
-function over(a: Pt[], x: number, y: number, b: Pt[], min: number) {
-  for (const [p, q, px, py, qx, qy] of [[a, b, x, y, 0, 0], [b, a, 0, 0, x, y]] as const) for (let i = 0; i < p.length; i++) {
-    const s = p[i], t = p[(i + 1) % p.length], ex = t[0] - s[0], ey = t[1] - s[1], l = Math.sqrt(ex * ex + ey * ey); if (l < 1e-6) continue;
-    const X = ey / l, Y = -ex / l, k = (s[0] + px - qx) * X + (s[1] + py - qy) * Y + min; let ok = true; for (let j = 0; j < q.length; j++) if (q[j][0] * X + q[j][1] * Y <= k) { ok = false; break; } if (ok) return true;
-  } return false;
+/** Every edge of two convex shapes as an axis: its direction, and the gap along it when both shapes stand at 0, 0. Moving a shape only adds to that gap. */
+function axes(a: Pt[], b: Pt[]) {
+  const o: number[] = []; for (const [p, q, f] of [[a, b, 1], [b, a, -1]] as const) for (let i = 0; i < p.length; i++) { const s = p[i], t = p[(i + 1) % p.length], ex = t[0] - s[0], ey = t[1] - s[1], l = Math.sqrt(ex * ex + ey * ey); if (l < 1e-6) continue; const X = ey / l, Y = -ex / l; let e = 1e9; for (const v of q) e = Math.min(e, (v[0] - s[0]) * X + (v[1] - s[1]) * Y); o.push(X * f, Y * f, e); }
+  return Float64Array.from(o);
 }
+/** True when the gap is over `min`, with b moved by dx, dy from a. It stops at the first axis that shows it. */
+const over = (t: Float64Array, dx: number, dy: number, min: number) => { for (let i = 0; i < t.length; i += 3) if (t[i] * dx + t[i + 1] * dy + t[i + 2] > min) return true; return false; };
 const arc = (n: number, a0: number, a1: number, R = 1): Pt[] => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [Math.cos(a) * R, Math.sin(a) * R]; });
 export const contact: Study = {
   id: "contact", name: "Touching shapes", theme: "modern", ...CARD,
@@ -232,19 +232,19 @@ export const contact: Study = {
     // Circles round the shapes settle most distances before the exact test is needed.
     const reach = (s: (typeof S)[0]) => Math.max(...s.p.map(([x, y]) => Math.hypot(x, y)));
     // Placed one at a time, each against the color it touches most, so every contact is real. If one has no room, all shrink and it starts again.
-    const lay = (go: number) => {
-      const luck = rng(T * 1009 + go + 7), put: number[] = [], left = new Set(S.map((_, i) => i)), R0 = S.map(reach), W = new Map<number, Pt[]>();
+    const sides = new Map<number, Float64Array>(), apart = (i: number, j: number) => { const k = i * S.length + j; let t = sides.get(k); if (!t) sides.set(k, (t = axes(S[i].p, S[j].p))); return t; }, lay = (go: number) => {
+      const luck = rng(T * 1009 + go + 7), put: number[] = [], left = new Set(S.map((_, i) => i)), R0 = S.map(reach);
       while (left.size) {
         const link = pairs.find(([i, j]) => put.includes(i) !== put.includes(j)), at = link && put.includes(link[0]) ? link[0] : link?.[1], i = link ? (at === link[0] ? link[1] : link[0]) : pairs.find(([i]) => left.has(i))?.[0] ?? [...left][0], a = S[i]; let best: Pt | undefined, bs = 1e9;
-        const clear = () => fits(a) && put.every((j) => { if (Math.hypot(a.x - S[j].x, a.y - S[j].y) - R0[i] - R0[j] > air) return true; return over(a.p, a.x, a.y, W.get(j)!, j === at ? -0.6 * u : air); }), tryAt = (x: number, y: number) => { a.x = x; a.y = y; const v = Math.hypot(x - a.hx, y - a.hy) * (1 + (T ? 1.6 : 0.9) * (go % 16 || T ? luck() : 0)); if (v < bs && clear()) { bs = v; best = [x, y]; } };
+        const clear = () => fits(a) && put.every((j) => { if (Math.hypot(a.x - S[j].x, a.y - S[j].y) - R0[i] - R0[j] > air) return true; return over(apart(i, j), S[j].x - a.x, S[j].y - a.y, j === at ? -0.6 * u : air); }), tryAt = (x: number, y: number) => { a.x = x; a.y = y; const v = Math.hypot(x - a.hx, y - a.hy) * (1 + (T ? 1.6 : 0.9) * (go % 16 || T ? luck() : 0)); if (v < bs && clear()) { bs = v; best = [x, y]; } };
         if (at === undefined) for (let q = 0; q < 260; q++) { const t = q * 2.4, R = Math.sqrt(q / 260) * w * 0.8; tryAt(a.hx + Math.cos(t) * R, a.hy + Math.sin(t) * R); }
-        else for (let q = 0; q < 72; q++) { const t = (q / 72) * 6.2832, b = S[at]; let lo = 0, hi = w * 1.6; for (let z = 0; z < 16; z++) { const d = (lo + hi) / 2; a.x = b.x + Math.cos(t) * d; a.y = b.y + Math.sin(t) * d; if (d > R0[i] + R0[at] || over(a.p, a.x, a.y, W.get(at)!, 0)) hi = d; else lo = d; } tryAt(b.x + Math.cos(t) * hi, b.y + Math.sin(t) * hi); }
-        if (!best) return false; [a.x, a.y] = best; W.set(i, world(a)); put.push(i); left.delete(i);
+        else for (let q = 0; q < 72; q++) { const t = (q / 72) * 6.2832, b = S[at]; let lo = 0, hi = w * 1.6; for (let z = 0; z < 16; z++) { const d = (lo + hi) / 2; a.x = b.x + Math.cos(t) * d; a.y = b.y + Math.sin(t) * d; if (d > R0[i] + R0[at] || over(apart(i, at), b.x - a.x, b.y - a.y, 0)) hi = d; else lo = d; } tryAt(b.x + Math.cos(t) * hi, b.y + Math.sin(t) * hi); }
+        if (!best) return false; [a.x, a.y] = best; put.push(i); left.delete(i);
       }
       return true;
     };
     // Of the first few that fit, the one that can grow the most wins.
-    let won: { k: number; at: Pt[] } | undefined; for (let z = 1, ok = 0; z < 340 && ok < 6; z++) { if (lay(z - 1)) { ok++; const A = S.flatMap(world), X = A.map((p) => p[0]), Y = A.map((p) => p[1]), k = Math.min((w - 2 * M) / (Math.max(...X) - Math.min(...X)), (FH - M) / (Math.max(...Y) - Math.min(...Y))); if (!won || k > won.k) won = { k, at: S.map((s) => [s.x, s.y]) }; if (S.length < 3 || k <= 1.02) continue; } else if (z % 16 === 0 && !ok) for (const s of S) { s.p = s.p.map(([x, y]) => [x * 0.94, y * 0.94]); s.A *= 0.8836; } }
+    let won: { k: number; at: Pt[] } | undefined; for (let z = 1, ok = 0; z < 340 && ok < 6; z++) { if (lay(z - 1)) { ok++; const A = S.flatMap(world), X = A.map((p) => p[0]), Y = A.map((p) => p[1]), k = Math.min((w - 2 * M) / (Math.max(...X) - Math.min(...X)), (FH - M) / (Math.max(...Y) - Math.min(...Y))); if (!won || k > won.k) won = { k, at: S.map((s) => [s.x, s.y]) }; if (S.length < 3 || k <= 1.02) continue; } else if (z % 16 === 0 && !ok) { sides.clear(); for (const s of S) { s.p = s.p.map(([x, y]) => [x * 0.94, y * 0.94]); s.A *= 0.8836; } } }
     won?.at.forEach(([x, y], i) => { S[i].x = x; S[i].y = y; });
     { const span = () => { const A = S.flatMap(world); return [A.map((p) => p[0]), A.map((p) => p[1])]; }, [X, Y] = S.length ? span() : [[0, 1], [0, 1]], k = Math.min((w - 2 * M) / (Math.max(...X) - Math.min(...X)), (FH - M) / (Math.max(...Y) - Math.min(...Y))); if (S.length > 1 && k > 1) for (const s of S) { s.x *= k; s.y *= k; s.p = s.p.map(([x, y]) => [x * k, y * k]); }
       const [xs, ys] = S.length ? span() : [X, Y], dx = w / 2 - (Math.min(...xs) + Math.max(...xs)) / 2, dy = (FH + M) / 2 - (Math.min(...ys) + Math.max(...ys)) / 2; if (S.length) for (const s of S) { s.x += dx; s.y += dy; } }
