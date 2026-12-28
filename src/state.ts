@@ -14,7 +14,7 @@ import type { Study } from "./study.ts";
 export type Item = { id: number; name: string; src: string; own: boolean; thumb?: string; model?: Model };
 const files = import.meta.glob<string>("../public/samples/*.jpg", { eager: true, query: "?url", import: "default" });
 const thumbs = import.meta.glob<string>("../public/thumbs/*.jpg", { eager: true, query: "?url", import: "default" });
-const order = ["harbor", "poppies", "table", "night", "reef", "fog", "dashboard"];
+const order = ["plum", "cliffs", "poster", "reef", "fans", "spring", "birds", "harbor", "night", "table", "poppies", "dashboard", "fog"];
 let next = 1;
 const samples = Object.entries(files).map(([p, src]): Item => ({ id: next++, name: p.split("/").pop()!.replace(".jpg", ""), src, thumb: thumbs[p.replace("samples", "thumbs")], own: false })).sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
 

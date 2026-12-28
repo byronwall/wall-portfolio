@@ -40,7 +40,7 @@ In the app, Themes has the same instructions behind Copy agent prompt, and Edit 
 - `src/share.ts` packs the palette and a 40-cell map into a link of about 900 characters. The picture is never in the link.
 - `tools/` renders the same studies in Node: `shot.ts` for one study, `textures.ts` for a texture sheet, `serve.ts` for link previews.
 
-The sample pictures in `public/samples` were painted by this code.
+Seven of the sample pictures in `public/samples` were painted by `tools/samples.ts`. The other six are public-domain pictures from Wikimedia Commons, credited in `tools/blog.ts`. `public/thumbs` holds a 180-pixel copy of each.
 
 ## The version on the blog
 
