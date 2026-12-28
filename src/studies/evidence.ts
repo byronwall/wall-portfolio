@@ -81,7 +81,7 @@ export const roots: Study = {
     fill(c, g, w, h);
     const b = inside(m, 0, 0, w, h * 0.6), by = h * 0.8, bh = 92 * u, x0 = 48 * u, bw = w - 96 * u;
     b.y = 0;
-    c.globalAlpha = 0.42; c.drawImage(picture(m) as CanvasImageSource, b.x, b.y, b.w, b.h); c.globalAlpha = 1;
+    { const k = canvas(m.w, m.h); pixels(ctxOf(k), m.w, m.h, (x, y) => mix3(g, m.pal[m.map[y * m.w + x]].rgb, 0.34)); c.imageSmoothingEnabled = false; c.drawImage(k as CanvasImageSource, b.x, b.y, b.w, b.h); c.imageSmoothingEnabled = true; }
     const fam = families(m).map((f) => ({ ...f, x: f.items.reduce((t, s) => t + s.x * s.share, 0) / f.share })).sort((p, q) => p.x - q.x);
     const pts: number[][] = m.pal.map(() => []);
     for (let i = 0; i < 60000; i++) { const k = (r() * m.map.length) | 0, a = pts[m.map[k]]; if (a.length < 400) a.push(k); }
@@ -398,11 +398,10 @@ export const lamps: Study = {
 
 type Node = { rgb: RGB; lab: Lab; s: number; kids?: [Node, Node]; cost: number; x: number; y: number };
 export const oneColor: Study = {
-  id: "one", name: "Down to one color", group: "Paint", ...STRIP,
+  id: "one", name: "Down to one color", group: "Paint", ...CARD,
   says: "The closest colors join first. The last join is the color that never fit in.",
-  strips: () => 1,
   draw(c, m, { w, h }) {
-    const u = w / 372, g = ground(m, 0.955);
+    const u = w / 760, g = ground(m, 0.955);
     fill(c, g, w, h);
     let ns: Node[] = m.pal.map((s) => ({ rgb: s.rgb, lab: s.lab, s: s.share, cost: 0, x: 0, y: 0 }));
     const joins: Node[] = [];
@@ -412,30 +411,22 @@ export const oneColor: Study = {
       const [p, q] = [ns[b[0]], ns[b[1]]], rgb = pigment([[p.rgb, p.s], [q.rgb, q.s]]), z: Node = { rgb, lab: toLab(...rgb), s: p.s + q.s, kids: [p, q], cost: bc, x: 0, y: 0 };
       ns = ns.filter((_, i) => !b.includes(i)); ns.push(z); joins.push(z);
     }
-    const root = ns[0], mg = 26 * u, W = w - mg * 2, y0 = 120 * u, y1 = h - 350 * u;
+    const root = ns[0], mg = 34 * u, W = w - mg * 2 - 30 * u, y0 = 150 * u, y1 = h - 190 * u;
     joins.forEach((j, i) => (j.y = y0 + 130 * u + ((y1 - y0 - 200 * u) * (i + 0.6)) / joins.length));
     const min = 5 * u, wide = (n: Node) => { const l: number[] = []; const f = (q: Node): void => { if (q.kids) q.kids.forEach(f); else l.push(Math.max(min, q.s * W * 0.78)); }; f(n); return l.reduce((a, b) => a + b, 0); };
     let cur = mg; const leaves: Node[] = [], cnt = (n: Node): number => (n.kids ? cnt(n.kids[0]) + cnt(n.kids[1]) : 1), tw = wide(root), gap = cnt(root) > 1 ? (W - tw) / (cnt(root) - 1) : 0;
     const place = (n: Node) => { if (n.kids) { place(n.kids[0]); place(n.kids[1]); n.x = (n.kids[0].x * n.kids[0].s + n.kids[1].x * n.kids[1].s) / n.s; } else { const q = wide(n); n.x = cur + q / 2; n.y = y0; cur += q + gap; leaves.push(n); } };
     place(root); root.x = w / 2;
-    const ribbon = (n: Node, tx: number, ty: number, tint: RGB, off: number) => {
-      const W2 = wide(n), k = Math.max(3, Math.round(W2 / (2.2 * u)));
-      for (let i = 0; i < k; i++) {
-        const v = (i + 0.5) / k - 0.5, col = shade(n.rgb, (noise(i * 0.7, n.x, 3) - 0.5) * 0.07), G = c.createLinearGradient(0, n.y, 0, ty + 70 * u);
-        G.addColorStop(0, css(col)); G.addColorStop(0.62, css(col)); G.addColorStop(1, css(shade(tint, (noise(i * 0.7, n.x, 3) - 0.5) * 0.05)));
-        c.strokeStyle = G; c.lineWidth = W2 / k + 1.1 * u; c.lineCap = "butt";
-        const a = n.x + v * W2, b = tx + off + v * W2, my = (n.y + ty) / 2, wb = Math.sin(n.x * 0.05 + my * 0.01) * 5 * u;
-        c.beginPath(); c.moveTo(a, n.y); c.bezierCurveTo(a + wb, my, b - wb, my, b, ty); c.lineTo(b, ty + 72 * u); c.stroke();
-      }
+    const ribbon = (n: Node, tx: number, ty: number, tint: RGB, off: number, end = wide(n)) => {
+      const a = wide(n) / 2 + 0.6, b = end / 2 + 0.6, X = tx + off, my = (n.y + ty) / 2, G = c.createLinearGradient(0, n.y, 0, ty); G.addColorStop(0, css(n.rgb)); G.addColorStop(0.55, css(n.rgb)); G.addColorStop(1, css(tint)); c.fillStyle = G;
+      c.beginPath(); c.moveTo(n.x - a, n.y); c.bezierCurveTo(n.x - a, my, X - b, my, X - b, ty + 1); c.lineTo(X + b, ty + 1); c.bezierCurveTo(X + b, my, n.x + a, my, n.x + a, n.y); c.fill();
     };
     const down = (n: Node, tx: number, ty: number, tint: RGB, off: number) => { ribbon(n, tx, ty, tint, off); if (n.kids) { const a = wide(n.kids[0]), b = wide(n.kids[1]); down(n.kids[0], n.x, n.y, n.rgb, -b / 2); down(n.kids[1], n.x, n.y, n.rgb, a / 2); } };
-    down(root, w / 2, y1, root.rgb, 0);
-    const light = [0, 1, 2].map((i) => Math.sqrt(m.pal.reduce((t, s) => t + s.rgb[i] ** 2 * s.share, 0))) as RGB;
-    c.fillStyle = css(root.rgb); c.fillRect(0, y1 + 40 * u, w, 155 * u); c.fillStyle = css(light); c.fillRect(0, y1 + 195 * u, w, 155 * u);
-    text(c, "Down to one color", mg, 62 * u, 32 * u, inkOn(g), { bold: true, max: W });
-    text(c, "Mixed as paint", mg, y1 + 172 * u, 25 * u, inkOn(root.rgb), { bold: true }); text(c, "Mixed as light", mg, h - 24 * u, 25 * u, inkOn(light), { bold: true });
+    if (root.kids) { const a = wide(root.kids[0]), b = wide(root.kids[1]); down(root.kids[0], root.x, root.y, root.rgb, -b / 2); down(root.kids[1], root.x, root.y, root.rgb, a / 2); } ribbon(root, w / 2, y1, root.rgb, 0, w);
+    c.fillStyle = css(root.rgb); c.fillRect(0, y1, w, h);
+    leaves.forEach((n, i) => { const s = m.pal.find((q) => q.rgb === n.rgb)!, W2 = wide(n); c.save(); c.translate(n.x + 5 * u, y0 - 12 * u); c.rotate(-Math.PI / 3.2); text(c, cap(s.name), 0, 0, 17 * u, inkOn(g), { bold: W2 > 24 * u, max: 150 * u }); c.restore(); void i; });
     const lone = root.kids?.slice().sort((a, b) => a.s - b.s)[0];
-    return lone ? `The holdout: ${toHex(lone.rgb)}, ${pct(lone.s)} of the picture. As paint it ends ${toHex(root.rgb)}, as light ${toHex(light)}.` : "One color from the start.";
+    const line = lone ? `${lone.kids ? `The last two groups were ${pct(root.kids!.find((q) => q !== lone)!.s)} and ${pct(lone.s)}` : `${cap(nm(m.pal.find((q) => q.rgb === lone.rgb)!))} held out longest, at ${pct(lone.s)}`}. All together they mix to ${toHex(root.rgb)}.` : "One color from the start.", ik = inkOn(root.rgb); text(c, "Down to one color", mg, h - 74 * u, 25 * u, ik, { bold: true }); text(c, line, mg, h - 44 * u, 17 * u, ik, { a: 0.75, max: W }); return line;
   },
 };
 
@@ -466,38 +457,32 @@ export const takeaway: Study = {
   },
 };
 
-/** Settle the picture as sand. Shared by the still and the live jar. */
-export function sand(m: Model, gw: number, gh: number, seed: number) {
-  const r = rng(seed), g = new Int16Array(gw * gh).fill(-1), n = Math.round(gw * gh * 0.72), src: number[] = [];
-  for (let i = 0; i < n; i++) { const v = 1 - i / n; src.push(m.map[clamp(((v + between(r, -0.06, 0.06)) * m.h) | 0, 0, m.h - 1) * m.w + ((r() * m.w) | 0)]); }
-  const top = new Int16Array(gw);
-  src.forEach((l, i) => {
-    let x = clamp(Math.round(gw / 2 + Math.sin(i / n * 21) * gw * 0.3 + (r() + r() - 1) * gw * 0.16), 0, gw - 1);
-    for (let k = 0; k < gw; k++) { const L = x > 0 ? top[x - 1] : 9999, R = x < gw - 1 ? top[x + 1] : 9999, d = r() < 0.5; if (d && L < top[x] - 1) x--; else if (R < top[x] - 1) x++; else if (L < top[x] - 1) x--; else break; }
-    if (top[x] < gh) { g[(gh - 1 - top[x]) * gw + x] = l; top[x]++; }
-  });
-  return g;
+/** The picture as level layers: 7 slices from the bottom up, each sorted by color, so one color settles into one band. */
+function pour(m: Model, N: number) {
+  const seq: number[] = []; let last = -1;
+  for (let k = 0; k < 7; k++) {
+    const y1 = Math.floor(m.h * (1 - k / 7)), y0 = Math.floor(m.h * (1 - (k + 1) / 7)), n = new Array(m.pal.length).fill(0); let all = 0;
+    for (let y = y0; y < y1; y++) for (let x = 0; x < m.w; x++) { n[m.map[y * m.w + x]]++; all++; }
+    const o = n.map((v, i) => ({ v, i })).filter((e) => e.v).sort((a, b) => +(b.i === last) - +(a.i === last) || m.pal[b.i].y - m.pal[a.i].y); let t = 0, done = seq.length, want = Math.round(((k + 1) * N) / 7) - done;
+    for (const e of o) { t += e.v; while (seq.length - done < Math.round((t / all) * want)) seq.push(e.i); } if (o.length) last = o.at(-1)!.i;
+  }
+  return seq;
 }
 export const jar: Study = {
   id: "jar", name: "Poured out", group: "Made things", ...SQUARE,
-  says: "Every pixel as sand. The bottom of the picture landed first, so the jar keeps a rough memory of the scene.",
-  draw(c, m, { w, h, r, seed }) {
-    const u = w / 1080, bg = ground(m, 0.9, 0.02), jw = 620 * u, jh = 800 * u, x0 = (w - jw) / 2, y0 = 165 * u, cell = 3 * u, gw = Math.round(jw / cell), gh = Math.round(jh / cell), g = sand(m, gw, gh, seed);
+  says: "Every pixel as sand, poured from the bottom of the picture up. Each layer is as thick as the amount of that color at that height.",
+  draw(c, m, o) {
+    const { w, h, r, seed } = o, u = w / 1080, bg = ground(m, 0.93, 0.014), ink = inkOn(bg), jw = 560 * u, jh = 800 * u, x0 = 150 * u, y0 = 80 * u, cell = 3 * u, gw = Math.round(jw / cell), gh = Math.round(jh / cell), N = Math.round(gh * 0.93), seq = pour(m, N), wave = (x: number, k: number) => (fbm(x * 0.013 + k * 0.004, k * 0.012, seed % 99, 2) - 0.5) * gh * 0.09;
     fill(c, bg, w, h);
-    const sd = c.createRadialGradient(w / 2, y0 + jh, 0, w / 2, y0 + jh, jw * 0.75); sd.addColorStop(0, "rgba(0,0,0,.3)"); sd.addColorStop(1, "rgba(0,0,0,0)");
-    c.save(); c.translate(0, (y0 + jh) * 0.86); c.scale(1, 0.14); c.fillStyle = sd; c.fillRect(0, 0, w, h * 9); c.restore();
-    c.save(); c.beginPath(); c.roundRect(x0, y0 - 40 * u, jw, jh + 40 * u, 62 * u); c.clip();
-    c.fillStyle = "rgba(255,255,255,.35)"; c.fillRect(x0, 0, jw, h);
-    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const l = g[y * gw + x]; if (l < 0) continue; const t = (x / gw - 0.5) * 2; c.fillStyle = css(shade(m.pal[l].rgb, (r() - 0.5) * 0.07 - 0.16 * t ** 4)); c.fillRect(x0 + x * cell, y0 + y * cell, cell + 0.5, cell + 0.5); }
-    c.restore();
-    c.strokeStyle = "rgba(255,255,255,.75)"; c.lineWidth = 7 * u; c.beginPath(); c.roundRect(x0, y0 - 40 * u, jw, jh + 40 * u, 62 * u); c.stroke();
-    c.strokeStyle = "rgba(0,0,0,.22)"; c.lineWidth = 2 * u; c.beginPath(); c.roundRect(x0 - 5 * u, y0 - 45 * u, jw + 10 * u, jh + 50 * u, 66 * u); c.stroke();
-    c.fillStyle = "rgba(255,255,255,.28)"; c.beginPath(); c.roundRect(x0 + 34 * u, y0 + 10 * u, 26 * u, jh - 100 * u, 13 * u); c.fill();
-    const k = c.createLinearGradient(x0, 0, x0 + jw, 0); k.addColorStop(0, "#9b6b41"); k.addColorStop(0.3, "#d3a472"); k.addColorStop(1, "#7d5230");
-    c.fillStyle = k; c.beginPath(); c.roundRect(x0 + 34 * u, 58 * u, jw - 68 * u, 108 * u, 14 * u); c.fill();
-    for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(70,35,10,${between(r, 0.1, 0.4)})`; c.fillRect(x0 + between(r, 40, 580) * u, between(r, 62, 158) * u, between(r, 3, 12) * u, between(r, 2, 5) * u); }
-    text(c, `${cap(nm(m.pal[0]))} fills ${pct(m.pal[0].share)} of the jar`, w / 2, h - 44 * u, 25 * u, inkOn(bg), { a: 0.7, align: "center" });
-    return `${cap(nm(m.pal[0]))} fills ${pct(m.pal[0].share)} of the jar.`;
+    c.save(); c.beginPath(); c.roundRect(x0, y0, jw, jh, [18 * u, 18 * u, 60 * u, 60 * u]); c.clip(); c.fillStyle = "rgba(255,255,255,.45)"; c.fillRect(x0, 0, jw, h);
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const k = gh - 1 - y, q = Math.round(k - wave(x, k) + (r() + r() - 1) * 2.2); if (k - wave(x, N) > N - 1) continue; const l = seq[clamp(q, 0, seq.length - 1)]; c.fillStyle = css(shade(m.pal[l].rgb, (r() - 0.5) * 0.05)); c.fillRect(x0 + x * cell, y0 + y * cell, cell + 0.5, cell + 0.5); }
+    c.restore(); c.strokeStyle = css(ink, 0.3); c.lineWidth = 5 * u; c.beginPath(); c.roundRect(x0 - 3 * u, y0 - 3 * u, jw + 6 * u, jh + 6 * u, [20 * u, 20 * u, 62 * u, 62 * u]); c.stroke(); c.lineWidth = 14 * u; c.lineCap = "round"; c.beginPath(); c.moveTo(x0 - 10 * u, y0 - 6 * u); c.lineTo(x0 + jw + 10 * u, y0 - 6 * u); c.stroke();
+    // Name the thickest layer of each color, and keep the names apart.
+    const runs: { i: number; a: number; n: number }[] = []; seq.forEach((v, k) => { const e = runs.at(-1); if (e && e.i === v) e.n++; else runs.push({ i: v, a: k, n: 1 }); });
+    const tags = m.pal.map((s) => runs.filter((q) => q.i === s.i).sort((a, b) => b.n - a.n)[0]).filter((q) => q && q.n > N * 0.022).sort((a, b) => b.a - a.a).map((q) => { const k = q.a + q.n / 2, y = y0 + jh - (k + wave(gw - 1, k)) * cell; return { s: m.pal[q.i], y, t: y }; }), H = 48 * u;
+    tags.forEach((t, i) => { if (i) t.t = Math.max(t.t, tags[i - 1].t + H); }); for (let i = tags.length - 1, lim = y0 + jh - 8 * u; i >= 0; i--) { tags[i].t = Math.min(tags[i].t, lim); lim = tags[i].t - H; }
+    for (const t of tags) { const X = x0 + jw; c.strokeStyle = css(ink, 0.4); c.lineWidth = 2 * u; c.beginPath(); c.moveTo(X + 8 * u, t.y); c.lineTo(X + 34 * u, t.y); c.lineTo(X + 58 * u, t.t); c.lineTo(X + 74 * u, t.t); c.stroke(); text(c, cap(t.s.name), X + 86 * u, t.t + 1 * u, 25 * u, ink, { bold: true, max: w - X - 110 * u }); text(c, pct(t.s.share), X + 86 * u, t.t + 23 * u, 20 * u, ink, { a: 0.65 }); }
+    const line = `${cap(nm(m.pal[seq[0]]))} landed first, ${nm(m.pal[seq.at(-1)!])} last. ${cap(nm(m.pal[0]))} fills ${pct(m.pal[0].share)} of the jar.`; foot(c, o, "Poured out", line, bg); return line;
   },
 };
 

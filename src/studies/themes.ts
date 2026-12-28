@@ -209,7 +209,7 @@ function gap(a: Pt[], b: Pt[]) {
 const arc = (n: number, a0: number, a1: number, R = 1): Pt[] => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [Math.cos(a) * R, Math.sin(a) * R]; });
 export const contact: Study = {
   id: "contact", name: "Touching shapes", group: "Themes", theme: "modern", ...CARD,
-  says: "Shapes are pulled together where their colors share an edge in the picture. The ground is the largest color, at full strength.",
+  says: "Two shapes touch only where their colors share an edge in the picture. The ground is the largest color, at full strength.",
   draw(c, m, o) {
     const { w, h } = o, u = w / 1080, L = o.look!, P = pulls(m), K = new Set(L.keep.map((k) => k.i)), bg = m.pal[0], FH = h - 150 * u; fill(c, bg.rgb, w, h);
     const n = [3, 5, 6, 7, 8][L.busy - 1], rest = m.pal.slice(1), pickd = [...new Set([...rest.filter((s) => K.has(s.i)), ...[...rest].sort((a, b) => P[b.i] / b.share - P[a.i] / a.share).slice(0, 2), ...rest])].slice(0, Math.max(n, K.size)), sum = pickd.reduce((t, s) => t + s.share, 0) || 1, tot = Math.min(0.56, Math.max(0.3, sum * 1.15));
@@ -226,13 +226,25 @@ export const contact: Study = {
       return { s, p, A, x: lerp(0.16, 0.84, s.x) * w, y: lerp(0.14, 0.86, s.y) * FH, hx: s.x * w, hy: s.y * FH, k: K.has(s.i) };
     }), world = (s: (typeof S)[0]) => s.p.map(([x, y]): Pt => [x + s.x, y + s.y]);
     // The strongest borders that make no loop become contacts; everything else keeps its distance.
-    const root = S.map((_, i) => i), idx = new Map(S.map((s, i) => [s.s.i, i])), pairs = touching(m).filter((t) => idx.has(t.a.i) && idx.has(t.b.i)).map((t) => [idx.get(t.a.i)!, idx.get(t.b.i)!].sort((a, b) => a - b)).filter(([i, j]) => { const a = root[i], b = root[j]; if (a === b) return false; root.forEach((v, k) => { if (v === b) root[k] = a; }); return true; }), want = new Set(pairs.map((p) => p.join())), air = 20 * u, hold = (s: (typeof S)[0]) => { const xs = s.p.map((p) => p[0]), ys = s.p.map((p) => p[1]), M = 40 * u; const lo = M - Math.min(...xs), hi = w - M - Math.max(...xs), l2 = M - Math.min(...ys), h2 = FH - Math.max(...ys); s.x = lo < hi ? clamp(s.x, lo, hi) : (lo + hi) / 2; s.y = l2 < h2 ? clamp(s.y, l2, h2) : (l2 + h2) / 2;  };
-    const T = 520; for (let t = 0; t < T; t++) { const q = 1 - t / T; for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) { const a = S[i], b = S[j], z = gap(world(a), world(b)), con = want.has(i + "," + j), f = con ? (z.d > 0 ? z.d * 0.3 : z.d * 0.5) : z.d < air ? (z.d - air) * 0.42 : 0; if (!f) continue; const k = b.A / (a.A + b.A); a.x += z.nx * f * k; a.y += z.ny * f * k; b.x -= z.nx * f * (1 - k); b.y -= z.ny * f * (1 - k); }
-      for (const s of S) { s.x += (s.hx - s.x) * 0.012 * q; s.y += (s.hy - s.y) * 0.012 * q; hold(s); } }
-    for (let t = 0; t < 260; t++) { let hit = false; for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) { const a = S[i], b = S[j], z = gap(world(a), world(b)); if (z.d > -0.4 * u) continue; hit = true; const k = b.A / (a.A + b.A); a.x += z.nx * z.d * 0.5 * k; a.y += z.ny * z.d * 0.5 * k; b.x -= z.nx * z.d * 0.5 * (1 - k); b.y -= z.ny * z.d * 0.5 * (1 - k); } S.forEach(hold); if (!hit) break; }
+    const root = S.map((_, i) => i), idx = new Map(S.map((s, i) => [s.s.i, i])), pairs = touching(m).filter((t) => idx.has(t.a.i) && idx.has(t.b.i)).map((t) => [idx.get(t.a.i)!, idx.get(t.b.i)!].sort((a, b) => a - b)).filter(([i, j]) => { const a = root[i], b = root[j]; if (a === b) return false; root.forEach((v, k) => { if (v === b) root[k] = a; }); return true; }), air = 22 * u, M = 40 * u, fits = (s: (typeof S)[0]) => s.p.every(([x, y]) => x + s.x >= M && x + s.x <= w - M && y + s.y >= M && y + s.y <= FH);
+    // Placed one at a time, each against the color it touches most, so every contact is real. If one has no room, all shrink and it starts again.
+    const lay = (go: number) => {
+      const put: number[] = [], left = new Set(S.map((_, i) => i));
+      while (left.size) {
+        const link = pairs.find(([i, j]) => put.includes(i) !== put.includes(j)), at = link && put.includes(link[0]) ? link[0] : link?.[1], i = link ? (at === link[0] ? link[1] : link[0]) : pairs.find(([i]) => left.has(i))?.[0] ?? [...left][0], a = S[i]; let best: Pt | undefined, bs = 1e9;
+        const clear = () => fits(a) && put.every((j) => { const d = gap(world(a), world(S[j])).d; return j === at ? d > -0.6 * u : d > air; }), tryAt = (x: number, y: number) => { a.x = x; a.y = y; if (!clear()) return; const v = Math.hypot(x - a.hx, y - a.hy) * (1 + 0.9 * (go % 16 ? Math.abs(Math.sin((x * 1.7 + y * 2.3 + go * 91.7) / u)) : 0)); if (v < bs) { bs = v; best = [x, y]; } };
+        if (at === undefined) for (let q = 0; q < 260; q++) { const t = q * 2.4, R = Math.sqrt(q / 260) * w * 0.8; tryAt(a.hx + Math.cos(t) * R, a.hy + Math.sin(t) * R); }
+        else for (let q = 0; q < 72; q++) { const t = (q / 72) * 6.2832, b = S[at]; let lo = 0, hi = w * 1.6; for (let z = 0; z < 16; z++) { const d = (lo + hi) / 2; a.x = b.x + Math.cos(t) * d; a.y = b.y + Math.sin(t) * d; if (gap(world(a), world(b)).d > 0) hi = d; else lo = d; } tryAt(b.x + Math.cos(t) * hi, b.y + Math.sin(t) * hi); }
+        if (!best) return false; [a.x, a.y] = best; put.push(i); left.delete(i);
+      }
+      return true;
+    };
+    for (let z = 1; z < 340 && !lay(z - 1); z++) if (z % 16 === 0) for (const s of S) { s.p = s.p.map(([x, y]) => [x * 0.94, y * 0.94]); s.A *= 0.8836; }
+    { const span = () => { const A = S.flatMap(world); return [A.map((p) => p[0]), A.map((p) => p[1])]; }, [X, Y] = S.length ? span() : [[0, 1], [0, 1]], k = Math.min((w - 2 * M) / (Math.max(...X) - Math.min(...X)), (FH - M) / (Math.max(...Y) - Math.min(...Y)), 1.9); if (S.length > 1 && k > 1) for (const s of S) { s.x *= k; s.y *= k; s.p = s.p.map(([x, y]) => [x * k, y * k]); }
+      const [xs, ys] = S.length ? span() : [X, Y], dx = w / 2 - (Math.min(...xs) + Math.max(...xs)) / 2, dy = (FH + M) / 2 - (Math.min(...ys) + Math.max(...ys)) / 2; if (S.length) for (const s of S) { s.x += dx; s.y += dy; } }
     const met = pairs.filter(([i, j]) => { const d = gap(world(S[i]), world(S[j])).d; return d < 3 * u; }).length;
     for (const s of S) { path(c, world(s)); c.fillStyle = css(s.s.rgb); c.fill(); if (dist(s.s.lab, bg.lab) < 0.05) { c.strokeStyle = css(shade(s.s.rgb, bg.L > 0.5 ? -0.12 : 0.14)); c.lineWidth = 2 * u; c.stroke(); } }
-    const t = pairs[0], line = !S.length ? "One color, so nothing can touch." : !t ? `${cap(nm(bg))} holds every color apart.` : `${cap(nm(S[t[0]].s))} and ${nm(S[t[1]].s)} share the longest edge. ${met === pairs.length ? "" : `${met} of ${pairs.length} contacts drawn.`}`.trim();
+    const t = pairs[0], line = !S.length ? "One color, so nothing can touch." : S.length === 1 ? `${cap(nm(S[0].s))} sits alone on ${nm(bg)}.` : !t ? `${cap(nm(bg))} holds every color apart.` : `${cap(nm(S[t[0]].s))} and ${nm(S[t[1]].s)} share the longest edge. ${met === pairs.length ? "" : `${met} of ${pairs.length} contacts drawn.`}`.trim();
     foot(c, o, "Touching shapes", line, bg.rgb); return line;
   },
 };
