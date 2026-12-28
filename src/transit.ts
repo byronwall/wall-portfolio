@@ -7,14 +7,15 @@ export type Lane = { pts: Pt[]; at: Map<number, Pt> };
 // Eight directions, clockwise from east. Direction d and d + 4 are the same track.
 const DX = [1, 1, 0, -1, -1, -1, 0, 1], DY = [0, 1, 1, 1, 0, -1, -1, -1];
 const bend = (a: number, b: number) => ((b - a + 12) % 8) - 4; // -3 to 4, right is positive
-const FREE = [0, 14, 90, 260, 900], HALT = [0, 8, 26, 110, 500]; // what a turn costs on open track and at a stop, for 0, 45, 90, 135 and 180 degrees
+const FREE = [0, 20, 90, 260, 900], HALT = [0, 8, 26, 70, 500]; // what a turn costs on open track and at a stop, for 0, 45, 90, 135 and 180 degrees
 
-/** One path of grid points for each line, through its stops in order. */
-export function tracks(gx: number, gy: number, stops: Stop[], lines: { id: number; q: Stop[] }[]): number[][] {
+/** One path of grid points for each line, through its stops in order. Lines that are `kin` may cross for little, as the crossing becomes a station. */
+export function tracks(gx: number, gy: number, stops: Stop[], lines: { id: number; q: Stop[] }[], kin: (a: number, b: number) => boolean): number[][] {
   const W = gx + 1, H = gy + 1, N = W * H, id = (s: { x: number; y: number }) => s.y * W + s.x, stop = new Map(stops.map((s) => [id(s), s]));
-  const edge = (n: number, d: number) => (d < 4 ? n * 4 + d : (n + DY[d] * W + DX[d]) * 4 + d - 4), out = lines.map(() => [] as number[]), onEdge = new Uint8Array(N * 4), onNode = new Uint8Array(N);
+  const edge = (n: number, d: number) => (d < 4 ? n * 4 + d : (n + DY[d] * W + DX[d]) * 4 + d - 4), out = lines.map(() => [] as number[]), onEdge = new Uint8Array(N * 4), onNode = Array.from({ length: N }, () => [] as number[]);
+  const meet = (n: number, line: number) => (onNode[n].length ? (onNode[n].every((l) => kin(l, line)) ? 16 : 60) : 0);
   const dirOf = (a: number, b: number) => { const dx = (b % W) - (a % W), dy = ((b / W) | 0) - ((a / W) | 0); return DX.findIndex((x, i) => x === dx && DY[i] === dy); };
-  const mark = (p: number[], by: number) => p.forEach((n, i) => { onNode[n] += by; if (i) onEdge[edge(p[i - 1], dirOf(p[i - 1], n))] += by; });
+  const mark = (p: number[], by: number, line: number) => p.forEach((n, i) => { if (by > 0) onNode[n].push(line); else onNode[n].splice(onNode[n].indexOf(line), 1); if (i) onEdge[edge(p[i - 1], dirOf(p[i - 1], n))] += by; });
   const dist = new Int32Array(N * 8), from = new Int32Array(N * 8);
   /** The cheapest way from one stop to the next. `came` is the direction the line arrives in. */
   const leg = (a: number, b: number, came: number, line: number, mine: Set<number>, own: Set<number>): { p: number[]; d: number; cost: number } => {
@@ -23,7 +24,7 @@ export function tracks(gx: number, gy: number, stops: Stop[], lines: { id: numbe
       const x = (n % W) + DX[d], y = ((n / W) | 0) + DY[d]; if (x < 0 || y < 0 || x >= W || y >= H) return; const v = y * W + x, e = edge(n, d), sh = onEdge[e], halt = stop.get(v), here = stop.get(n);
       let k = d % 2 ? 14 : 10; if (was >= 0) k += (here ? HALT : FREE)[Math.abs(bend(was, d))];
       k += sh === 0 ? 0 : sh === 1 ? 3 : sh === 2 ? 45 : 400; if (halt && !halt.ls.has(line)) k += 500; else if (halt && v !== b) k += 500;
-      if (!sh) { if (!halt && onNode[v]) k += 60; if (!here && onNode[n]) k += 60; } if (mine.has(v)) k += 900;
+      if (!sh) { if (!halt) k += meet(v, line); if (!here) k += meet(n, line); } if (mine.has(v)) k += 900;
       if (d % 2) { const o = d === 1 || d === 5 ? edge(d === 1 ? n + 1 : n - 1, d === 1 ? 3 : 7) : edge(d === 3 ? n - 1 : n + 1, d === 3 ? 1 : 5); if (onEdge[o]) k += 160; if (own.has(o)) k += 900; }
       put(v * 8 + d, c + k, f);
     };
@@ -35,9 +36,9 @@ export function tracks(gx: number, gy: number, stops: Stop[], lines: { id: numbe
   const cost = lines.map(() => 1e9); let best = out.map((p) => p), low = 1e9;
   for (let pass = 0; pass < 6; pass++) {
     lines.forEach(({ id: l, q }, k) => {
-      mark(out[k], -1); let win: number[] = [id(q[0])], wc = 1e9;
+      mark(out[k], -1, l); let win: number[] = [id(q[0])], wc = 1e9;
       for (const Q of q.length > 1 ? [q, [...q].reverse()] : [q]) { const p = [id(Q[0])], mine = new Set(p), own = new Set<number>(); let d = -1, sum = 0; for (let i = 1; i < Q.length; i++) { const r = leg(id(Q[i - 1]), id(Q[i]), d, l, mine, own); r.p.forEach((n) => { own.add(edge(p.at(-1)!, dirOf(p.at(-1)!, n))); mine.add(n); p.push(n); }); d = r.d; sum += r.cost; } if (sum < wc) { wc = sum; win = p; } }
-      out[k] = win; cost[k] = q.length > 1 ? wc : 0; mark(win, 1);
+      out[k] = win; cost[k] = q.length > 1 ? wc : 0; mark(win, 1, l);
     });
     const sum = cost.reduce((a, b) => a + b, 0); if (pass && sum < low) { low = sum; best = [...out]; } else if (pass > 2) break;
   }

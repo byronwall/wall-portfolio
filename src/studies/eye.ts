@@ -3,7 +3,7 @@ import { chroma, clamp, css, dist, inkOn, lerp, mixLab, pigment, shade, toLab, t
 import type { Model, Swatch } from "../analyze.ts";
 import { between, noise, shuffle, smooth } from "../kit.ts";
 import { Paint, vary } from "../paint.ts";
-import { at, canvas, cap, CARD, ctxOf, fill, ground, inside, label, lead, nm, pct, picture, pixels, chose, STRIP, SQUARE, text, touching, uv, type Pick5, type Study } from "../study.ts";
+import { at, canvas, cap, CARD, ctxOf, fill, ground, inside, label, lead, nm, pct, picture, pixels, chose, STRIP, SQUARE, text, uv, type Pick5, type Study } from "../study.ts";
 import type { Ctx } from "../paint.ts";
 
 /** Reversed color at flattened light: what the eye tires against. */
@@ -192,26 +192,71 @@ function stations(c: Ctx, u: number, list: Halt[], g: RGB, edge: number) {
     rest.sort((a, b) => (a.p[0] - b.p[0]) * vx + (a.p[1] - b.p[1]) * vy).forEach(({ s }, i) => dot(along(rest.length > 1 ? i / (rest.length - 1) - 0.5 : 0), 7 * u, s.rgb));
   }
 }
+type Cell = { x: number; y: number; w: number }; type Bit = Cell & { cx: number; cy: number; f: number };
+/** Where each color is solid and where two colors meet, on a coarse grid. Specks count for little, so white flowers in a field do not make the sky touch the grass. */
+function places(m: Model) {
+  const R = Math.max(1, Math.max(m.w, m.h) / 20), cw = Math.ceil(m.w / R), ch = Math.ceil(m.h / R), n = m.pal.length, cell = (x: number, y: number) => ((y / R) | 0) * cw + ((x / R) | 0), sum = new Float64Array(cw * ch * n * 3), all = new Float64Array(cw * ch);
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { const c = cell(x, y), k = (c * n + m.map[y * m.w + x]) * 3; all[c]++; sum[k]++; sum[k + 1] += x / m.w; sum[k + 2] += y / m.h; }
+  const part = (c: number, i: number) => sum[(c * n + i) * 3] / (all[c] || 1), solid: Bit[][] = m.pal.map((_, i) => { const o: Bit[] = []; for (let c = 0; c < cw * ch; c++) { const k = (c * n + i) * 3, q = sum[k]; if (q) o.push({ x: sum[k + 1] / q, y: sum[k + 2] / q, w: q * part(c, i), cx: c % cw, cy: (c / cw) | 0, f: part(c, i) }); } return o; });
+  // A thin outline between two colors does not keep them apart, so this looks a few cells away.
+  const G = Math.max(1, Math.round(Math.max(m.w, m.h) / 80)), near = new Map<number, number>(), meet = new Map<number, Map<number, Cell>>(); for (let y = G; y < m.h; y++) for (let x = G; x < m.w; x++) { const p = m.map[y * m.w + x]; for (const q of [m.map[y * m.w + x - G], m.map[(y - G) * m.w + x]]) if (p !== q) { const c = cell(x, y), k = Math.min(p, q) * n + Math.max(p, q); near.set(k, (near.get(k) ?? 0) + 1); const w = Math.max(0, Math.min(part(c, p), part(c, q)) - 0.12); if (!w) continue; const g = meet.get(k) ?? new Map<number, Cell>(), v = g.get(c) ?? { x: 0, y: 0, w: 0 }; v.x += (x / m.w) * w; v.y += (y / m.h) * w; v.w += w; g.set(c, v); meet.set(k, g); } }
+  // Two colors meet where most of their border is, not at the average of a border in several places.
+  const joins = [...meet].map(([k, g]) => { let top = { x: 0, y: 0, w: 0 }, v = 0; for (const [c, q] of g) { v += q.w; const t = { x: 0, y: 0, w: 0 }; for (const j of [-1, 0, 1]) for (const i of [-1, 0, 1]) { const z = (c % cw) + i < 0 || (c % cw) + i >= cw ? undefined : g.get(c + j * cw + i); if (z) { t.x += z.x; t.y += z.y; t.w += z.w; } } if (t.w > top.w) top = t; } return { a: Math.min((k / n) | 0, k % n), b: k % n, v, x: top.x / (top.w || 1), y: top.y / (top.w || 1) }; }).filter((q) => q.v > 0).sort((p, q) => q.v - p.v);
+  return { solid, joins, touch: (a: number, b: number) => (near.get(Math.min(a, b) * n + Math.max(a, b)) ?? 0) > (m.w + m.h) / 80 };
+}
+/** Stops that stand for where a color is, largest part first. Each shape it makes gets one, or one at each end when it is long. A color with no solid shape gets up to `loose` in its thickest places. */
+function parts(P: Bit[], loose: number): (Cell & { of?: number })[] {
+  if (!P.length) return []; const d2 = (p: Cell, q: Cell) => (p.x - q.x) ** 2 + (p.y - q.y) ** 2, sum = (l: Cell[]) => l.reduce((t, p) => t + p.w, 0), all = sum(P);
+  const mids = (l: Bit[], n: number) => { let mid: Cell[] = [l.reduce((a, b) => (b.w > a.w ? b : a))]; while (mid.length < n) { let far = 0, at = l[0]; for (const p of l) { const d = p.w * Math.min(...mid.map((q) => d2(p, q))); if (d > far) { far = d; at = p; } } if (!far) break; mid.push(at); }
+    for (let t = 0; t < 8; t++) { const s = mid.map(() => ({ x: 0, y: 0, w: 0 })); for (const p of l) { let b = 0; mid.forEach((q, k) => { if (d2(p, q) < d2(p, mid[b])) b = k; }); s[b].x += p.x * p.w; s[b].y += p.y * p.w; s[b].w += p.w; } mid = s.filter((q) => q.w).map((q) => ({ x: q.x / q.w, y: q.y / q.w, w: q.w })); } return mid; };
+  // An average can fall where the color is not, so a stop moves to the nearest place that has it.
+  const on = (l: Bit[], q: Cell): Cell => { const top = Math.max(...l.map((p) => p.w)); const p = l.reduce((a, b) => (b.w > top * 0.15 && (a.w <= top * 0.15 || d2(b, q) < d2(a, q)) ? b : a)); return { x: p.x, y: p.y, w: q.w }; };
+  const left = new Set(P.filter((p) => p.f > 0.35)), shapes: Bit[][] = []; for (const p of left) { const l = [p]; left.delete(p); for (const q of l) for (const z of left) if (Math.abs(z.cx - q.cx) + Math.abs(z.cy - q.cy) === 1) { left.delete(z); l.push(z); } shapes.push(l); }
+  const main = shapes.filter((l) => sum(l) > all * 0.15).sort((a, b) => sum(b) - sum(a)).slice(0, 3); if (!main.length) return mids(P, loose).filter((q) => q.w > all * 0.2).map((q) => on(P, q)).sort((a, b) => b.w - a.w);
+  return main.flatMap((l, of) => { const w = sum(l), [q] = mids(l, 1); let xx = 0, yy = 0, xy = 0; for (const p of l) { const dx = p.x - q.x, dy = p.y - q.y; xx += dx * dx * p.w; yy += dy * dy * p.w; xy += dx * dy * p.w; }
+    const t = (xx + yy) / 2 / w, e = Math.hypot((xx - yy) / 2, xy) / w, long = Math.sqrt(t + e), a = Math.atan2(2 * xy, xx - yy) / 2; if (long > 0.17 && long > Math.sqrt(Math.max(0, t - e)) * 1.7) { const X = Math.cos(a) * long * 1.6, Y = Math.sin(a) * long * 1.6; return [on(l, { x: q.x - X, y: q.y - Y, w }), on(l, { x: q.x + X, y: q.y + Y, w })].map((z) => ({ ...z, of })); }
+    return mids(l, long > 0.17 && main.length < 3 ? 2 : 1).map((z) => on(l, z)); });
+}
+/** Where every line of the train map runs: stations from the picture, then tracks between them. */
+export function plan(m: Model, all: Swatch[], u: number) {
+  const on = new Set(all.map((s) => s.i)), GX = 16, GY = 18;
+  type St = Stop; const sts: St[] = [], ends = new Map<St, string[]>(), { solid, joins, touch } = places(m);
+  // The longest borders, and for a color with none of those, its own longest. So every line meets another.
+  const home = new Map(all.map(({ i }) => [i, parts(solid[i], all.length > 9 ? 1 : 2)])), far = (q: Cell, i: number) => Math.min(...(home.get(i) ?? []).map((p) => Math.hypot(p.x - q.x, p.y - q.y)));
+  const links = joins.filter((q) => on.has(q.a) && on.has(q.b)).map((q) => { const p = { x: q.x, y: q.y, w: 0 }; return { ...q, v: q.v / (1 + ((far(p, q.a) + far(p, q.b)) / 0.12) ** 2) }; }).sort((p, q) => q.v - p.v), total = links.reduce((t, q) => t + q.v, 0), met = links.slice(0, 8).filter((q) => q.v > total * 0.02);
+  // Groups of lines that do not meet yet join where their colors touch most, so it is one network.
+  const team = new Map(all.map((s) => [s.i, s.i])), top = (i: number): number => (team.get(i) === i ? i : top(team.get(i)!)); for (const q of met) team.set(top(q.a), top(q.b)); for (const q of links) if (top(q.a) !== top(q.b)) { team.set(top(q.a), top(q.b)); met.push(q); }
+  // Then a stop in each part of the picture that a color fills.
+  const raw = [...met.map((q) => ({ x: q.x, y: q.y, l: [q.a, q.b], of: "" })), ...all.flatMap(({ i }) => home.get(i)!.map((q) => ({ x: q.x, y: q.y, l: [i], of: q.of === undefined ? "" : `${i} ${q.of}` })))];
+  // The map stretches to fill the page, more where it is crowded. Two stations never share a place: one that has no room joins a neighbour on its own line.
+  const lim = (f: (r: { x: number; y: number }) => number) => { const v = raw.map(f), a = Math.min(...v), b = Math.max(...v); return (z: number) => (b - a < 0.01 ? 0.5 : (0.9 * (z - a)) / (b - a) + (0.1 * v.filter((q) => q < z).length) / (v.length - 1)); }, fx = lim((q) => q.x), fy = lim((q) => q.y);
+  type Spot = { x: number; y: number; hx: number; hy: number; ls: Set<number>; of: string[] }; const list: Spot[] = [];
+  for (const q of raw) {
+    const hx = fx(q.x) * GX, hy = fy(q.y) * GY, one = q.l.length === 1, d = (s: Spot) => Math.hypot(s.x - hx, s.y - hy), has = one ? list.filter((s) => s.ls.has(q.l[0])) : [];
+    const same = one && has.length > 1 ? has.filter((s) => d(s) < 2.8 && !(q.of && s.of.includes(q.of))).sort((a, b) => d(a) - d(b))[0] : undefined; if (same) { same.of.push(q.of); continue; }
+    const by = one ? undefined : list.filter((s) => d(s) < 2.2 && s.ls.size < 3 && q.l.some((l) => s.ls.has(l)) && q.l.every((l) => [...s.ls].every((z) => z === l || touch(l, z)))).sort((a, b) => d(a) - d(b))[0]; if (by) { q.l.forEach((l) => by.ls.add(l)); continue; }
+    list.push({ x: hx, y: hy, hx, hy, ls: new Set(q.l), of: [q.of] });
+  }
+  // Crowded stations push each other apart, and each one is pulled back to where its color is. So neighbours keep their places around each other.
+  const room = 2.8; for (let t = 0; t < 80; t++) { list.forEach((p, i) => { for (let j = i + 1; j < list.length; j++) { const q = list[j], dx = q.x - p.x || 0.01 * (i % 2 ? 1 : -1), dy = q.y - p.y || 0.01, d = Math.hypot(dx, dy), k = d < room ? ((room - d) / d) * 0.3 : 0; p.x -= dx * k; p.y -= dy * k; q.x += dx * k; q.y += dy * k; } }); for (const p of list) { p.x = clamp(lerp(p.x, p.hx, 0.06), 0, GX); p.y = clamp(lerp(p.y, p.hy, 0.06), 0, GY); } }
+  for (const q of list) { let best: Pt | undefined, bd = 1e9; for (let y = 0; y <= GY; y++) for (let x = 0; x <= GX; x++) { const z = Math.hypot(x - q.x, y - q.y); if (z < bd && !sts.some((s) => Math.max(Math.abs(s.x - x), Math.abs(s.y - y)) < 2)) { bd = z; best = [x, y]; } } if (best) { const s: St = { x: best[0], y: best[1], ls: q.ls }; sts.push(s); ends.set(s, q.of); } }
+  // Each line takes its shortest way through all its stations, but runs along a long shape before it goes to the next one.
+  const runs = new Map<string, St[]>(); for (const [s, l] of ends) for (const o of l) if (o) runs.set(o, [...(runs.get(o) ?? []), s]);
+  const beside = (p: St, [a, b]: St[]) => { const dx = b.x - a.x, dy = b.y - a.y, t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy), 0, 1); return Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y) < 3; };
+  const len = (a: St, b: St, i: number) => Math.hypot(a.x - b.x, a.y - b.y) * ([...runs].some(([o, l]) => l.length === 2 && o.startsWith(`${i} `) && beside(a, l) && beside(b, l)) ? 0.45 : 1), short = (q: St[], i: number): St[] => { let best = q, bl = 1e9; const go = (p: St[], left: St[], l: number) => { if (l >= bl) return; if (!left.length) { bl = l; best = p; return; } for (const s of left) go([...p, s], left.filter((z) => z !== s), p.length ? l + len(p.at(-1)!, s, i) : 0); }; if (q.length < 9) go([], q, 0); return best; };
+  const cell = 53.75 * u, x0 = 110 * u, y0 = 121 * u, X = (x: number) => x0 + x * cell, Y = (y: number) => y0 + y * cell;
+  const paths = all.map((s) => ({ s, q: short(sts.filter((t) => t.ls.has(s.i)).slice(0, 8), s.i), wd: lerp(11, 21, Math.sqrt(s.share / m.pal[0].share)) * u })).filter((p) => p.q.length), at = (t: { x: number; y: number }) => t.y * (GX + 1) + t.x;
+  const ways = tracks(GX, GY, sts, paths.map(({ s, q }) => ({ id: s.i, q })), touch), first = lanes(GX, ways, paths.map((p) => p.wd), 5 * u, cell, new Set(sts.map(at)));
+  // Where two lines still have to cross and their colors touch in the picture, they get a station too.
+  for (const { n, a, b } of first.cross) { const A = paths[a].s.i, B = paths[b].s.i; if (!touch(A, B)) continue; const t = sts.find((t) => at(t) === n); if (t) t.ls.add(A).add(B); else sts.push({ x: n % (GX + 1), y: (n / (GX + 1)) | 0, ls: new Set([A, B]) }); }
+  return { sts, paths, ways, first, X, Y, x0, y0, at };
+}
 export const metro: Study = {
   id: "metro", dark: true, still: true, name: "Train map", ...CARD,
   says: "Every color is a line, thicker when there is more of it. Where lines meet at a station, their colors touch in the picture.",
   draw(c, m, o) {
-    const { w, h } = o, u = w / 1080, g = ground(m, 0.975, 0.008), edge = toLab(...g)[0] < 0.5 ? 0.22 : -0.25, all = lead(m, 12), on = new Set(all.map((s) => s.i)), GX = 16, GY = 18; fill(c, g, w, h);
-    type St = Stop; const raw: { x: number; y: number; l: number[] }[] = [], sts: St[] = [];
-    // The longest borders, and for a color with none of those, its own longest. So every line meets another.
-    const links = touching(m).filter((q) => on.has(q.a.i) && on.has(q.b.i)), met = links.slice(0, 10); for (const s of all) if (!met.some((q) => q.a === s || q.b === s)) { const q = links.find((q) => q.a === s || q.b === s); if (q) met.push(q); }
-    for (const t of met) { let sx = 0, sy = 0, k = 0; for (let y = 1; y < m.h; y++) for (let x = 1; x < m.w; x++) { const p = m.map[y * m.w + x]; for (const q of [m.map[y * m.w + x - 1], m.map[(y - 1) * m.w + x]]) if ((p === t.a.i && q === t.b.i) || (p === t.b.i && q === t.a.i)) { sx += x; sy += y; k++; } } if (k) raw.push({ x: sx / k, y: sy / k, l: [t.a.i, t.b.i] }); }
-    for (const { i } of all) m.blobs.filter((b) => b.c === i).filter((b, k) => !k || b.n > m.map.length * 0.002).slice(0, all.length > 9 && met.filter((q) => q.a.i === i || q.b.i === i).length > 1 ? 1 : 2).forEach((b) => raw.push({ x: b.x, y: b.y, l: [i] }));
-    // The map stretches to fill the page, more where it is crowded; two stations never share a place.
-    const lim = (f: (r: { x: number; y: number }) => number) => { const v = raw.map(f), a = Math.min(...v), b = Math.max(...v); return (z: number) => (b - a < 1 ? 0.5 : (0.5 * (z - a)) / (b - a) + (0.5 * v.filter((q) => q < z).length) / (v.length - 1)); }, fx = lim((q) => q.x), fy = lim((q) => q.y);
-    for (const q of raw) { const gx = Math.round(fx(q.x) * GX), gy = Math.round(fy(q.y) * GY); let best: Pt | undefined, bd = 1e9; for (const apart of [3, 2]) if (!best) for (let y = 0; y <= GY; y++) for (let x = 0; x <= GX; x++) { const d = Math.hypot(x - gx, y - gy); if (d < bd && !sts.some((s) => Math.max(Math.abs(s.x - x), Math.abs(s.y - y)) < apart)) { bd = d; best = [x, y]; } } if (best) sts.push({ x: best[0], y: best[1], ls: new Set(q.l) }); }
-    // Each line takes its shortest way through all its stations.
-    const len = (a: St, b: St) => Math.hypot(a.x - b.x, a.y - b.y), short = (q: St[]): St[] => { let best = q, bl = 1e9; const go = (p: St[], left: St[], l: number) => { if (l >= bl) return; if (!left.length) { bl = l; best = p; return; } for (const s of left) go([...p, s], left.filter((z) => z !== s), p.length ? l + len(p.at(-1)!, s) : 0); }; if (q.length < 9) go([], q, 0); return best; };
-    const cell = 53.75 * u, x0 = 110 * u, y0 = 121 * u, X = (x: number) => x0 + x * cell, Y = (y: number) => y0 + y * cell;
-    const paths = all.map((s) => ({ s, q: short(sts.filter((t) => t.ls.has(s.i)).slice(0, 8)), wd: lerp(11, 21, Math.sqrt(s.share / m.pal[0].share)) * u })).filter((p) => p.q.length), at = (t: { x: number; y: number }) => t.y * (GX + 1) + t.x;
-    const ways = tracks(GX, GY, sts, paths.map(({ s, q }) => ({ id: s.i, q }))), pairs = new Set(links.flatMap((q) => [`${q.a.i} ${q.b.i}`, `${q.b.i} ${q.a.i}`])), first = lanes(GX, ways, paths.map((p) => p.wd), 5 * u, cell, new Set(sts.map(at)));
-    // Where two lines still have to cross and their colors touch in the picture, they get a station too.
-    for (const { n, a, b } of first.cross) { const A = paths[a].s.i, B = paths[b].s.i; if (!pairs.has(`${A} ${B}`)) continue; const t = sts.find((t) => at(t) === n); if (t) t.ls.add(A).add(B); else sts.push({ x: n % (GX + 1), y: (n / (GX + 1)) | 0, ls: new Set([A, B]) }); }
+    const { w, h } = o, u = w / 1080, g = ground(m, 0.975, 0.008), edge = toLab(...g)[0] < 0.5 ? 0.22 : -0.25, all = lead(m, 12); fill(c, g, w, h);
+    const { sts, paths, first, X, Y, x0, y0, at } = plan(m, all, u); type St = Stop;
     let busy = { s: m.pal[0], n: 0 }; for (const { s } of paths) { const n = sts.filter((t) => t.ls.size > 1 && t.ls.has(s.i)).length; if (n > busy.n) busy = { s, n }; }
     const seg: [number, number, number][] = [], run = first.lanes.map((l) => l.pts.map(([x, y]): Pt => [x0 + x, y0 + y])); c.lineCap = c.lineJoin = "round";
     const hubs = new Set(sts.filter((t) => t.ls.size > 1).map(at));
@@ -225,7 +270,7 @@ export const metro: Study = {
     // One name for each line, as plain type in its own color, at whichever end has room.
     const box: number[][] = []; for (const [k, { s, q }] of paths.entries()) { const t = cap(nm(s)), z = 23 * u, dark = toLab(...g)[0] < 0.5, [sl, sa, sb] = s.lab; c.font = `500 ${z}px 'Schibsted Grotesk'`; const tw = c.measureText(t).width + 8 * u, th = 30 * u; let best = [0, 0], bs = 1e9; const near = (L: number, R: number, T: number, B: number, own: boolean) => { let d = 1e9; for (const v of seg) if ((v[2] === k) === own) d = Math.min(d, Math.hypot(Math.max(L - v[0], v[0] - R, 0), Math.max(T - v[1], v[1] - B, 0))); return d; };
       // A name closer to another line than to its own reads as that line's.
-      for (const [e, cost] of [[q[0], 0], [q.at(-1)!, 0], ...q.slice(1, -1).map((v) => [v, 12] as const)] as [St, number][]) for (const [ax, ay] of [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]]) for (const far of [32, 56]) { const x = X(e.x) + ax * (far * u + tw / 2) - (ay && ax ? ax * 14 * u : 0), y = Y(e.y) + ay * (far * u + th / 2 - (ax ? 10 * u : 0)), L = x - tw / 2, R = x + tw / 2, T = y - th / 2, B = y + th / 2, over = (L < 16 * u || R > w - 16 * u || T < 16 * u || B > h - 172 * u ? 60 : 0) + box.filter((b) => b[0] < R + 8 * u && b[1] > L - 8 * u && b[2] < B + 26 * u && b[3] > T - 26 * u).length * 40 + sts.filter((v) => X(v.x) > L - 24 * u && X(v.x) < R + 24 * u && Y(v.y) > T - 24 * u && Y(v.y) < B + 24 * u).length * 25 + seg.filter((v) => v[0] > L - 10 * u && v[0] < R + 10 * u && v[1] > T - 10 * u && v[1] < B + 10 * u).length * 12 + seg.filter((v) => v[2] !== k && v[0] > L - 34 * u && v[0] < R + 34 * u && v[1] > T - 30 * u && v[1] < B + 30 * u).length * 0.8 + cost + far / 40 + (near(L, R, T, B, true) > near(L, R, T, B, false) ? 14 : 0); if (over < bs) { bs = over; best = [x, y]; } } const [x, y] = best; box.push([x - tw / 2, x + tw / 2, y - th / 2, y + th / 2]); text(c, t, x, y + 8 * u, z, toRgb([dark ? Math.max(sl, 0.78) : Math.min(sl, 0.52), sa, sb]), { align: "center" }); }
+      for (const [e, cost] of [[q[0], 0], [q.at(-1)!, 0], ...q.slice(1, -1).map((v) => [v, 12] as const)] as [St, number][]) for (const [ax, ay] of [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]]) for (const far of [32, 56]) { const x = X(e.x) + ax * (far * u + tw / 2) - (ay && ax ? ax * 14 * u : 0), y = Y(e.y) + ay * (far * u + th / 2 - (ax ? 10 * u : 0)), L = x - tw / 2, R = x + tw / 2, T = y - th / 2, B = y + th / 2, over = (L < 16 * u || R > w - 16 * u || T < 16 * u || B > h - 172 * u ? 60 : 0) + box.filter((b) => b[0] < R + 8 * u && b[1] > L - 8 * u && b[2] < B + 26 * u && b[3] > T - 26 * u).length * 40 + box.filter((b) => b[0] < R && b[1] > L && b[2] < B && b[3] > T).length * 400 + sts.filter((v) => X(v.x) > L - 24 * u && X(v.x) < R + 24 * u && Y(v.y) > T - 24 * u && Y(v.y) < B + 24 * u).length * 25 + seg.filter((v) => v[0] > L - 10 * u && v[0] < R + 10 * u && v[1] > T - 10 * u && v[1] < B + 10 * u).length * 12 + seg.filter((v) => v[2] !== k && v[0] > L - 34 * u && v[0] < R + 34 * u && v[1] > T - 30 * u && v[1] < B + 30 * u).length * 0.8 + cost + far / 40 + (near(L, R, T, B, true) > near(L, R, T, B, false) ? 14 : 0); if (over < bs) { bs = over; best = [x, y]; } } const [x, y] = best; box.push([x - tw / 2, x + tw / 2, y - th / 2, y + th / 2]); text(c, t, x, y + 8 * u, z, toRgb([dark ? Math.max(sl, 0.78) : Math.min(sl, 0.52), sa, sb]), { align: "center" }); }
     const line = busy.n ? `${cap(nm(busy.s))} is the busiest line, with ${busy.n} place${busy.n === 1 ? "" : "s"} to change.` : "One color, one line. Nowhere to change."; return line;
   },
 };
