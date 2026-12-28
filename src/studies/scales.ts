@@ -1,5 +1,5 @@
 import type { Model, Swatch } from "../analyze.ts";
-import { css, dist, hex, inkOn, shade } from "../color.ts";
+import { css, dist, hex, inkOn, shade, toLab } from "../color.ts";
 import { smooth } from "../kit.ts";
 import { canvas, cap, CARD, chose, ctxOf, fill, ground, picture, text, type Pick5, type Study } from "../study.ts";
 import { combed, hueOrder } from "./apart.ts";
@@ -17,13 +17,14 @@ export const scales: Study = {
   says: "Every main color of the picture as a full scale, light to dark, with a code for each step. The dot marks the step that is the picture's own color.",
   opts: [{ id: "n", name: "Colors", items: [["8", "Eight"], ["5", "Five"], ["all", "All"]] }, { id: "from", name: "Steps", items: [["built", "Even steps"], ["real", "Real shades only"]] }],
   draw(c, m, o) {
-    const { w, h } = o, u = w / 1080, g = ground(m, 0.975, 0.006), ink = inkOn(g), n = chose(o, "n", "8"), real = chose(o, "from", "built") === "real", list = main(m, n === "all" ? 99 : +n), x0 = 48 * u, cw = (w - 96 * u) / STEPS.length, y0 = 84 * u, rh = Math.min(170 * u, (h - y0 - 130 * u) / list.length), sh = real ? shades(m, STEPS.length) : []; fill(c, g, w, h);
-    if (!real) STEPS.forEach((s, i) => text(c, String(s), x0 + (i + 0.5) * cw, 58 * u, 18 * u, ink, { align: "center", a: 0.6 })); else { text(c, "Lightest", x0, 58 * u, 18 * u, ink, { a: 0.6 }); text(c, "Darkest", w - x0, 58 * u, 18 * u, ink, { a: 0.6, align: "right" }); }
-    let count = 0; const tag = Math.min(26 * u, rh * 0.26), code = Math.min(22 * u, rh * 0.24);
+    const { w, h } = o, u = w / 1080, g = ground(m, 0.975, 0.006), ink = inkOn(g), n = chose(o, "n", "8"), real = chose(o, "from", "built") === "real", list = main(m, n === "all" ? 99 : +n), M = 48 * u, x0 = M + 134 * u, cw = (w - M - x0) / STEPS.length, y0 = 72 * u, rh = Math.min(200 * u, (h - 98 * u - M - y0) / list.length), gap = Math.min(9 * u, rh * 0.1), sh = real ? shades(m, STEPS.length) : []; fill(c, g, w, h);
+    // The numbers stand on their columns, and each name is at the left of its row.
+    if (!real) STEPS.forEach((s, i) => text(c, String(s), x0 + (i + 0.5) * cw, y0 - 11 * u, 18 * u, ink, { align: "center", bold: true, a: 0.7 })); else { text(c, "Lightest", x0, y0 - 11 * u, 18 * u, ink, { bold: true, a: 0.7 }); text(c, "Darkest", w - M, y0 - 11 * u, 18 * u, ink, { bold: true, a: 0.7, align: "right" }); }
+    let count = 0;
     list.forEach((s, k) => {
-      const y = y0 + k * rh, l = real ? sh[s.i] : ramp(s.name, s.rgb).c, at = real ? l.reduce((b, q, i) => (Math.abs(q[1] - s.rgb[1]) < Math.abs(l[b][1] - s.rgb[1]) ? i : b), 0) : ramp(s.name, s.rgb).at, bh = rh - tag - code - 12 * u, bw = (w - 96 * u) / l.length; count += l.length;
-      text(c, cap(s.name), x0, y + tag * 0.72, tag * 0.82, ink, { bold: true });
-      l.forEach((q, i) => { const x = x0 + i * bw; c.fillStyle = css(q); c.beginPath(); c.roundRect(x + 2 * u, y + tag, bw - 4 * u, bh, 6 * u); c.fill(); c.strokeStyle = css(ink, 0.1); c.lineWidth = u; c.stroke(); if (i === at) { c.fillStyle = css(inkOn(q)); c.beginPath(); c.arc(x + bw / 2, y + tag + bh / 2, 5 * u, 0, 7); c.fill(); } text(c, hex(q), x + bw / 2, y + tag + bh + code * 0.78, 15.5 * u, ink, { align: "center", a: 0.75, max: bw - 6 * u }); });
+      const y = y0 + k * rh, bh = rh - gap, l = real ? sh[s.i] : ramp(s.name, s.rgb).c, at = real ? l.reduce((b, q, i) => (Math.abs(q[1] - s.rgb[1]) < Math.abs(l[b][1] - s.rgb[1]) ? i : b), 0) : ramp(s.name, s.rgb).at, bw = (w - M - x0) / l.length; count += l.length;
+      const words = cap(s.name).split(" "), f = Math.min(22 * u, bh * 0.36); words.forEach((t, i) => text(c, t, M, y + bh / 2 + f * 0.35 + (i - (words.length - 1) / 2) * f * 1.12, f, ink, { bold: true, max: x0 - M - 12 * u }));
+      l.forEach((q, i) => { const x = x0 + i * bw, on = inkOn(q); c.fillStyle = css(q); c.beginPath(); c.roundRect(x + u, y, bw - 2 * u, bh, 4 * u); c.fill(); if (dist(toLab(...q), toLab(...g)) < 0.05) { c.strokeStyle = css(ink, 0.14); c.lineWidth = u; c.stroke(); } if (i === at) { c.fillStyle = css(on); c.beginPath(); c.arc(x + bw / 2, y + bh * 0.3, 5.5 * u, 0, 7); c.fill(); } text(c, hex(q), x + bw / 2, y + bh / 2 + Math.max(5.5 * u, bh * 0.14 + 5 * u * (bh < 80 * u ? 1 : 0)), Math.min(17 * u, bw * 0.195), on, { align: "center", a: 0.9, max: bw - 8 * u }); });
     });
     const line = real ? `${count} shades of ${list.length} colors, every one taken from the picture.` : `${count} shades built from ${list.length} colors.`; return line;
   },

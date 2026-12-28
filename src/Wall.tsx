@@ -70,7 +70,7 @@ export function Card(p: { t: Tile; x: number; y: number; w: number; h: number })
 /** Sorts a display into OK or Terrible. Once it has a place: minus is worse, plus is better, and the middle takes it out. */
 export function RankButton(p: { id: string }) {
   const g = () => groupOf(p.id), l = () => (g() ? ranks()[g()!] : []), n = () => l().indexOf(p.id) + 1;
-  return <div class="rank" classList={{ on: g() === "order", awful: g() === "bad" }}><Show when={g()} fallback={<><button class="vote" title="Add to the end of OK" onClick={() => place(p.id, "order")}>OK</button><button class="vote" title="Send to the very end" onClick={() => place(p.id, "bad")}>Terrible</button></>}>
-    <button aria-label="One place down" title="One place down" disabled={n() === l().length} onClick={() => bump(p.id, false)}>−</button><button class="n" aria-label={`${g() === "bad" ? "Terrible" : "OK"}, number ${n()}. Take it out`} title="Take out of your ranking" onClick={() => unrank(p.id)}>{g() === "bad" ? "Terrible " : "#"}{n()}</button><button aria-label="One place up" title="One place up" disabled={n() === 1} onClick={() => bump(p.id, true)}>+</button>
+  return <div class="rank" classList={{ on: g() === "order", awful: g() === "bad" }}><Show when={g()} fallback={<><button class="vote" onClick={() => place(p.id, "order")}>OK</button><button class="vote" onClick={() => place(p.id, "bad")}>Terrible</button></>}>
+    <button aria-label="One place down" disabled={n() === l().length} onClick={() => bump(p.id, false)}>−</button><button class="n" aria-label={`${g() === "bad" ? "Terrible" : "OK"}, number ${n()}. Take it out`} onClick={() => unrank(p.id)}>{g() === "bad" ? "Terrible " : "#"}{n()}</button><button aria-label="One place up" disabled={n() === 1} onClick={() => bump(p.id, true)}>+</button>
   </Show></div>;
 }

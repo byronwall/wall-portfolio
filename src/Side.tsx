@@ -11,11 +11,11 @@ export function Side() {
   const used = () => items().filter((i) => group().includes(i.id));
   return (
     <aside class="side" aria-label="Picture">
-      <div class="top"><h1>Color studies<Show when={BLOG}> <a href="/">by Byron Wall</a></Show></h1><button class="icon" aria-label={shut() ? "Show all pictures" : "Hide the other pictures"} title={shut() ? "Show all pictures" : "Hide the other pictures"} aria-expanded={!shut()} onClick={() => setShut(!shut())}>{shut() ? "»" : "«"}</button></div>
+      <div class="top"><h1>Color studies<Show when={BLOG}> <a href="/">by Byron Wall</a></Show></h1><button class="icon" aria-label={shut() ? "Show all pictures" : "Hide the other pictures"} aria-expanded={!shut()} onClick={() => setShut(!shut())}>{shut() ? "»" : "«"}</button></div>
       <Show when={!shut()}><Shelf /></Show>
       <div class="now">
         <Show when={cur()}><Show when={many()} fallback={<><img class="pic" src={cur()!.src} alt="" /><h2>{cap(cur()!.name)} <em>{model()?.pal.length} colors</em></h2><Colors /></>}>
-          <h2>In this study <em>{group().length} pictures</em></h2><div class="used"><For each={used()}>{(it) => <img src={it.thumb ?? it.src} alt={it.name} title={it.name} />}</For></div>
+          <h2>In this study <em>{group().length} pictures</em></h2><div class="used"><For each={used()}>{(it) => <img src={it.thumb ?? it.src} alt={it.name} />}</For></div>
         </Show></Show>
       </div>
       <Show when={shut()}><button class="act swap" popovertarget="shelf">{many() ? "Change the pictures" : "Load a different image"}</button></Show>
@@ -26,23 +26,22 @@ export function Side() {
 function Shelf(p: { done?: () => void }) {
   let pick!: HTMLInputElement;
   return <div class="pics">
-    <button class="add" onClick={() => pick.click()}>Add pictures</button>
     <input ref={pick} type="file" accept="image/*" multiple hidden onChange={(e) => { void add([...e.currentTarget.files!]); e.currentTarget.value = ""; if (!many()) p.done?.(); }} />
-    <p class="hint">{many() ? "Click pictures to put them in this study, or take them out." : "Or drop or paste them. They stay on your device."}</p>
-    <div class="items"><For each={items()}>{(it) => {
+    <Show when={many()}><p class="hint">Click pictures to put them in this study, or take them out.</p></Show>
+    <div class="items"><span class="item"><button class="add" aria-label="Add your own pictures" onClick={() => pick.click()}>+</button></span><For each={items()}>{(it) => {
       const lit = () => (many() ? group().includes(it.id) : cur() === it);
-      return <span class="item" classList={{ on: lit() }}><button aria-label={it.name} title={it.name} aria-pressed={lit()} onClick={() => { if (many()) return toggle(it); void choose(it); p.done?.(); }}><img src={it.thumb ?? it.src} alt="" /></button><Show when={it.own}><button class="x" aria-label={`Remove ${it.name}`} onClick={() => drop(it)}>×</button></Show></span>;
+      return <span class="item" classList={{ on: lit() }}><button aria-label={it.name} aria-pressed={lit()} onClick={() => { if (many()) return toggle(it); void choose(it); p.done?.(); }}><img src={it.thumb ?? it.src} alt="" /></button><Show when={it.own}><button class="x" aria-label={`Remove ${it.name}`} onClick={() => drop(it)}>×</button></Show></span>;
     }}</For></div>
   </div>;
 }
 /** A row of choices, one of them on. */
-export function Pick(p: { name: string; value: string; items: [string, string][]; set: (v: string) => void }) {
-  return <div class="choice" role="group" aria-label={p.name}><h3>{p.name}</h3><div class="seg"><For each={p.items}>{([id, name]) => <button class="act" aria-pressed={p.value === id} classList={{ on: p.value === id }} onClick={() => p.set(id)}>{name}</button>}</For></div></div>;
+export function Pick(p: { name: string; row?: boolean; value: string; items: [string, string][]; set: (v: string) => void }) {
+  return <div class="choice" classList={{ row: p.row }} role="group" aria-label={p.name}><h3>{p.name}</h3><div class="seg"><For each={p.items}>{([id, name]) => <button class="act" aria-pressed={p.value === id} classList={{ on: p.value === id }} onClick={() => p.set(id)}>{name}</button>}</For></div></div>;
 }
 /** Every color of the picture. A click copies one. */
 function Colors() {
   const [done, setDone] = createSignal(-1), pal = createMemo(() => model()?.pal ?? []);
   createEffect(on(cur, () => setDone(-1)));
   const copy = async (i: number) => { const s = pal()[i]; try { await navigator.clipboard.writeText(s.hex); setDone(i); setTimeout(() => setDone((d) => (d === i ? -1 : d)), 1100); } catch { say(`Can't copy here. The color is ${s.hex}.`); } };
-  return <div class="colors"><For each={pal()}>{(s) => <button title={`${cap(s.name)}. Click to copy.`} aria-label={`Copy ${s.name}, ${s.hex}, ${pct(s.share)}`} onClick={() => copy(s.i)}><i style={{ background: s.hex }} /><span>{done() === s.i ? "Copied" : s.hex}</span><em>{pct(s.share)}</em></button>}</For></div>;
+  return <div class="colors"><For each={pal()}>{(s) => <button aria-label={`Copy ${s.name}, ${s.hex}, ${pct(s.share)}`} onClick={() => copy(s.i)}><i style={{ background: s.hex }} /><span>{done() === s.i ? "Copied" : s.hex}</span><em>{pct(s.share)}</em></button>}</For></div>;
 }

@@ -57,7 +57,7 @@ export function render({ study, m, all, turn, scale, guess, tex, grain, picks, l
 
 /** Wide pictures get the source above them, so the study keeps its size on a phone. Everything else gets it on the left. */
 const wide = (w: number, h: number) => w / h > 1.5;
-export function frameSize(w: number, h: number, credit = true) { return wide(w, h) ? { w, h: Math.round(h + w * (credit ? 0.162 : 0.15)) } : { w: Math.round(w + Math.max(w, h * 0.8) * 0.28), h }; }
+export function frameSize(w: number, h: number, credit = true) { return wide(w, h) ? { w, h: Math.round(h + w * (credit ? 0.127 : 0.115)) } : { w: Math.round(w + Math.max(w, h * 0.8) * 0.25), h }; }
 /** What gets shared: the picture and its colors on a panel of their own, then the study. */
 export function frame(all: Model[], art: ReturnType<typeof canvas>, credit?: string) {
   const m = all[0], w = art.width, h = art.height, top = wide(w, h), z = frameSize(w, h, !!credit), cv = canvas(z.w, z.h), c = ctxOf(cv), a = ctxOf(art), n = m.pal.length, at = (x: number, y: number) => { const d = a.getImageData(Math.round(x), Math.round(y), 1, 1).data; return [d[0], d[1], d[2]] as RGB; };
@@ -70,12 +70,13 @@ export function frame(all: Model[], art: ReturnType<typeof canvas>, credit?: str
     // Two rows, so the codes stay readable on a phone. Each row fills the width.
     const u = w / 1600, H = z.h - h, M = 22 * u, T = H - 2 * M - (credit ? 19 * u : 0), b = pic(M, M, 460 * u, T), x = M + b.w + 14 * u, gap = 7 * u, rows = n > 5 ? 2 : 1, first = Math.ceil(n / rows), bh = (T + gap) / rows - gap;
     c.drawImage(art as CanvasImageSource, 0, H);
-    m.pal.forEach((s, i) => { const low = i >= first, k = low ? n - first : first, bw = (w - M - x + gap) / k - gap, X = x + (low ? i - first : i) * (bw + gap), Y = M + (low ? bh + gap : 0), f = Math.min(34 * u, ((w - M - x) / first - 26 * u) / 4.3), q = block(s, X, Y, bw, bh, u); text(c, s.hex, X + 10 * u, Y + bh - f * 1.4, f, q, { bold: true }); text(c, pct(s.share), X + 10 * u, Y + bh - f * 0.42, f * 0.84, q, { a: 0.8 }); });
+    m.pal.forEach((s, i) => { const low = i >= first, k = low ? n - first : first, bw = (w - M - x + gap) / k - gap, X = x + (low ? i - first : i) * (bw + gap), Y = M + (low ? bh + gap : 0), f = Math.min(25 * u, ((w - M - x) / first - 26 * u) / 4.3), q = block(s, X, Y, bw, bh, u); text(c, s.hex, X + 10 * u, Y + bh / 2 - f * 0.12, f, q, { bold: true }); text(c, pct(s.share), X + 10 * u, Y + bh / 2 + f * 0.86, f * 0.84, q, { a: 0.8 }); });
     if (credit) text(c, credit, w - M, H - 12 * u, 16 * u, ink, { a: 0.65, align: "right" });
     return cv;
   }
-  const P = z.w - w, u = P / 300, M = 20 * u, W = P - 2 * M, b = pic(M, M, W, h * 0.42), y0 = M + b.h + 12 * u, end = h - M - (credit ? 24 * u : 0), gap = 6 * u, bh = (end - y0 + gap) / n - gap; c.drawImage(art as CanvasImageSource, P, 0);
-  m.pal.forEach((s, i) => { const y = y0 + i * (bh + gap), f = Math.min(31 * u, bh * 0.6), q = block(s, M, y, W, bh, u); text(c, s.hex, M + 13 * u, y + bh / 2 + f * 0.35, f, q, { bold: true }); text(c, pct(s.share), M + W - 13 * u, y + bh / 2 + f * 0.33, f * 0.82, q, { a: 0.8, align: "right" }); });
+  // The list keeps its own height, so it stays quiet beside the study. The rest of the panel is empty.
+  const P = z.w - w, u = P / 300, M = 20 * u, W = P - 2 * M, b = pic(M, M, W, h * 0.42), y0 = M + b.h + 12 * u, end = h - M - (credit ? 24 * u : 0), gap = 4 * u, bh = Math.min(43 * u, (end - y0 + gap) / n - gap); c.drawImage(art as CanvasImageSource, P, 0);
+  m.pal.forEach((s, i) => { const y = y0 + i * (bh + gap), f = Math.min(24 * u, bh * 0.6), q = block(s, M, y, W, bh, u); text(c, s.hex, M + 13 * u, y + bh / 2 + f * 0.35, f, q, { bold: true }); text(c, pct(s.share), M + W - 13 * u, y + bh / 2 + f * 0.33, f * 0.82, q, { a: 0.8, align: "right" }); });
   if (credit) text(c, credit, M, h - M + 4 * u, 16.5 * u, ink, { a: 0.65, max: W });
   return cv;
 }

@@ -19,7 +19,7 @@ import { GradientEditor, PickOne } from "./Gradient.tsx";
 import { zip } from "./zip.ts";
 
 export function Stage() {
-  const [out, setOut] = createSignal<Out>(), [busy, setBusy] = createSignal(false), [err, setErr] = createSignal(""), [did, setDid] = createSignal(""), [guess, setGuess] = createSignal<Lab[]>(), [play, setPlay] = createSignal(false), [feed, setFeed] = createSignal(false), [trying, setTrying] = createSignal(false), [box, setBox] = createSignal({ w: 800, h: 700 }), [mark, setMark] = createSignal(BLOG), [codes, setCodes] = createSignal(true), [shown, setShown] = createSignal(false), [near, setNear] = createSignal(false), [past, setPast] = createSignal<Snap[]>([]), [every, setEvery] = createSignal(false);
+  const [out, setOut] = createSignal<Out>(), [busy, setBusy] = createSignal(false), [err, setErr] = createSignal(""), [did, setDid] = createSignal(""), [guess, setGuess] = createSignal<Lab[]>(), [play, setPlay] = createSignal(false), [feed, setFeed] = createSignal(false), [trying, setTrying] = createSignal(false), [box, setBox] = createSignal({ w: 800, h: 700 }), [mark, setMark] = createSignal(true), [codes, setCodes] = createSignal(true), [shown, setShown] = createSignal(false), [near, setNear] = createSignal(false), [past, setPast] = createSignal<Snap[]>([]), [every, setEvery] = createSignal(false);
   const isSurvey = () => st().study.id === "survey";
   let cv!: HTMLCanvasElement, area!: HTMLDivElement;
   const st = () => stage()!, framed = () => codes() && !st().study.own, seen = () => shown() && framed(), z = createMemo(() => { const { w, h } = size(st().study, model()!, st()); return seen() ? frameSize(w, h, mark()) : { w, h }; });
@@ -53,7 +53,7 @@ export function Stage() {
   return (
     <div class="stage" role="dialog" aria-label={st().study.name}>
       <div class="area" classList={{ near: near() }} ref={area} onClick={(e) => e.target === area && setStage()}>
-        <canvas ref={cv} role="img" aria-label={`${st().study.name}. ${out()?.line ?? ""}`} title={near() ? "Click to fit" : "Click to enlarge"} classList={{ gone: play() || feed() }} style={{ width: `${z().w * k()}px`, height: `${z().h * k()}px` }} onClick={zoom} />
+        <canvas ref={cv} role="img" aria-label={`${st().study.name}. ${out()?.line ?? ""}`} classList={{ gone: play() || feed() }} style={{ width: `${z().w * k()}px`, height: `${z().h * k()}px` }} onClick={zoom} />
         <Show when={feed() && out()}><Feed n={n()} get={() => png("strips")} /></Show>
         <Show when={play() && st().study.id === "stare"}><Stare /></Show>
         <Show when={play() && st().study.id === "memory"}><Memory done={(g) => { setGuess(g); setPlay(false); }} /></Show>
@@ -61,30 +61,30 @@ export function Stage() {
         <button class="go l" aria-label="Previous" onClick={() => step(-1)}>‹</button><button class="go r" aria-label="Next" onClick={() => step(1)}>›</button>
       </div>
       <aside class="ctl" aria-label={`Controls for ${st().study.name}`}>
-        <div class="bar"><button class="act" onClick={() => setStage()} title="Escape">‹ All studies</button><span>{along().at + 1} of {along().l.length}</span><button class="icon" aria-label="Previous study" title="Left arrow" onClick={() => step(-1)}>‹</button><button class="icon" aria-label="Next study" title="Right arrow" onClick={() => step(1)}>›</button></div>
+        <div class="bar"><button class="act" onClick={() => setStage()}>‹ All studies</button><span>{along().at + 1} of {along().l.length}</span><button class="icon" aria-label="Previous study" onClick={() => step(-1)}>‹</button><button class="icon" aria-label="Next study" onClick={() => step(1)}>›</button></div>
         <div class="body2">
           <h2>{st().study.name}</h2>
           <p class="says">{st().study.says}</p>
           <Show when={!st().study.still || st().study.opts || st().study.wears}><div class="redo"><Show when={!st().study.still}><button class="act" onClick={again}>{/^gradient/.test(st().study.id) ? "New lines" : "Draw again"}</button></Show><button class="act" disabled={!past().length} onClick={undo}>Undo</button><button class="act" disabled={!changed()} onClick={reset}>Reset</button></div></Show>
           <Show when={isSurvey()}><Pick name="Layout" value={st().layout ?? "strips"} items={LAYOUTS as unknown as [string, string][]} set={(id) => { setLayout(id as "strips"); setStage({ ...st(), layout: id as "strips" }); }} /></Show>
-          <For each={st().study.opts}>{(q) => { const def = q.or ?? q.items[0][0], at = () => st().set?.[q.id] ?? def; return <div class="choice" role="group" aria-label={q.name}><h3>{q.name}</h3><div class="chips" classList={{ few: q.items.length < 4 }}><For each={q.items}>{([v, name]) => <Chip name={name} on={at() === v} how={{ ...st(), set: with_(q.id, v, def) }} go={() => change({ set: with_(q.id, v, def) })} />}</For></div></div>; }}</For>
+          <For each={st().study.opts}>{(q) => { const def = q.or ?? q.items[0][0], at = () => st().set?.[q.id] ?? def; return q.plain ? <Pick row name={q.name} value={at()} items={q.items as [string, string][]} set={(v) => change({ set: with_(q.id, v, def) })} /> : <div class="choice" role="group" aria-label={q.name}><h3>{q.name}</h3><div class="chips"><For each={q.items}>{([v, name]) => <Chip name={name} on={at() === v} how={{ ...st(), set: with_(q.id, v, def) }} go={() => change({ set: with_(q.id, v, def) })} />}</For></div></div>; }}</For>
           <Show when={st().study.id === "gradients"}><PickOne go={(line) => { const { turn } = st(); setKept({ ...kept(), gradient: { turn, grain: 1, set: { line } } }); open(studyBy("gradient")!); }} /></Show>
           <Show when={st().study.id === "gradient"}><GradientEditor begin={snap} put={(set) => tune({ set })} file={`${cur()!.name}-gradient`.replace(/[^\w-]+/g, "-").toLowerCase()} /></Show>
           <Show when={st().study.wears}><div class="choice" role="group" aria-label="Finish"><h3>Finish <Show when={wears().length > 8}><button class="more" onClick={() => setEvery(!every())}>{every() ? "Show fewer" : `Show all ${wears().length + 1}`}</button></Show></h3><div class="chips"><Chip name="As drawn" on={!st().tex} how={{ ...st(), tex: undefined }} go={() => change({ tex: undefined })} /><For each={some()}>{(t) => <Chip name={texture(t)!.name} on={st().tex === t} how={{ ...st(), tex: t }} go={() => change({ tex: t })} />}</For></div></div></Show>
           <Show when={!isSurvey() && (st().study.wears || st().tex)}><label class="grain" classList={{ off: !st().tex }}><span>Finish size</span><input type="range" min="0.5" max="2.5" step="0.1" disabled={!st().tex} value={st().grain} onChange={(e) => change({ grain: +e.currentTarget.value })} /></label></Show>
-          <Show when={st().study.dark}><Pick name="Background" value={night() ? "dark" : "light"} items={[["light", "Light"], ["dark", "Dark"]]} set={(v) => setNight(v === "dark")} /></Show>
+          <Show when={st().study.dark}><Pick row name="Background" value={night() ? "dark" : "light"} items={[["light", "Light"], ["dark", "Dark"]]} set={(v) => setNight(v === "dark")} /></Show>
           <div class="saved">
-            <Show when={!st().study.own} fallback={<h3>The saved picture</h3>}><Pick name="The saved picture" value={codes() ? "all" : "one"} items={[["all", "Picture, colors, study"], ["one", "Study only"]]} set={(v) => { setCodes(v === "all"); if (v === "one") setShown(false); }} /></Show>
-            <Show when={framed()}><Framed job={job()} on={shown()} go={() => setShown(!shown())} /></Show>
-            <label class="mark"><input type="checkbox" checked={mark()} onChange={(e) => setMark(e.currentTarget.checked)} /> A small byroni.us credit</label></div>
+            <Show when={!st().study.own} ><Pick row name="Saved picture" value={codes() ? "all" : "one"} items={[["all", "With colors"], ["one", "Study only"]]} set={(v) => { setCodes(v === "all"); if (v === "one") setShown(false); }} /></Show>
+            <div class="out"><Show when={framed()}><Framed job={job()} on={shown()} go={() => setShown(!shown())} /></Show>
+            <label class="mark"><input type="checkbox" checked={mark()} onChange={(e) => setMark(e.currentTarget.checked)} /> byroni.us credit</label></div></div>
           <Show when={!BLOG && !isSurvey()}><button class="try" onClick={() => setTrying(!trying())}>{trying() ? "Hide textures" : st().study.wears ? "Try the other textures" : "Try a texture on this"}<span class="busy" classList={{ on: busy() }}>Drawing…</span></button><Show when={trying()}><div class="chips"><For each={TEXTURES.map((t) => t.id).filter((t) => !st().study.wears?.includes(t))}>{(t) => <Chip name={texture(t)!.name} on={st().tex === t} how={{ ...st(), tex: t }} go={() => tune({ tex: st().tex === t ? undefined : t })} />}</For></div></Show></Show>
           <Show when={canRank()}><div class="judge"><RankButton id={idOf(st().study.id, st().tex)} /><Note id={idOf(st().study.id, st().tex)} /></div></Show>
         </div>
         <div class="acts">
           <Show when={st().study.id === "stare"}><button class="act main all" onClick={() => setPlay(!play())}>{play() ? "Stop" : "Try it on screen"}</button></Show>
           <Show when={st().study.id === "memory"}><button class="act main all" onClick={() => { setGuess(); setPlay(!play()); }}>{play() ? "Stop" : guess() ? "Try again" : "Start"}</button></Show>
-          <Btn id="png" main go={() => act("png", async () => save(`${file()}.png`, (await png("png")).blobs[0]))}>Save picture</Btn>
-          <Btn id="copy" done="Copied" go={copyPng}>Copy picture</Btn>
+          <Btn id="png" main go={() => act("png", async () => save(`${file()}.png`, (await png("png")).blobs[0]))}>Save</Btn>
+          <Btn id="copy" done="Copied" go={copyPng}>Copy</Btn>
           <Show when={canLink && !st().study.many}><Btn id="link" done="Copied" go={() => act("link", () => { count("color_study_link", st().study.id); return navigator.clipboard.writeText(link()); })}>Copy link</Btn></Show>
           <Show when={n()}><Btn id="strips" go={() => act("strips", async () => { const b = (await png("strips")).blobs; return save(`${file()}-strips.zip`, await zip(b.map((blob, i) => ({ name: `${file()}-${String(i + 1).padStart(2, "0")}.png`, blob })))); })}>{`Save ${n()} strips`}</Btn><button class="act" classList={{ on: feed() }} onClick={() => setFeed(!feed())}>See as a post</button></Show>
           <Show when={!BLOG}><Btn id="card" go={() => act("card", async () => save(`${file()}-link-card.png`, (await png("card")).blobs[0]))}>Save link card</Btn></Show>
@@ -103,13 +103,13 @@ type Snap = { turn: number; set?: Record<string, string>; tex?: string; grain: n
 type How = { study: Study; set?: Record<string, string>; tex?: string; turn: number };
 /** One choice, drawn: this study as it would be with that choice made, so you see what it does before you press it. */
 function Chip(p: { name: string; on: boolean; how: How; go: () => void }) {
-  let c!: HTMLCanvasElement; const z = createMemo(() => size(p.how.study, model()!, p.how)), W = 200, H = () => Math.round(W / Math.min(1.5, Math.max(0.8, z().w / z().h)));
+  let c!: HTMLCanvasElement; const z = createMemo(() => size(p.how.study, model()!, p.how)), W = 200, H = () => Math.round(W / Math.min(1.6, Math.max(1, z().w / z().h)));
   const key = createMemo(() => JSON.stringify([idsFor(p.how.study), p.how.study.id, p.how.set, p.how.tex, p.how.turn, night() && p.how.study.dark]));
   createEffect(on(key, (id) => {
     const put = (b: ImageBitmap) => { c.width = W; c.height = H(); const k = Math.max(W / b.width, H() / b.height); c.getContext("2d")!.drawImage(b, z().w / z().h > 1.6 ? 0 : (W - b.width * k) / 2, -(b.height * k - H()) * 0.25, b.width * k, b.height * k); }, had = chips.get(id); let live = true; onCleanup(() => (live = false)); if (had) return put(had);
     void ask({ study: p.how.study.id, ids: idsFor(p.how.study), turn: p.how.turn, scale: Math.min(0.3, Math.max(W / z().w, H() / z().h) * 1.2), tex: p.how.tex, set: p.how.set, framed: true, night: night() }, true).then((o) => { if (chips.size > 300) chips.clear(); chips.set(id, o.bmp!); if (live) put(o.bmp!); }, () => {});
   }));
-  return <button class="chip" classList={{ on: p.on }} aria-pressed={p.on} title={p.name} onClick={p.go}><canvas ref={c} width={W} height={H()} /><span>{p.name}</span></button>;
+  return <button class="chip" classList={{ on: p.on }} aria-pressed={p.on} onClick={p.go}><canvas ref={c} width={W} height={H()} /><span>{p.name}</span></button>;
 }
 /** How the first four strips look in a feed before anyone taps: X crops each one to the middle. */
 function Feed(p: { n: number; get: () => Promise<Out> }) {

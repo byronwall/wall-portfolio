@@ -25,10 +25,10 @@ export function Ranking() {
       <Show when={!list().length}><p class="empty" classList={{ target: hit(0) }}>{q.empty}</p></Show>
       <ol ref={ols[q.g]}>
         <For each={list()}>{(id, i) => <li classList={{ held: drag() === id, before: hit(i()), after: hit(list().length) && i() === list().length - 1 }}>
-          <div class="grip" title="Drag to move" onPointerDown={(e) => lift(e, id)}><b>{i() + 1}</b><i>⠿</i></div>
+          <div class="grip" onPointerDown={(e) => lift(e, id)}><b>{i() + 1}</b><i>⠿</i></div>
           <button class="thumb" aria-label={`Open ${display(id)!.name}`} onClick={() => open(display(id)!.study, display(id)!.tex)}><Thumb id={id} /></button>
           <div class="said"><b>{display(id)!.name}</b><Note id={id} /></div>
-          <div class="moves"><button aria-label="One place down" title="One place down" disabled={i() === list().length - 1} onClick={() => bump(id, false)}>−</button><button aria-label="One place up" title="One place up" disabled={!i()} onClick={() => bump(id, true)}>+</button><button class="word" title={q.g === "bad" ? "Move to the end of OK" : "Send to the very end"} onClick={() => place(id, q.g === "bad" ? "order" : "bad")}>{q.g === "bad" ? "OK" : "Terrible"}</button><button class="word" title="Take out of your ranking" onClick={() => unrank(id)}>Out</button></div>
+          <div class="moves"><button aria-label="One place down" disabled={i() === list().length - 1} onClick={() => bump(id, false)}>−</button><button aria-label="One place up" disabled={!i()} onClick={() => bump(id, true)}>+</button><button class="word" onClick={() => place(id, q.g === "bad" ? "order" : "bad")}>{q.g === "bad" ? "OK" : "Terrible"}</button><button class="word" onClick={() => unrank(id)}>Out</button></div>
         </li>}</For>
       </ol>
     </section>;
