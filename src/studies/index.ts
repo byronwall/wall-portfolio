@@ -1,0 +1,12 @@
+import { picture, type Study } from "../study.ts";
+import * as evidence from "./evidence.ts";
+import * as places from "./places.ts";
+import * as eye from "./eye.ts";
+const all = [...Object.values(evidence), ...Object.values(places), ...Object.values(eye)].filter((v): v is Study => typeof v === "object" && "draw" in v);
+// Strongest first; anything not named here follows.
+const ORDER = "palette matter islands loud cores same lamps weave across meadow plate sea jar roots metro takeaway press houses blur zoom tubes pots handshakes stare terrain front blot rug flags floor one job guess memory domino common".split(" ");
+const rank = (s: Study) => (ORDER.indexOf(s.id) + 100) % 100;
+export const STUDIES: Study[] = all.sort((a, b) => rank(a) - rank(b));
+/** The image itself, so a texture can go straight on it. */
+export const PICTURE: Study = { id: "picture", name: "The picture", says: "Your picture, made of something else.", group: "Paint", w: 1080, h: 1080, fit: true, draw(c, m, { w, h }) { c.imageSmoothingEnabled = true; c.drawImage(picture(m) as CanvasImageSource, 0, 0, w, h); return m.name === "shared palette" ? "The colors of a picture, and where they sat." : "Your picture, made of something else."; } };
+export const studyBy = (id: string | null) => [...STUDIES, PICTURE].find((s) => s.id === id);

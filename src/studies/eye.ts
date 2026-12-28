@@ -1,0 +1,199 @@
+import { chroma, clamp, css, dist, inkOn, lerp, mixLab, pigment, shade, toLab, toRgb, type Lab, type RGB } from "../color.ts";
+import type { Model, Swatch } from "../analyze.ts";
+import { between, fbm, noise, shuffle, smooth } from "../kit.ts";
+import { Paint, vary } from "../paint.ts";
+import { at, canvas, cap, CARD, chain, ctxOf, fill, foot, ground, inside, label, nm, pct, picture, pixels, STRIP, SQUARE, text, touching, uv, type Study } from "../study.ts";
+
+/** Reversed color at flattened light: what the eye tires against. */
+export const reversed = (m: Model) => {
+  const mean = m.pal.reduce((t, s) => t + s.C * s.share, 0), k = clamp(0.13 / (mean + 0.01), 1.6, 2.6), W = m.px?.w ?? m.w, H = m.px?.h ?? m.h, q = Math.max(1, Math.round(W / 220)), gw = Math.ceil(W / q), gh = Math.ceil(H / q), small = canvas(gw, gh);
+  pixels(ctxOf(small), gw, gh, (x, y) => { const l = toLab(...at(m, (x + 0.5) * q, (y + 0.5) * q)); return toRgb([0.66 + 0.22 * (l[0] - 0.6), -k * l[1], -k * l[2]]); });
+  return { cv: small, k };
+};
+export const stare: Study = {
+  id: "stare", name: "Stare, then look", group: "Your eye", ...CARD,
+  says: "Your eye tires of one color and adds its opposite. The lower picture has no color in it at all.",
+  draw(c, m, { w, h }) {
+    const u = w / 1080, g: RGB = [128, 128, 128]; fill(c, g, w, h);
+    const box = inside(m, 40 * u, 0, w - 80 * u, (h - 230 * u) / 2), { cv } = reversed(m), y1 = 40 * u, y2 = y1 + box.h + 74 * u, W = m.px?.w ?? m.w, H = m.px?.h ?? m.h;
+    c.imageSmoothingEnabled = true; c.drawImage(cv as CanvasImageSource, box.x, y1, box.w, box.h);
+    pixels(c, box.w, box.h, (x, y) => { const v = toRgb([toLab(...at(m, (x / box.w) * W, (y / box.h) * H))[0], 0, 0]); return v; }, box.x, y2);
+    for (const y of [y1, y2]) { c.fillStyle = "#fff"; c.beginPath(); c.arc(box.x + box.w / 2, y + box.h / 2, 11 * u, 0, 7); c.fill(); c.fillStyle = "#000"; c.beginPath(); c.arc(box.x + box.w / 2, y + box.h / 2, 6 * u, 0, 7); c.fill(); }
+    text(c, "1. Stare at the top dot for 20 seconds.   2. Look at the lower dot.", w / 2, y1 + box.h + 47 * u, 27 * u, "#fff", { bold: true, align: "center", max: w - 80 * u });
+    text(c, "The lower picture is gray. Your eye adds the color.", w / 2, h - 50 * u, 27 * u, "#fff", { align: "center" });
+    return "Stare at the top dot for 20 seconds, then look at the lower one. The lower picture is gray.";
+  },
+};
+
+export const blur: Study = {
+  id: "blur", name: "Color is a blur", group: "Your eye", ...CARD,
+  says: "Sharp gray plus a rough smear of color makes a picture that looks perfect. The eye reads detail from light.",
+  draw(c, m, { w, h }) {
+    const u = w / 1080, g = ground(m, 0.13, 0.012); fill(c, g, w, h);
+    const W = m.px?.w ?? m.w, H = m.px?.h ?? m.h, N = 40, nh = Math.max(4, Math.round((N * H) / W)), sm: Lab[] = Array.from({ length: N * nh }, (_, i) => { const s: Lab = [0, 0, 0]; for (let q = 0; q < 16; q++) { const l = toLab(...at(m, ((i % N) + ((q % 4) + 0.5) / 4) / N * W, (((i / N) | 0) + ((q >> 2) + 0.5) / 4) / nh * H)); s[0] += l[0] / 16; s[1] += l[1] / 16; s[2] += l[2] / 16; } return s; });
+    const samp = (x: number, y: number): Lab => { const X = clamp(x * N - 0.5, 0, N - 1.001), Y = clamp(y * nh - 0.5, 0, nh - 1.001), i = X | 0, j = Y | 0; return mixLab(mixLab(sm[j * N + i], sm[j * N + i + 1], X - i), mixLab(sm[(j + 1) * N + i], sm[(j + 1) * N + i + 1], X - i), Y - j); };
+    const pad = 40 * u, gap = 24 * u, sw = (w - 2 * pad - gap) / 2, sh = Math.min(sw * (H / W), h * 0.32), big = inside(m, pad, pad + sh + 84 * u, w - 2 * pad, h - sh - 270 * u);
+    pixels(c, sw, sh, (x, y) => toRgb([toLab(...at(m, (x / sw) * W, (y / sh) * H))[0], 0, 0]), pad, pad);
+    pixels(c, sw, sh, (x, y) => { const l = sm[Math.min(nh - 1, ((y / sh) * nh) | 0) * N + Math.min(N - 1, ((x / sw) * N) | 0)]; return toRgb([0.72, l[1], l[2]]); }, pad + sw + gap, pad);
+    pixels(c, big.w, big.h, (x, y) => { const l = toLab(...at(m, (x / big.w) * W, (y / big.h) * H)), q = samp(x / big.w, y / big.h); return toRgb([l[0], q[1], q[2]]); }, big.x, big.y);
+    const wt: RGB = [246, 245, 241]; text(c, "Light, sharp", pad, pad + sh + 34 * u, 24 * u, wt, { a: 0.8 }); text(c, `+  color, ${N} blocks across`, pad + sw + gap, pad + sh + 34 * u, 24 * u, wt, { a: 0.8 });
+    const line = `This picture carries ${pct((N * nh) / (W * H))} of its color, and you still read it as whole.`; foot(c, { w, h } as never, "Color is a blur", line, g); return line;
+  },
+};
+
+type Mix = { parts: [number, number][]; rgb: RGB; d: number };
+/** The fewest paints that reach every color, and a recipe in parts for each. */
+export function tubes(m: Model) {
+  const pal = m.pal.filter((s) => s.share > 0.002), kit: { rgb: RGB; name: string; found: boolean }[] = [{ rgb: [248, 247, 242], name: "white", found: false }], hot = [...pal].sort((a, b) => b.C - a.C)[0];
+  const add = (s: Swatch) => kit.push({ rgb: s.rgb, name: nm(s), found: true }); add(hot);
+  const best = (t: Lab): Mix => { let b: Mix = { parts: [], rgb: [0, 0, 0], d: 9 }; const go = (p: [number, number][]) => { const rgb = p.length > 1 ? pigment(p.map(([i, n]) => [kit[i].rgb, n])) : kit[p[0][0]].rgb, d = dist(toLab(...rgb), t) + p.reduce((s, q) => s + q[1], 0) * 0.0006; if (d < b.d) b = { parts: p, rgb, d }; }; for (let i = 0; i < kit.length; i++) { go([[i, 1]]); for (let j = i + 1; j < kit.length; j++) { for (let a = 1; a < 8; a++) for (let q = 1; a + q <= 8; q++) go([[i, a], [j, q]]); for (let k = j + 1; k < kit.length; k++) for (const [a, q, z] of [[1, 1, 1], [2, 1, 1], [1, 2, 1], [1, 1, 2], [3, 1, 1], [1, 3, 1], [1, 1, 3], [4, 1, 2], [4, 2, 1], [2, 3, 1], [2, 1, 3], [5, 1, 1]]) go([[i, a], [j, q], [k, z]]); } } return b; };
+  let mix = pal.map((s) => best(s.lab));
+  while (kit.length < 6) { let w = -1, wd = 0.05; mix.forEach((x, i) => { if (x.d > wd) { wd = x.d; w = i; } }); if (w < 0) break; add(pal[w]); mix = pal.map((s) => best(s.lab)); }
+  return { kit, pal, mix };
+}
+export const recipe: Study = {
+  id: "tubes", name: "Fewest tubes", group: "Paint", ...CARD,
+  says: "The smallest set of paints that mixes every color here, with the recipe in dabs. The vivid ones must be bought.",
+  draw(c, m, { w, h, r }) {
+    const u = w / 1080, T = tubes(m), g = ground(m, 0.955), p = new Paint(w, h), rows = T.pal.length, y0 = 370 * u, rh = (h - y0 - 150 * u) / Math.max(rows, 5), tw = (w - 96 * u) / T.kit.length;
+    T.kit.forEach((k, i) => { const x = 48 * u + tw * (i + 0.5), z = Math.min(tw * 0.28, 52 * u); p.mound(x, 250 * u, z, k.rgb, r, 3); p.stroke({ x, y: 218 * u, len: 60 * u, wid: z * 0.5, ang: 1.57, rgb: k.rgb, dry: 0, thick: 1.4 }, r); });
+    T.mix.forEach((x, i) => { const y = y0 + (i + 0.5) * rh; let X = 62 * u; for (const [k, n] of x.parts) { for (let q = 0; q < n; q++) { const z = Math.min(rh * 0.27, 19 * u); p.mound(X + z, y + between(r, -2, 2) * u, z, vary(T.kit[k].rgb, r, 0.015), r, 1.6); X += z * 2 + 9 * u; } X += 16 * u; } p.stroke({ x: 650 * u, y, len: 190 * u, wid: rh * 0.7, ang: between(r, -0.03, 0.03), rgb: x.rgb, second: x.parts.length > 1 ? T.kit[x.parts[0][0]].rgb : undefined, dry: 0.35, thick: 0.9 }, r); });
+    p.render(c, (x, y) => { const k = (noise(x * 0.9, y * 0.9, 3) - 0.5) * 5; return [g[0] + k, g[1] + k, g[2] + k]; }, 0.4);
+    const ink = inkOn(g);
+    T.kit.forEach((k, i) => { const x = 48 * u + tw * (i + 0.5), z = Math.min(tw * 0.3, 56 * u); const G = c.createLinearGradient(x - z, 0, x + z, 0); G.addColorStop(0, "#9b9b9b"); G.addColorStop(0.28, "#fafafa"); G.addColorStop(0.6, "#cfcfcf"); G.addColorStop(1, "#858585"); c.fillStyle = "rgba(0,0,0,.16)"; c.beginPath(); c.roundRect(x - z + 6 * u, 46 * u, z * 2, 140 * u, 6 * u); c.fill(); c.fillStyle = G; c.beginPath(); c.moveTo(x - z, 40 * u); c.lineTo(x + z, 40 * u); c.lineTo(x + z * 0.86, 172 * u); c.lineTo(x + z * 0.3, 188 * u); c.lineTo(x + z * 0.3, 206 * u); c.lineTo(x - z * 0.3, 206 * u); c.lineTo(x - z * 0.3, 188 * u); c.lineTo(x - z * 0.86, 172 * u); c.fill(); c.fillStyle = css(k.rgb); c.fillRect(x - z * 0.96, 74 * u, z * 1.9, 66 * u); c.fillStyle = "rgba(0,0,0,.12)"; c.fillRect(x - z, 40 * u, z * 2, 12 * u); text(c, cap(k.name), x, 330 * u, 23 * u, ink, { bold: true, align: "center", max: tw - 10 * u }); });
+    T.mix.forEach((x, i) => { const y = y0 + (i + 0.5) * rh, s = T.pal[i]; c.fillStyle = css(s.rgb); c.beginPath(); c.roundRect(770 * u, y - rh * 0.33, 84 * u, rh * 0.66, 6 * u); c.fill(); text(c, cap(s.name), 870 * u, y + 8 * u, 22 * u, ink, { max: 170 * u }); });
+    const ok = T.mix.filter((x) => x.d < 0.06 && x.parts.length > 1).length, buy = T.kit.filter((k) => k.found).length;
+    const line = ok ? `${T.kit.length} tubes. ${buy} must be bought as they are, plus white; ${ok} more can be mixed.` : "Nothing here can be mixed from the rest. Every color is its own tube."; foot(c, { w, h } as never, "Fewest tubes", line, g); return line;
+  },
+};
+
+export const zoom: Study = {
+  id: "zoom", name: "All the way in", group: "Your eye", ...STRIP,
+  says: "Read down and the picture zooms, until the last rows are the red, green and blue lamps of a single pixel.",
+  strips: (m) => clamp(m.pal.length, 2, 8),
+  draw(c, m, { w, h, r }) {
+    const list = shuffle(r, m.pal.slice().sort((a, b) => b.C - a.C).slice(0, 8)).sort((a, b) => a.x - b.x), n = Math.max(2, list.length), sw = w / n, u = h / 2048, W = m.px?.w ?? m.w, H = m.px?.h ?? m.h, L = (v: number) => (v / 255) ** 2.2, G = (v: number) => 255 * clamp(v) ** (1 / 2.2);
+    let last = "";
+    Array.from({ length: n }, (_, k) => list[k % list.length]).forEach((s, k) => {
+      const x0 = Math.round(k * sw), sx = Math.round((k + 1) * sw) - x0, ph = h - 150 * u; let tx = s.x * W, ty = s.y * H, bd = 9;
+      for (let i = 0; i < 700; i++) { const a = r(), b = r(); if (label(m, a, b) !== s.i) continue; const d = dist(toLab(...uv(m, a, b)), s.lab); if (d < bd) { bd = d; tx = Math.floor(a * W) + 0.5; ty = Math.floor(b * H) + 0.5; } }
+      const v0 = 0.34, z0 = Math.min(5, Math.max(sx / W, (v0 * ph) / Math.max(ty, 1), ph * 0.36 / H)), z1 = sx / 2.2;
+      pixels(c, sx, ph, (x, y) => {
+        const v = y / ph, t = clamp((v - v0) / (0.93 - v0)), z = Math.exp(lerp(Math.log(z0), Math.log(z1), t * t * (3 - 2 * t) * 0.55 + t * 0.45));
+        const half = sx / 2 / z, X = (half * 2 < W ? clamp(tx, half, W - half) : W / 2) + (x - sx / 2) / z, Y = t > 0 ? ty : Math.abs(ty - ((v0 - v) * ph) / z0), p = at(m, X, clamp(Y, 0, H - 1));
+        const lamp = smooth(Math.log(10), Math.log(46), Math.log(z)); if (lamp <= 0) return p;
+        const f = (((X % 1) + 1) % 1) * 3, q = Math.min(2, f | 0), e = f - q, on = smooth(0.06, 0.16, e) * smooth(0.94, 0.84, e) * (0.72 + 0.28 * Math.sin(Math.PI * e)), o: RGB = [0, 0, 0]; o[q] = G(L(p[q]) * on); return [lerp(p[0], o[0], lamp), lerp(p[1], o[1], lamp), lerp(p[2], o[2], lamp)];
+      }, x0, 0);
+      const px = at(m, tx, ty); last = `red ${px[0] | 0}, green ${px[1] | 0}, blue ${px[2] | 0}`; c.fillStyle = css(px); c.fillRect(x0, ph, sx, h - ph); const ik = inkOn(px); text(c, cap(nm(s)), x0 + 24 * u, h - 84 * u, 34 * u, ik, { bold: true, max: sw - 44 * u }); text(c, `R ${px[0] | 0}  G ${px[1] | 0}  B ${px[2] | 0}`, x0 + 24 * u, h - 44 * u, 24 * u, ik, { a: 0.8, max: sw - 44 * u });
+      if (k) { c.fillStyle = "rgba(0,0,0,.35)"; c.fillRect(x0 - 1, 0, 2, h); }
+    });
+    return `${cap(nm(list.at(-1)!))} is only ${last}. There is no other color in a screen.`;
+  },
+};
+
+/** The gentlest route between two places: the largest single step counts most. */
+export function route(m: Model, a: [number, number], b: [number, number]) {
+  const G = 130, gh = Math.max(8, Math.round((G * m.h) / m.w)), lab: Lab[] = Array.from({ length: G * gh }, (_, i) => { const s: Lab = [0, 0, 0]; for (let q = 0; q < 9; q++) { const l = toLab(...uv(m, ((i % G) + ((q % 3) + 0.5) / 3) / G, (((i / G) | 0) + (((q / 3) | 0) + 0.5) / 3) / gh)); s[0] += l[0] / 9; s[1] += l[1] / 9; s[2] += l[2] / 9; } return s; });
+  const ix = ([x, y]: [number, number]) => clamp((y * gh) | 0, 0, gh - 1) * G + clamp((x * G) | 0, 0, G - 1), S = ix(a), E = ix(b), D = new Float64Array(G * gh).fill(1e9), P = new Int32Array(G * gh).fill(-1), done = new Uint8Array(G * gh), bk: number[][] = [[S]]; D[S] = 0;
+  const Q = 0.0004; for (let k = 0; k < bk.length; k++) for (const i of bk[k] ?? []) { if (done[i]) continue; done[i] = 1; if (i === E) { k = bk.length; break; } const x = i % G, y = (i / G) | 0; for (let j = -1; j <= 1; j++) for (let q = -1; q <= 1; q++) { const X = x + q, Y = y + j; if ((!q && !j) || X < 0 || Y < 0 || X >= G || Y >= gh) continue; const t = Y * G + X, d = dist(lab[i], lab[t]), c = D[i] + (d * d * 12 + 0.0006) * Math.hypot(q, j); if (c < D[t]) { D[t] = c; P[t] = i; const z = Math.max(k, Math.floor(c / Q)); (bk[z] ??= []).push(t); } } }
+  const path: { x: number; y: number; lab: Lab }[] = []; for (let i = E; i >= 0; i = P[i]) path.unshift({ x: ((i % G) + 0.5) / G, y: (((i / G) | 0) + 0.5) / gh, lab: lab[i] }); let jump = 0, ji = 0; for (let i = 1; i < path.length; i++) { const d = dist(path[i].lab, path[i - 1].lab); if (d > jump) { jump = d; ji = i; } } return { path, jump, ji };
+}
+export const farPair = (m: Model): [Swatch, Swatch] => { let b: [Swatch, Swatch] = [m.pal[0], m.pal[1] ?? m.pal[0]], v = 0; for (const p of m.pal) for (const q of m.pal) if (p.i < q.i && p.share > 0.006 && q.share > 0.006) { const d = dist(p.lab, q.lab); if (d > v) { v = d; b = [p, q]; } } return b; };
+const seat = (m: Model, s: Swatch): [number, number] => { const b = m.blobs.find((q) => q.c === s.i)!; let o: [number, number] = [b.x / m.w, b.y / m.h], d = 9; for (let i = 0; i < 4000; i++) { const x = (i * 0.618034) % 1, y = (i * 0.7548777) % 1; if (label(m, x, y) === s.i) { const q = Math.hypot(x - b.x / m.w, y - b.y / m.h); if (q < d) { d = q; o = [x, y]; } } } return o; };
+export const across: Study = {
+  id: "across", name: "Smoothest way across", group: "Evidence", ...CARD,
+  says: "The gentlest route between the two most unlike colors, pulled straight below. The ring marks the jump no route avoids.",
+  draw(c, m, { w, h }) {
+    const u = w / 1080, g = ground(m, 0.13, 0.014), [A, B] = farPair(m), R = route(m, seat(m, A), seat(m, B)), b = inside(m, 0, 0, w, h * 0.66); b.y = 0; fill(c, g, w, h); c.drawImage(picture(m) as CanvasImageSource, b.x, b.y, b.w, b.h);
+    const pt = (q: { x: number; y: number }) => [b.x + q.x * b.w, b.y + q.y * b.h] as const; c.lineJoin = c.lineCap = "round";
+    for (const [lw, col] of [[13, "rgba(0,0,0,.45)"], [7, "#fff"]] as const) { c.lineWidth = lw * u; c.strokeStyle = col; c.beginPath(); R.path.forEach((q, i) => { const a = R.path[Math.max(0, i - 2)], z = R.path[Math.min(R.path.length - 1, i + 2)], [x, y] = pt({ x: (a.x + q.x + z.x) / 3, y: (a.y + q.y + z.y) / 3 }); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); }
+    for (const [q, s] of [[R.path[0], A], [R.path.at(-1)!, B]] as const) { const [x, y] = pt(q); c.fillStyle = css(s.rgb); c.strokeStyle = "#fff"; c.lineWidth = 6 * u; c.beginPath(); c.arc(x, y, 21 * u, 0, 7); c.fill(); c.stroke(); }
+    const [jx, jy] = pt(R.path[R.ji]); c.strokeStyle = "#fff"; c.lineWidth = 4 * u; c.beginPath(); c.arc(jx, jy, 30 * u, 0, 7); c.stroke();
+    const y0 = b.h + 44 * u, rh = h - y0 - 170 * u, x0 = 48 * u, rw = w - 96 * u, n = R.path.length; pixels(c, rw, rh, (x, y) => { const f = (x / rw) * (n - 1), i = f | 0, p = R.path[i], q = R.path[Math.min(n - 1, i + 1)], t = f - i, dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy) || 1, o = (y / rh - 0.5) * 0.022; return uv(m, lerp(p.x, q.x, t) - (dy / L) * o, lerp(p.y, q.y, t) + (dx / L) * o * (m.w / m.h)); }, x0, y0);
+    const X = x0 + (R.ji / Math.max(1, n - 1)) * rw; c.beginPath(); c.moveTo(X, y0 - 22 * u); c.lineTo(X - 12 * u, y0 - 38 * u); c.lineTo(X + 12 * u, y0 - 38 * u); c.fillStyle = "#fff"; c.fill();
+    const line = R.jump < 0.045 ? `You can walk from ${nm(A)} to ${nm(B)} without a visible jump.` : `From ${nm(A)} to ${nm(B)}, one jump cannot be avoided${R.jump > 0.2 ? ", and it is a big one" : ""}.`; foot(c, { w, h } as never, "Smoothest way across", line, g); return line;
+  },
+};
+
+// Machado et al. 2009, full strength, linear RGB
+const CVD: [string, number[]][] = [["Red-weak eye", [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998]], ["Green-weak eye", [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.01182, 0.04294, 0.968881]], ["Blue-weak eye", [1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.3039]]];
+const see = (c: RGB, k: number): RGB => { const l = c.map((v) => (v / 255) ** 2.2), M = CVD[k][1]; return [0, 1, 2].map((i) => 255 * clamp(M[i * 3] * l[0] + M[i * 3 + 1] * l[1] + M[i * 3 + 2] * l[2]) ** (1 / 2.2)) as RGB; };
+export const plate: Study = {
+  id: "plate", name: "Who can't tell", group: "Your eye", ...CARD,
+  says: "Two colors from your picture that some eyes cannot separate. The shape is there, then it is gone.",
+  draw(c, m, { w, h, r }) {
+    const u = w / 1080, g = ground(m, 0.955), hue1 = (l: Lab, q: Lab) => Math.hypot(l[1] - q[1], l[2] - q[2]); fill(c, g, w, h); let best = { a: m.pal[0], b: m.pal[1] ?? m.pal[0], k: 1, s: -9 };
+    for (const a of m.pal) for (const b of m.pal) if (a.i < b.i) for (const k of [0, 1]) { const n = hue1(a.lab, b.lab), v = hue1(toLab(...see(a.rgb, k)), toLab(...see(b.rgb, k))), s = n - v * 2.2 + (m.adj[a.i][b.i] > 0.003 ? 0.03 : 0) + Math.min(a.share, 0.02) * 2; if (n > 0.07 && s > best.s) best = { a, b, k, s }; }
+    const L = (best.a.L + best.b.L) / 2, A: Lab = [L, best.a.lab[1], best.a.lab[2]], B: Lab = [L, best.b.lab[1], best.b.lab[2]], small = best.a.share < best.b.share ? best.a : best.b, bl = m.blobs.find((q) => q.c === small.i)!, S = Math.max(bl.x1 - bl.x0, bl.y1 - bl.y0) + 1;
+    const dots: { x: number; y: number; q: number; inn: boolean; j: number }[] = []; for (let i = 0; i < 26000 && dots.length < 1500; i++) { const a = r() * 6.283, d = Math.sqrt(r()), x = Math.cos(a) * d, y = Math.sin(a) * d, q = (i < 5000 ? between(r, 0.02, 0.034) : between(r, 0.009, 0.02)); if (d + q > 1 || dots.some((e) => Math.hypot(e.x - x, e.y - y) < e.q + q + 0.004)) continue; const X = bl.x0 + (bl.x1 - bl.x0) / 2 + x * S * 0.72, Y = bl.y0 + (bl.y1 - bl.y0) / 2 + y * S * 0.72, inn = X >= bl.x0 && X <= bl.x1 && Y >= bl.y0 && Y <= bl.y1 && m.map[(Y | 0) * m.w + (X | 0)] === small.i; dots.push({ x, y, q, inn, j: between(r, -0.075, 0.075) }); }
+    const draw = (cx: number, cy: number, R: number, k: number) => { c.fillStyle = css(shade(g, 0.025)); c.beginPath(); c.arc(cx, cy, R * 1.03, 0, 7); c.fill(); for (const d of dots) { const l = d.inn === (small === best.a) ? A : B, p = toRgb([clamp(L + d.j), l[1], l[2]]); c.fillStyle = css(k < 0 ? p : see(p, k)); c.beginPath(); c.arc(cx + d.x * R, cy + d.y * R, d.q * R, 0, 7); c.fill(); } };
+    draw(w / 2, 445 * u, 405 * u, -1); const ink = inkOn(g); CVD.forEach(([s], k) => { const x = (190 + k * 350) * u; draw(x, 1030 * u, 136 * u, k); text(c, s, x, 1204 * u, 23 * u, ink, { align: "center", a: 0.75 }); });
+    const n = hue1(A, B), v = hue1(toLab(...see(toRgb(A), best.k)), toLab(...see(toRgb(B), best.k))), line = n < 0.07 || v > n * 0.62 ? "This picture holds up for every eye. No pair disappears." : `${cap(nm(best.a))} and ${nm(best.b)} fall together for a ${CVD[best.k][0].toLowerCase()}. Not a vision test.`; foot(c, { w, h } as never, "Who can't tell", line, g); return line;
+  },
+};
+
+/** How a color is laid down in this image: fine contrast, and one-way direction. */
+function touch(m: Model, s: Swatch, r: () => number) {
+  const W = m.px?.w ?? m.w, H = m.px?.h ?? m.h; let v = 0, xx = 0, yy = 0, xy = 0, n = 0; for (let i = 0; i < 9000 && n < 500; i++) { const a = r(), b = r(); if (label(m, a, b) !== s.i) continue; const x = a * W, y = b * H, l = (p: number, q: number) => { const c = at(m, x + p, y + q); return (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) / 255; }, gx = l(2, 0) - l(-2, 0), gy = l(0, 2) - l(0, -2); v += Math.min(0.3, Math.hypot(gx, gy)); xx += gx * gx; yy += gy * gy; xy += gx * gy; n++; }
+  const t = xx + yy || 1; return { rough: n ? v / n : 0, one: Math.sqrt((xx - yy) ** 2 + 4 * xy * xy) / t, ang: 0.5 * Math.atan2(2 * xy, xx - yy) + 1.5708 };
+}
+type Mat = (X: number, Y: number, k: number, ang: number) => [number, number]; // lightness shift, coverage of gaps
+const MATS: [string, Mat][] = [
+  ["glass", (X, Y) => { const t = (((X / 62) % 1) + 1) % 1; return [Math.sin(t * Math.PI) * 0.1 - 0.05 + (t < 0.05 ? -0.14 : 0) + Math.exp(-(((t - 0.24) / 0.05) ** 2)) * 0.16 + (fbm(X * 0.002, Y * 0.004, 2, 2) - 0.5) * 0.05, 0]; }],
+  ["silk", (X, Y) => [Math.sin(X * 0.017 + Y * 0.011 + fbm(X * 0.004, Y * 0.0022, 4, 3) * 13) * 0.095, 0]],
+  ["wash", (X, Y) => [(fbm(X * 0.006, Y * 0.006, 6, 4) - 0.5) * 0.24 + (noise(X * 0.5, Y * 0.5, 2) - 0.5) * 0.05, 0]],
+  ["felt", (X, Y) => { const a = noise(X * 0.32 + noise(X * 0.05, Y * 0.05, 1) * 9, Y * 0.32, 3), b = noise(X * 0.06, Y * 0.9, 7); return [(a - 0.5) * 0.16 + (b > 0.82 ? 0.08 : 0), 0]; }],
+  ["corduroy", (X, Y, _k, a) => { const q = X * Math.cos(a + 1.57) + Y * Math.sin(a + 1.57), t = (((q / 30) % 1) + 1) % 1; return [Math.sin(t * Math.PI) * 0.19 - 0.13 + (noise(X * 0.4, Y * 0.4, 5) - 0.5) * 0.08, 0]; }],
+  ["knit", (X, Y) => { const cx = (((X / 34) % 1) + 1) % 1, s = Math.abs(cx - 0.5) * 2, t = (((Y / 27 + s * 0.8) % 1) + 1) % 1; return [Math.sin(t * Math.PI) * 0.17 - 0.12 - (s < 0.08 || s > 0.94 ? 0.08 : 0) + (noise(X * 0.3, Y * 0.3, 2) - 0.5) * 0.05, 0]; }],
+  ["straw", (X, Y, _k, a) => { const u = X * Math.cos(a) + Y * Math.sin(a), v = -X * Math.sin(a) + Y * Math.cos(a), n = noise(v * 0.14, u * 0.006, 3); return [(n - 0.5) * 0.4 + (noise(v * 0.5, u * 0.02, 5) - 0.5) * 0.09, 0]; }],
+  ["gravel", (X, Y) => { let d1 = 9, d2 = 9, id = 0, hx = 0; const S = 36, i = Math.floor(X / S), j = Math.floor(Y / S); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const p = i + a + noise((i + a) * 7.3, (j + b) * 3.1, 1), q = j + b + noise((i + a) * 2.9, (j + b) * 8.7, 2), d = Math.hypot(X / S - p, Y / S - q); if (d < d1) { d2 = d1; d1 = d; id = noise((i + a) * 5.5, (j + b) * 6.5, 3); hx = X / S - p + Y / S - q; } else if (d < d2) d2 = d; } const e = d2 - d1; return [(id - 0.5) * 0.22 - hx * 0.14 - (e < 0.1 ? 0.24 * (1 - e / 0.1) : 0), 0]; }],
+];
+export const matter: Study = {
+  id: "matter", name: "Made of what it is", group: "Paint", ...STRIP,
+  says: "The image picks the texture. Its smoothest color becomes glass, its roughest gravel, and brushed ones follow their own direction.",
+  strips: (m) => clamp(m.pal.length, 3, 8),
+  draw(c, m, { w, h, r }) {
+    const n = clamp(m.pal.length, 3, 8), sw = w / n, u = h / 2048, big = [...m.pal].sort((a, b) => b.share * (1 + b.C * 9) - a.share * (1 + a.C * 9)).slice(0, n), T = new Map(big.map((s) => [s.i, touch(m, s, r)])), flat = Math.max(...[...T.values()].map((t) => t.rough)) < 0.02, rank = [...big].sort((a, b) => T.get(a.i)!.rough - T.get(b.i)!.rough), mat = new Map(rank.map((s, i) => [s.i, flat ? 0 : Math.round((i / Math.max(1, rank.length - 1)) * 7)])), ord = chain(m).filter((s) => T.has(s.i)); while (ord.length < n) ord.push(ord[ord.length % big.length]);
+    ord.slice(0, n).forEach((s, k) => {
+      const x0 = Math.round(k * sw), W = Math.round((k + 1) * sw) - x0, t = T.get(s.i)!, [name, f] = MATS[mat.get(s.i)!], prev = ord[(k + n - 1) % n], next = ord[(k + 1) % n], dk = shade(s.rgb, s.L > 0.5 ? -0.32 : 0.22, 0.6);
+      pixels(c, W, h, (x, y) => { const X = (x0 + x) / u, Y = y / u, gx = (x0 + x) / w, line = 0.36 + Math.sin(gx * 7.2 + 0.4) * 0.13, line2 = line + 0.3 + Math.sin(gx * 5 + 2) * 0.05, [d] = f(X, Y, k, t.ang), v = y / h + d * 0.13, a = smooth(line - 0.045, line + 0.045, v), b = smooth(line2 - 0.045, line2 + 0.045, v), l0 = prev.lab, l1 = s.lab, l2 = next.lab, l = mixLab(mixLab(l0, l1, a), l2, b); return toRgb([clamp(l[0] + d), l[1], l[2]]); }, x0, 0);
+      const it = inkOn(prev.rgb), ib = inkOn(next.rgb); text(c, cap(name), x0 + 24 * u, 70 * u, 46 * u, it, { bold: true }); text(c, cap(nm(s)), x0 + 24 * u, h - 82 * u, 32 * u, ib, { bold: true, max: sw - 44 * u }); if (m.px) text(c, `roughness ${(t.rough * 100).toFixed(1)}`, x0 + 24 * u, h - 44 * u, 24 * u, ib, { a: 0.8 }); void dk;
+    });
+    const a = rank[0], b = rank.at(-1)!; return !m.px ? `${big.length} colors, each in a material of its own.` : flat ? "Every color here is perfectly flat, so it is all glass." : `${cap(nm(a))} is the smoothest color here and ${nm(b)} the roughest.`;
+  },
+};
+
+export const metro: Study = {
+  id: "metro", name: "Train map", group: "Places", ...CARD,
+  says: "Every color is a line. Lines meet where two colors share a long border.",
+  draw(c, m, { w, h }) {
+    const u = w / 1080, g = ground(m, 0.975, 0.008), ink = inkOn(g), n = Math.min(8, m.pal.length), GX = 18, GY = 20, X = (x: number) => (90 + (x / GX) * 900) * u, Y = (y: number) => (80 + (y / GY) * 1080) * u; fill(c, g, w, h); type St = { x: number; y: number; ls: Set<number>; at: string }; const sts: St[] = [], where = (x: number, y: number) => `${y < 0.34 ? "high" : y > 0.66 ? "low" : "mid"} ${x < 0.34 ? "left" : x > 0.66 ? "right" : "center"}`;
+    const put = (x: number, y: number, l: number[]) => { let gx = Math.round(clamp(x) * GX), gy = Math.round(clamp(y) * GY), e = sts.find((s) => s.x === gx && s.y === gy); if (e && l.length < 2) { const o = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1], [2, 1]].find(([a, b]) => !sts.some((s) => s.x === gx + a && s.y === gy + b)); if (o) { gx = clamp(gx + o[0], 0, GX); gy = clamp(gy + o[1], 0, GY); e = undefined; } } if (e) l.forEach((q) => e!.ls.add(q)); else sts.push({ x: gx, y: gy, ls: new Set(l), at: where(x, y) }); };
+    for (const t of touching(m).filter((q) => q.a.i < n && q.b.i < n).slice(0, 10)) { let sx = 0, sy = 0, k = 0; for (let y = 1; y < m.h; y++) for (let x = 1; x < m.w; x++) { const p = m.map[y * m.w + x], q = m.map[y * m.w + x - 1]; if ((p === t.a.i && q === t.b.i) || (p === t.b.i && q === t.a.i)) { sx += x; sy += y; k++; } } if (k) put(sx / k / m.w, sy / k / m.h, [t.a.i, t.b.i]); }
+    for (let i = 0; i < n; i++) m.blobs.filter((b) => b.c === i && b.n > m.map.length * 0.002).slice(0, 2).forEach((b) => put(b.x / m.w, b.y / m.h, [i]));
+    let busy = { s: m.pal[0], n: 0 }; const paths = m.pal.slice(0, n).map((s) => { const q = sts.filter((t) => t.ls.has(s.i)).sort((a, b) => a.x + a.y * 0.3 - b.x - b.y * 0.3), o = q.splice(0, 1); while (q.length) { const e = o.at(-1)!; q.sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y)); o.push(q.shift()!); } const ch = o.filter((t) => t.ls.size > 1).length; if (ch > busy.n) busy = { s, n: ch }; return { s, o }; });
+    c.lineCap = c.lineJoin = "round"; paths.forEach(({ s, o }, k) => { const off = (k - n / 2) * 3.4 * u; const P: [number, number][] = []; o.forEach((t, i) => { if (i) { const p = o[i - 1], dx = t.x - p.x, dy = t.y - p.y, d = Math.min(Math.abs(dx), Math.abs(dy)); if (d && Math.abs(dx) !== Math.abs(dy)) P.push(Math.abs(dx) > Math.abs(dy) ? [t.x - Math.sign(dx) * d, p.y] : [p.x, t.y - Math.sign(dy) * d]); } P.push([t.x, t.y]); }); if (P.length < 2) return; for (const [lw, col] of [[21, dist(s.lab, toLab(...g)) < 0.14 ? css(shade(s.rgb, -0.25)) : css(g)], [15, css(s.rgb)]] as const) { c.strokeStyle = col; c.lineWidth = lw * u; c.beginPath(); c.moveTo(X(P[0][0]) + off, Y(P[0][1]) + off); for (let i = 1; i < P.length; i++) { const e = P[i + 1]; e ? c.arcTo(X(P[i][0]) + off, Y(P[i][1]) + off, X(e[0]) + off, Y(e[1]) + off, 26 * u) : c.lineTo(X(P[i][0]) + off, Y(P[i][1]) + off); } c.stroke(); } });
+    const box: number[][] = sts.map((t) => [X(t.x) - 16 * u, Y(t.y) - 16 * u, 32 * u, 32 * u]); for (const t of [...sts].sort((a, b) => b.ls.size - a.ls.size)) { const x = X(t.x), y = Y(t.y), hub = t.ls.size > 1; c.fillStyle = "#fff"; c.strokeStyle = css(ink); c.lineWidth = (hub ? 6 : 4) * u; c.beginPath(); c.arc(x, y, (hub ? 17 : 9) * u, 0, 7); c.fill(); c.stroke(); const s = `${cap(nm(m.pal[[...t.ls][0]]))}${hub ? " & " + nm(m.pal[[...t.ls][1]]) : ", " + t.at}`, z = (hub ? 21 : 18) * u, tw = s.length * z * 0.53, right = x + tw + 30 * u < w - 20 * u, tx = right ? x + 26 * u : x - 26 * u, tb = [right ? tx : tx - tw, y - 20 * u, tw, 28 * u]; if (box.some((b) => b[0] < tb[0] + tb[2] && b[0] + b[2] > tb[0] && b[1] < tb[1] + tb[3] && b[1] + b[3] > tb[1])) continue; box.push(tb); c.font = `${hub ? 700 : 500} ${z}px 'Schibsted Grotesk'`; c.textAlign = right ? "left" : "right"; c.strokeStyle = css(g, 0.9); c.lineWidth = 6 * u; c.strokeText(s, tx, y + 7 * u); text(c, s, tx, y + 7 * u, z, ink, { bold: hub, align: right ? "left" : "right", a: hub ? 1 : 0.72 }); }
+    const line = `${cap(nm(busy.s))} is the busiest line: change there for ${busy.n} other${busy.n === 1 ? "" : "s"}.`; foot(c, { w, h } as never, "Train map", line, g); return line;
+  },
+};
+
+/** Five colors worth remembering, far enough apart to ask about. */
+export function targets(m: Model): Swatch[] {
+  const o: Swatch[] = []; for (const s of [...m.pal].sort((a, b) => b.share ** 0.5 * (1 + 4 * b.C) - a.share ** 0.5 * (1 + 4 * a.C))) if (o.length < 5 && o.every((q) => dist(q.lab, s.lab) > 0.09)) o.push(s); return o;
+}
+export const memory: Study = {
+  id: "memory", name: "From memory", group: "Your eye", ...CARD,
+  says: "Look for eight seconds, then set the colors from memory. Most people remember them brighter than they were.",
+  draw(c, m, { w, h, guess }) {
+    const u = w / 1080, T = targets(m), g = ground(m, 0.955), ink = inkOn(g); fill(c, g, w, h);
+    const b = inside(m, 48 * u, 48 * u, w - 96 * u, 480 * u), y0 = 590 * u, rh = (h - y0 - 150 * u) / T.length;
+    if (guess) c.drawImage(picture(m) as CanvasImageSource, b.x, b.y, b.w, b.h); else { const q = canvas(9, 7), k = ctxOf(q); k.imageSmoothingEnabled = true; k.drawImage(picture(m) as CanvasImageSource, 0, 0, 9, 7); c.imageSmoothingEnabled = true; c.drawImage(q as CanvasImageSource, b.x, b.y, b.w, b.h); }
+    T.forEach((s, i) => { const y = y0 + i * rh; c.fillStyle = css(s.rgb); c.fillRect(330 * u, y, 350 * u, rh - 8 * u); c.fillStyle = guess ? css(toRgb(guess[i])) : css(shade(g, -0.07)); c.fillRect(680 * u, y, 352 * u, rh - 8 * u); text(c, cap(nm(s)), 48 * u, y + rh / 2 + 6 * u, 28 * u, ink, { bold: true, max: 260 * u }); if (!guess) text(c, "?", 856 * u, y + rh / 2 + 12 * u, 46 * u, ink, { align: "center", a: 0.4 }); });
+    text(c, "Was", 330 * u, y0 - 16 * u, 24 * u, ink, { a: 0.65 }); text(c, "Remembered", 680 * u, y0 - 16 * u, 24 * u, ink, { a: 0.65 });
+    let line = `${T.length} colors, eight seconds. How close can you get?`;
+    if (guess) { const dl = T.reduce((t, s, i) => t + guess[i][0] - s.L, 0) / T.length, dc = T.reduce((t, s, i) => t + chroma(guess[i]) - s.C, 0) / T.length, d = T.map((s, i) => dist(s.lab, guess[i])), k = d.indexOf(Math.min(...d)); line = `You remembered it ${dc > 0.012 ? "more vivid" : dc < -0.012 ? "duller" : "about as vivid"} and ${dl > 0.02 ? "lighter" : dl < -0.02 ? "darker" : "about as light"}. Closest: ${nm(T[k])}.`; }
+    foot(c, { w, h } as never, "From memory", line, g); return line;
+  },
+};
+void SQUARE;

@@ -1,0 +1,29 @@
+# Color studies
+
+Drop in a picture and see what its colors are doing, not only which ones are there. 36 studies, 49 textures, and any texture can go on any study.
+
+```bash
+pnpm install
+pnpm dev            # http://localhost:5186, link previews included
+pnpm build && pnpm start   # the built app on http://localhost:5187
+pnpm check:draw     # draws everything on every sample and on awkward inputs
+```
+
+## What to try
+
+- **Your own photos.** Drop three to ten at once. Domino rail and Common ground use all of them.
+- **Two pictures of one place** at different hours. Common ground shows which colors stayed.
+- **A picture with one small bright thing.** Loud for its size and Take one away show how much work it does.
+- **A gray or foggy picture.** Blotting paper and Take one away find the color inside it.
+- **A screenshot or a logo.** Fewest tubes and Give it a day job are the useful ones.
+- **Something ugly.** A receipt, a parking lot, a cluttered desk. If a study looks good on that, it is a good study.
+
+## How it is built
+
+- `src/analyze.ts` turns a picture into a `Model`: the palette, where each color sits, which colors touch.
+- `src/studies/` holds the studies. Each is one `draw` function that works from the `Model`.
+- `src/textures.ts` holds the textures. Each is one function from a place to a color. Words are drawn after the texture, so they stay sharp.
+- `src/share.ts` packs the palette and a 40-cell map into a link of about 900 characters. The picture is never in the link.
+- `tools/` renders the same studies in Node: `shot.ts` for one study, `textures.ts` for a texture sheet, `serve.ts` for link previews.
+
+The sample pictures in `public/samples` were painted by this code.
