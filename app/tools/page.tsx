@@ -14,7 +14,7 @@ const tools = [
   {
     title: "Color Studies",
     description:
-      "Drop in a picture and get about 30 studies of its colors: a train map, inked rollers, thrown pots, a rug, a full design system. Save any of them as an image.",
+      "Drop in a picture and get about 30 studies of its colors: a train map, inked rollers, thrown pots, gradients, a full design system. Save any of them as an image.",
     permanentHref: "/blog/color-studies",
     toolHref: "/tools/color-studies",
     image: "/images/posts/color-studies/tool.jpg",
