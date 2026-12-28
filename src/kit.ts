@@ -25,17 +25,13 @@ export function shuffle<T>(r: Rng, xs: T[]): T[] {
 }
 export const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
-const h2 = (x: number, y: number, s: number) => {
-  let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1274126177);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-};
-/** Value noise, 0-1. */
+const bits = (h: number) => { h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+/** Value noise, 0-1. The four corners share their products. */
 export function noise(x: number, y: number, s = 0) {
-  const xi = Math.floor(x), yi = Math.floor(y);
+  const xi = Math.floor(x), yi = Math.floor(y), a = (Math.imul(xi, 374761393) + Math.imul(s, 1274126177)) | 0, b = (a + 374761393) | 0, c = Math.imul(yi, 668265263), d = (c + 668265263) | 0;
   let u = x - xi, v = y - yi;
   u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
-  return lerp(lerp(h2(xi, yi, s), h2(xi + 1, yi, s), u), lerp(h2(xi, yi + 1, s), h2(xi + 1, yi + 1, s), u), v);
+  return lerp(lerp(bits((a + c) | 0), bits((b + c) | 0), u), lerp(bits((a + d) | 0), bits((b + d) | 0), u), v);
 }
 export function fbm(x: number, y: number, s = 0, oct = 4) {
   let a = 0.5, t = 0, n = 0;

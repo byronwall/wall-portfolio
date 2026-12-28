@@ -24,24 +24,14 @@ function linToLab(r: number, g: number, b: number): Lab {
 }
 export const toLab = (r: number, g: number, b: number) => linToLab(lin(r), lin(g), lin(b));
 
-function labToLin([L, a, b]: Lab): RGB {
-  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
-  return [
-    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
-  ];
-}
 /** OKLab to sRGB. Out-of-gamut colors lose chroma, not hue. */
 export function toRgb(lab: Lab): RGB {
+  // The hottest function here, so it makes no arrays until it has an answer.
   const L = clamp(lab[0]);
-  let k = 1;
-  for (let i = 0; i < 12; i++) {
-    const c = labToLin([L, lab[1] * k, lab[2] * k]);
-    if (Math.min(...c) >= -0.002 && Math.max(...c) <= 1.002) return c.map((v) => gam(clamp(v))) as RGB;
-    k *= 0.88;
+  for (let i = 0, k = 1; i < 12; i++, k *= 0.88) {
+    const A = lab[1] * k, B = lab[2] * k, l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3, m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3, s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+    const r = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, g = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, b = -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s;
+    if (r >= -0.002 && g >= -0.002 && b >= -0.002 && r <= 1.002 && g <= 1.002 && b <= 1.002) return [gam(clamp(r)), gam(clamp(g)), gam(clamp(b))];
   }
   const v = gam(clamp(L ** 3));
   return [v, v, v];
