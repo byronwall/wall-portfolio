@@ -46,7 +46,7 @@ Spilled out, which draws several pictures at once, is set aside in `src/studies/
 
 Seven of the sample pictures in `public/samples` were painted by `tools/samples.ts`. The other twenty are public-domain, CC0 or Unsplash License pictures from Wikimedia Commons, the Cleveland Museum of Art, StockSnap, rawpixel and Unsplash, credited in `src/credits.ts`. `public/thumbs` holds a 180-pixel copy of each.
 
-Every saved or copied picture gets the same frame, `frame` in `src/share.ts`: a panel with the source picture and its colors, then the study. The panel goes on the left, or above a study that is already wide. A study gets `framed` when the panel is there, and leaves out its own list of colors. No picture carries a title or a caption. Studies that show the source themselves (`own`) are saved as they are.
+Every saved or copied picture is a page like a plate in an art book, `frame` in `src/share.ts`: the study with wide margins, then the source picture with separate swatches beside it, in one row or two. A study on a plain quiet ground lends it to the page. The codes are set in Newsreader, which is used nowhere else. A study gets `framed` when its colors are on the page, and leaves out its own list of colors. No picture carries a title or a caption. Studies that show the source themselves (`own`) are saved as they are.
 
 ## The version on the blog
 

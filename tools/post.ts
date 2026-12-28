@@ -7,8 +7,8 @@ const grid = (ids: string[], n: number, m = harbor) => { const w = 420, h = 525,
 put("kept", grid(["islands", "pots", "tubes", "roots", "contact", "shadesin"], 3, plum));
 put("rollers", art("press", harbor, 0.6)); put("blotter", art("blot", plum, 0.6)); put("gradients", art("gradients", harbor, 1.1));
 { // Six pictures, six studies, each as the tool saves it
-  const list = [["cliffs", "jar"], ["poster", "pots"], ["spring", "islands"], ["birds", "metro"], ["fans", "shadesin"], ["reef", "contact"]], w = 720, h = 662, g = 18, c = createCanvas(2 * w + g, 3 * (h + g) - g), x = c.getContext("2d"); x.fillStyle = "#f7f7f5"; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = "high";
-  for (const [i, [p, id]] of list.entries()) { const m = await S(p), s = studyBy(id)!, o = render({ study: s, m, all: [m], framed: true, turn: 0, scale: 1 }); x.drawImage(frame([m], o.cv) as any, (i % 2) * (w + g), (i >> 1) * (h + g), w, h); } put("six", c); }
+  const list = [["cliffs", "jar"], ["poster", "pots"], ["spring", "islands"], ["birds", "metro"], ["fans", "shadesin"], ["reef", "contact"]], w = 560, h = 740, g = 28, c = createCanvas(3 * (w + g) + g, 2 * (h + g) + g), x = c.getContext("2d"); x.fillStyle = "#d9d6cf"; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = "high";
+  for (const [i, [p, id]] of list.entries()) { const m = await S(p), s = studyBy(id)!, o = render({ study: s, m, all: [m], framed: true, turn: 0, scale: 1 }); const q: any = frame([m], o.cv), k = Math.min(w / q.width, h / q.height); x.drawImage(q, g + (i % 3) * (w + g) + (w - q.width * k) / 2, g + ((i / 3) | 0) * (h + g) + (h - q.height * k) / 2, q.width * k, q.height * k); } put("six", c); }
 const S2 = await Promise.all(["plum", "cliffs", "reef", "fans", "poster", "plum", "birds", "cliffs"].map(S));
 { // The card on the tools page, 16 by 10
   const c = createCanvas(1200, 750), x = c.getContext("2d"); x.fillStyle = "#f7f7f5"; x.fillRect(0, 0, 1200, 750);
