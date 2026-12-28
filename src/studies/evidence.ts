@@ -2,7 +2,7 @@ import { clamp, css, dist, inkOn, lerp, mixLab, pigment, shade, toLab, toRgb, ty
 import { families, type Model } from "../analyze.ts";
 import { between, fbm, noise, smooth } from "../kit.ts";
 import { Paint, vary } from "../paint.ts";
-import { chose, at, canvas, cap, CARD, chain, cover, ctxOf, fill, foot, ground, inside, label, nm, pct, picture, pixels, STRIP, SQUARE, text, touching, uv, type Study } from "../study.ts";
+import { chose, at, canvas, cap, CARD, chain, cover, ctxOf, fill, ground, inside, label, nm, pct, picture, pixels, STRIP, SQUARE, text, touching, uv, type Study } from "../study.ts";
 import { hueOrder } from "./apart.ts";
 import { thrown } from "./places.ts";
 
@@ -91,7 +91,7 @@ export const roots: Study = {
       x += gap;
     }
     const line = `${cap(nm(tight))} sits in the tightest spot: ${pct(tight.share)} of the picture.`;
-    foot(c, { w, h } as never, "Roots", line, g);
+    
     return line;
   },
 };
@@ -198,7 +198,7 @@ export const same: Study = {
     fill(c, g, w, h);
     const b = inside(m, 0, 0, w, h * 0.68); b.y = 0;
     c.drawImage(picture(m) as CanvasImageSource, b.x, b.y, b.w, b.h);
-    if (!t || t.d < 0.1) { const s = "No strong pair in this one. Its colors keep the same company everywhere."; foot(c, { w, h } as never, "Same color, two places", s, g); return s; }
+    if (!t || t.d < 0.1) { const s = "No strong pair in this one. Its colors keep the same company everywhere."; return s; }
     const col = toRgb(mixLab(t.a.c, t.b.c, 0.5)), [A, B] = t.a.x < t.b.x ? [t.a, t.b] : [t.b, t.a], R = 25 * u;
     const by = b.h + 70 * u, bh = 96 * u;
     for (const [s, X] of [[A, 300 * u], [B, w - 300 * u]] as const) {
@@ -214,7 +214,7 @@ export const same: Study = {
     const s = 170 * u, y = by + bh + 26 * u, P = picture(m), q = 0.13 * P.width;
     [A, B].forEach((p, i) => { const x = i ? w - 48 * u - s * 2.55 : 48 * u; c.drawImage(P as CanvasImageSource, clamp(p.x * P.width - q * 0.64, 0, P.width - q * 1.28), clamp(p.y * P.height - q / 4, 0, P.height - q / 2), q * 1.28, q / 2, x, y, s * 2.55, s); });
     const line = `Both dots are ${toHex(col)}. One sits on ${t.a.s[0] > t.b.s[0] ? "a light" : "a dark"} surround, the other does not.`;
-    foot(c, { w, h } as never, "Same color, two places", `Both dots are ${toHex(col)}, and so is the bar between them.`, g);
+    
     return line;
   },
 };
@@ -253,7 +253,7 @@ export const loud: Study = {
     }
     const t = up[0], gain = P[t.i] - t.share;
     const line = gain < 0.03 ? "Nothing shouts here. Every color pulls about as hard as its size." : `${cap(nm(t))}: ${pct(t.share)} of the picture, ${pct(P[t.i])} of the pull.`;
-    foot(c, { w, h } as never, "Loud for its size", line + " Pull is an estimate.", g);
+    
     return line;
   },
 };
@@ -276,7 +276,7 @@ export const terrain: Study = {
     }
     const a = m.pal[0], z = m.pal[n - 1], line = n < 2 ? "One color, one sheet." : `${n} sheets. ${cap(nm(a))} is at the bottom with ${pct(a.share)}, ${nm(z)} on top with ${pct(z.share)}.`;
     { const kw = (w - 2 * mx) / n, ink = inkOn(bg); m.pal.forEach((s, i) => { const x = mx + i * kw, y = h - 178 * u - i * 3 * u; c.fillStyle = css(shade(s.rgb, -0.13)); c.fillRect(x, y, kw, h - 142 * u - y); c.fillStyle = css(s.rgb); c.fillRect(x, y, kw, 22 * u); }); text(c, "Bottom sheet", mx, h - 226 * u, 20 * u, ink, { a: 0.7 }); if (n > 1) text(c, "Top sheet", w - mx, h - 226 * u, 20 * u, ink, { a: 0.7, align: "right" }); }
-    foot(c, { w, h } as never, "Stacked paper", line, bg); return line;
+    return line;
   },
 };
 
@@ -389,7 +389,7 @@ export const oneColor: Study = {
     c.fillStyle = css(root.rgb); c.fillRect(0, y1, w, h);
     leaves.forEach((n, i) => { const s = m.pal.find((q) => q.rgb === n.rgb)!, W2 = wide(n); c.save(); c.translate(n.x + 5 * u, y0 - 12 * u); c.rotate(-Math.PI / 3.2); text(c, cap(s.name), 0, 0, 17 * u, inkOn(g), { bold: W2 > 24 * u, max: 150 * u }); c.restore(); void i; });
     const lone = root.kids?.slice().sort((a, b) => a.s - b.s)[0];
-    const line = lone ? `${lone.kids ? `The last two groups were ${pct(root.kids!.find((q) => q !== lone)!.s)} and ${pct(lone.s)}` : `${cap(nm(m.pal.find((q) => q.rgb === lone.rgb)!))} held out longest, at ${pct(lone.s)}`}. All together they mix to ${toHex(root.rgb)}.` : "One color from the start.", ik = inkOn(root.rgb); text(c, "Down to one color", mg, h - 74 * u, 25 * u, ik, { bold: true }); text(c, line, mg, h - 44 * u, 17 * u, ik, { a: 0.75, max: W }); return line;
+    const line = lone ? `${lone.kids ? `The last two groups were ${pct(root.kids!.find((q) => q !== lone)!.s)} and ${pct(lone.s)}` : `${cap(nm(m.pal.find((q) => q.rgb === lone.rgb)!))} held out longest, at ${pct(lone.s)}`}. All together they mix to ${toHex(root.rgb)}.` : "One color from the start."; return line;
   },
 };
 
@@ -458,7 +458,7 @@ export const jar: Study = {
     const level = (s: number) => { let k = 0; while (k < top && sum[k + 1] / sum[top] < s / seq.length) k++; return k; }, tags = m.pal.map((s) => runs.filter((q) => q.i === s.i).sort((a, b) => b.n - a.n)[0]).filter((q) => q && q.n > N * (how === "lie" ? 0.018 : 0.004)).sort((a, b) => b.a - a.a).map((q) => { const k = level(q.a + q.n / 2), e = Math.round(gw / 2 + half(1 - k / gh) / cell) - 1, y = clamp(y0 + jh - (k + wave(e, k)) * cell, y0 + 8 * u, y0 + jh - 6 * u); return { s: m.pal[q.i], n: runs.filter((v) => v.i === q.i && v.n > N * 0.004).length, y, t: y }; }), H = Math.min(48 * u, (790 * u) / Math.max(1, tags.length));
     tags.forEach((t, i) => { if (i) t.t = Math.max(t.t, tags[i - 1].t + H); }); for (let i = tags.length - 1, lim = 872 * u; i >= 0; i--) { tags[i].t = Math.min(tags[i].t, lim); lim = tags[i].t - H; }
     for (const t of tags) { const X = x0 + jw, e = mid + half((t.y - y0) / jh); c.strokeStyle = css(ink, 0.4); c.lineWidth = 2 * u; c.beginPath(); c.moveTo(e + 8 * u, t.y); c.lineTo(X + 34 * u, t.y); c.lineTo(X + 58 * u, t.t); c.lineTo(X + 74 * u, t.t); c.stroke(); text(c, cap(t.s.name), X + 86 * u, t.t + 1 * u, 25 * u, ink, { bold: true, max: w - X - 110 * u }); text(c, pct(t.s.share) + (t.n > 1 ? ` in ${t.n} layers` : ""), X + 86 * u, t.t + 23 * u, 20 * u, ink, { a: 0.65 }); }
-    const line = `${cap(nm(m.pal[seq[0]]))} landed first, ${nm(m.pal[seq.at(-1)!])} last. ${cap(nm(m.pal[0]))} is ${pct(m.pal[0].share)} of all the sand.`; foot(c, o, "Poured out", line, bg); return line;
+    const line = `${cap(nm(m.pal[seq[0]]))} landed first, ${nm(m.pal[seq.at(-1)!])} last. ${cap(nm(m.pal[0]))} is ${pct(m.pal[0].share)} of all the sand.`; return line;
   },
 };
 
@@ -508,7 +508,7 @@ export const common: Study = {
     use.forEach((p, i) => { const ta = Math.sqrt(p.a.share) * 1.5, tb = Math.sqrt(p.b.share) * 1.5, x = i * bw + bw / 2, wa = clamp(ta, 0.18, 0.94) * bw, wb = clamp(tb, 0.18, 0.94) * bw; c.fillStyle = css(p.a.rgb); c.beginPath(); c.moveTo(x - wa / 2, ih); c.lineTo(x + wa / 2, ih); c.lineTo(x + (wa + wb) / 4, ih + mid / 2); c.lineTo(x - (wa + wb) / 4, ih + mid / 2); c.fill(); c.fillStyle = css(p.b.rgb); c.beginPath(); c.moveTo(x - (wa + wb) / 4, ih + mid / 2); c.lineTo(x + (wa + wb) / 4, ih + mid / 2); c.lineTo(x + wb / 2, ih + mid); c.lineTo(x - wb / 2, ih + mid); c.fill(); });
     const sa = ok.reduce((t, p) => t + p.a.share, 0), sb = ok.reduce((t, p) => t + p.b.share, 0);
     const line = ok.length ? `They share ${pct(sa)} of the first and ${pct(sb)} of the second.` : `Nothing in common. The nearest miss is ${nm(pairs[0].a)}.`;
-    foot(c, { w, h } as never, "Common ground", line, g);
+    
     return line;
   },
 };

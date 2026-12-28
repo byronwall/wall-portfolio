@@ -1,6 +1,6 @@
 import { families, type Model } from "../analyze.ts";
 import { css, dist, inkOn, toLab, type RGB } from "../color.ts";
-import { CARD, at, cap, fill, foot, ground, pct, text, type Study } from "../study.ts";
+import { CARD, at, cap, fill, ground, pct, text, type Study } from "../study.ts";
 import type { Ctx } from "../paint.ts";
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -21,13 +21,13 @@ export const shadesin: Study = {
   id: "shadesin", dark: true, name: "Color breakdown", group: "Evidence", ...CARD, still: true,
   says: "Each column is a family of colors, as wide as its part of the picture. Inside each block are that color's real shades, from light to dark.",
   draw(c, m, o) {
-    const { w, h } = o, u = w / 1080, bg = ground(m), ink = inkOn(bg), n = m.pal.length, cols = n > 4 ? 3 : 2, rows = Math.ceil(n / cols), rh = 62 * u, yb = h - 150 * u - rows * rh, H = yb - 26 * u, sh = shades(m, 14); fill(c, bg, w, h);
+    const { w, h } = o, u = w / 1080, bg = ground(m), ink = inkOn(bg), n = m.pal.length, cols = n > 4 ? 3 : 2, rows = Math.ceil(n / cols), rh = 62 * u, yb = h - 32 * u - rows * rh, H = o.framed ? h : yb - 26 * u, sh = shades(m, 14); fill(c, bg, w, h);
     let best = 0, who = m.pal[0], k = 0; const W = w - 96 * u, fs = blocks(m, 0, 0, w, H);
     for (const f of fs) for (const b of f.items) {
       const l = sh[b.s.i], d = toLab(...l[0])[0] - toLab(...l.at(-1)!)[0]; if (d > best && b.s.share > 0.05) { best = d; who = b.s; } l.forEach((s, i) => put(c, s, { x: b.x, w: b.w, y: b.y + (i * b.h) / l.length, h: b.h / l.length }));
-      const cw = W / cols, X = 48 * u + ((k / rows) | 0) * cw, Y = yb + (k % rows) * rh; k++; c.fillStyle = css(b.s.rgb); c.beginPath(); c.roundRect(X, Y, 46 * u, 46 * u, 7 * u); c.fill(); text(c, cap(b.s.name), X + 60 * u, Y + 19 * u, 22 * u, ink, { bold: true, max: cw - 76 * u }); text(c, `${b.s.hex}   ${pct(b.s.share)}`, X + 60 * u, Y + 43 * u, 19 * u, ink, { a: 0.7 });
+      if (o.framed) continue; const cw = W / cols, X = 48 * u + ((k / rows) | 0) * cw, Y = yb + (k % rows) * rh; k++; c.fillStyle = css(b.s.rgb); c.beginPath(); c.roundRect(X, Y, 46 * u, 46 * u, 7 * u); c.fill(); text(c, cap(b.s.name), X + 60 * u, Y + 19 * u, 22 * u, ink, { bold: true, max: cw - 76 * u }); text(c, `${b.s.hex}   ${pct(b.s.share)}`, X + 60 * u, Y + 43 * u, 19 * u, ink, { a: 0.7 });
     }
     const a = fs[0], line = `The ${a.name} family is ${pct(a.share)} of the picture. ${best < 0.03 ? "Every color here is flat." : `${cap(who.name)} has the widest range of shades.`}`;
-    foot(c, o, "Color breakdown", line, bg); return line;
+    return line;
   },
 };

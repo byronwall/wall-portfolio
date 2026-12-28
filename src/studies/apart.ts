@@ -2,10 +2,10 @@ import { clamp, css, dist, hex, inkOn, lerp, shade, toLab, toRgb, type Lab, type
 import type { Model, Swatch } from "../analyze.ts";
 import { smooth } from "../kit.ts";
 import type { Ctx } from "../paint.ts";
-import { canvas, cap, CARD, ctxOf, fill, foot, ground, nm, pct, text, touching, type Pick5, type Study, chose } from "../study.ts";
+import { canvas, cap, CARD, ctxOf, fill, ground, nm, pct, text, touching, type Pick5, type Study, chose } from "../study.ts";
 
 // Seven ways to take a picture apart. All are laid out on a 1080 x 1350 page.
-const W = 1080, H = 1350, o = { w: W, h: H } as never;
+const W = 1080, H = 1350;
 type Px = NonNullable<Model["px"]>;
 /** The picture's pixels. A shared link has none, so its color map stands in. */
 const full = (m: Model): Px => { if (m.px) return m.px; const data = new Uint8ClampedArray(m.map.length * 4); m.map.forEach((k, i) => data.set([...m.pal[k].rgb, 255], i * 4)); return { w: m.w, h: m.h, data }; };
@@ -48,7 +48,7 @@ const kit: D = (c, m) => {
     c.save(); c.shadowColor = "rgba(20,20,40,.3)"; c.shadowBlur = 8; c.shadowOffsetX = 3; c.shadowOffsetY = 6; c.drawImage(out as CanvasImageSource, X - 4, Y - 4); c.restore();
     text(c, cap(s.name), X + FW / 2, Y + FH + 18, 20, inkOn(s.rgb), { bold: true, align: "center", max: tw - 16 });
   });
-  const line = `${n} frames, one per color, every part in its real place. ${cap(nm(most.s))} has the most parts: ${most.n}.`; foot(c, o, "Model kit", line, g); return line;
+  const line = `${n} frames, one per color, every part in its real place. ${cap(nm(most.s))} has the most parts: ${most.n}.`; return line;
 };
 const Q = 40;
 /**
@@ -71,7 +71,7 @@ const comb: D = (c, m, op) => {
   const g = ground(m, 0.965, 0.006); fill(c, g, W, H); const x0 = 48, w = W - 96, y0 = 44, h = 1150, { cv, edge, list, sm, rows, wide } = combed(m, w, h, chose(op, "rows", "smooth") === "smooth", g), p = { h: rows, w: wide };
   c.drawImage(cv as CanvasImageSource, x0, y0); c.save(); c.beginPath(); c.rect(x0, y0, w, h); c.clip(); c.lineWidth = 2; c.lineJoin = "round"; for (const [k, e] of edge.slice(0, -1).entries()) { const a = list[k], b = list[k + 1]; c.strokeStyle = css(shade((a.L < b.L ? a : b).rgb, -0.13), 0.9); c.beginPath(); e.forEach(([x, y], i) => { if (i % 3 === 0) c.lineTo(x0 + x, y0 + y); }); c.stroke(); } c.restore();
   list.forEach((s, k) => { let b = (p.h * 0.05) | 0; for (let y = b; y < p.h * 0.95; y++) if (sm[k][y] > sm[k][b]) b = y; const ws = sm.map((a) => a[b]), T = ws.reduce((a, q) => a + q, 0), xs = ws.slice(0, k).reduce((a, q) => a + q, 0) / T, wd = (ws[k] / T) * w; if (wd < 80) return; text(c, cap(nm(s)), x0 + xs * w + wd / 2, y0 + (b / p.h) * h + 7, 21, inkOn(s.rgb), { bold: true, align: "center", max: wd - 16 }); });
-  const one = list.map((s, k) => ({ s, v: Math.max(...sm[k]) / p.w })).sort((a, b) => b.v - a.v)[0], line = `Each row of the picture, its pixels put in order by color. ${cap(nm(one.s))} fills ${pct(one.v)} of its widest row.`; foot(c, o, "Combed straight", line, g); return line;
+  const one = list.map((s, k) => ({ s, v: Math.max(...sm[k]) / p.w })).sort((a, b) => b.v - a.v)[0], line = `Each row of the picture, its pixels put in order by color. ${cap(nm(one.s))} fills ${pct(one.v)} of its widest row.`; return line;
 };
 const stack: D = (c, m) => {
   const g = ground(m, 0.965, 0.006); fill(c, g, W, H); const ink = inkOn(g), list = by(m).sort((a, b) => b.y - a.y), n = list.length, sh = Math.min(620, 800 / (m.w / m.h + 0.36)), sw = (sh * m.w) / m.h, kx = 0.36, ky = Math.min(0.46, 330 / sh), hh = sh * ky, whole = solid(m), step = Math.min(150, (1130 - hh) / Math.max(1, n - 1)), bot = 620 + (hh + (n - 1) * step) / 2;
@@ -80,7 +80,7 @@ const stack: D = (c, m) => {
     c.save(); c.transform(1, 0, -kx, ky, x + kx * sh, y); c.fillStyle = css(g, 0.24); c.strokeStyle = css(s.rgb, 0.7); c.lineWidth = 2; c.fillRect(0, 0, sw, sh); c.strokeRect(0, 0, sw, sh); c.restore();
     c.globalAlpha = 0.2; put(tint([20, 20, 40]), 20); c.globalAlpha = 1; const dk = tint(shade(s.rgb, -0.13)); for (let i = 7; i > 0; i--) put(dk, i); put(tint(s.rgb), 0);
     const ly = y + hh * 0.2, lx = x + kx * sh + sw - kx * sh * 0.2 + 4; c.strokeStyle = css(ink, 0.5); c.lineWidth = 1.5; c.beginPath(); c.moveTo(lx, ly); c.lineTo(876, ly); c.stroke(); c.fillStyle = css(s.rgb); c.beginPath(); c.arc(902, ly, 22, 0, 7); c.fill(); text(c, String(n - k), 902, ly + 8, 22, inkOn(s.rgb), { bold: true, align: "center" }); text(c, cap(nm(s)), 932, ly + 1, 20, ink, { bold: true, max: 130 }); text(c, pct(s.share), 932, ly + 23, 18, ink, { a: 0.65 }); });
-  const line = `${n} layers, sorted by height in the picture. ${cap(nm(list.at(-1)!))} comes off first.`; foot(c, o, "Lifted apart", line, g); return line;
+  const line = `${n} layers, sorted by height in the picture. ${cap(nm(list.at(-1)!))} comes off first.`; return line;
 };
 const fan: D = (c, m) => {
   const H = 1200, g = ground(m, 0.955, 0.008); fill(c, g, W, H); const list = hueOrder(by(m)), n = list.length, gaps = list.slice(1).map((s, i) => 0.17 + dist(s.lab, list[i].lab)), T = gaps.reduce((a, b) => a + b, 0) || 1, px = 120, py = 976, R = 930, bw = 168, span = Math.min(80, 12 * (n - 1)); let wide = { s: list[0], v: 0 }, a = 1 + (80 - span) / 2;
@@ -88,7 +88,7 @@ const fan: D = (c, m) => {
     const use = hi - lo < 0.02 ? [{ n: 1, l: s.lab as number[] }] : B.filter((b) => b.n > q.length * 0.01).map((b) => ({ n: 0.05 + b.n / q.length, l: b.l.map((v) => v / b.n) })).reverse(), N = use.reduce((t, b) => t + b.n, 0);
     c.save(); c.translate(px, py); c.rotate((a * Math.PI) / 180); c.shadowColor = "rgba(20,20,40,.3)"; c.shadowBlur = 14; c.shadowOffsetX = -5; c.shadowOffsetY = 4; c.fillStyle = "#fdfcf9"; c.beginPath(); c.roundRect(-bw / 2, -R, bw, R + 62, 12); c.fill(); c.shadowColor = "transparent"; c.clip(); const len = 640, room = k < n - 1 ? 2 * (R - 40) * Math.sin(((gaps[k] / T) * span * Math.PI) / 360) : bw; let y = -R + 46; use.forEach((b) => { const e = (b.n / N) * len; c.fillStyle = css(toRgb(b.l as Lab)); c.fillRect(-bw / 2, y, bw, e - 5); const free = Math.min(bw, room * (-y - 30) / (R - 40)); if (e > 34 && free > 74) text(c, hex(toRgb(b.l as Lab)), -bw / 2 + 10, y + 21, 15, inkOn(toRgb(b.l as Lab)), { a: 0.62 }); y += e; }); if (room > 62) text(c, cap(nm(s)), -bw / 2 + 10, -R + 31, 20, [30, 30, 34], { bold: true, max: Math.min(bw - 20, room - 16) }); c.restore(); });
   c.fillStyle = "#c9b078"; c.beginPath(); c.arc(px, py, 17, 0, 7); c.fill(); c.fillStyle = "#6d5c35"; c.beginPath(); c.arc(px, py, 7, 0, 7); c.fill();
-  const line = `Wide gaps are big jumps in color. ${cap(nm(wide.s))} runs through the most light and dark.`; foot(c, { w: W, h: H } as never, "Fan deck", line, g); return line;
+  const line = `Wide gaps are big jumps in color. ${cap(nm(wide.s))} runs through the most light and dark.`; return line;
 };
 const tracks: D = (c, m) => {
   const g = ground(m, 0.965, 0.006), ink = inkOn(g); fill(c, g, W, H); const list = by(m).sort((a, b) => a.y - b.y), n = list.length, x0 = 292, x1 = 1040, rh = Math.min(420, 1110 / n), y0 = 86 + (1110 - n * rh) / 2, N = 187, on = new Array(N).fill(0), top = Math.max(...list.map((s) => s.share));
@@ -101,7 +101,7 @@ const tracks: D = (c, m) => {
     const kx = 242, kr = 19, t2 = clamp((s.x - 0.5) * 7.4, -2.3, 2.3), up = -Math.PI / 2; c.lineWidth = 5; c.strokeStyle = css(ink, 0.14); c.beginPath(); c.arc(kx, cy, kr, up - 2.3, up + 2.3); c.stroke(); c.strokeStyle = css(s.rgb); c.beginPath(); c.arc(kx, cy, kr, up + Math.min(0, t2), up + Math.max(0, t2)); c.stroke(); c.strokeStyle = css(ink); c.lineWidth = 3; c.beginPath(); c.moveTo(kx, cy); c.lineTo(kx + Math.sin(t2) * 13, cy - Math.cos(t2) * 13); c.stroke();
     for (const [p, q] of clips) { const X = lerp(x0, x1, p / N), E = lerp(x0, x1, (q + 1) / N), h = rh - 10; c.save(); c.beginPath(); c.roundRect(X, y + 5, E - X - 2, h, 8); c.clip(); c.fillStyle = css(s.rgb); c.fillRect(X, y, E - X, rh); c.fillStyle = css(shade(s.rgb, s.L > 0.55 ? -0.2 : 0.24, 1.05)); for (let i = p; i <= q; i++) { const v = Math.max(2, (a[i] / mx) ** 0.8 * h * 0.84); c.fillRect(lerp(x0, x1, i / N) + 0.5, cy - v / 2, 2.8, v); } c.restore(); } });
   const b = on.indexOf(Math.max(...on)), X = lerp(x0, x1, (b + 0.5) / N); c.fillStyle = css(ink); c.fillRect(X - 1.5, y0 - 42, 3, n * rh + 42); c.beginPath(); c.moveTo(X - 11, y0 - 50); c.lineTo(X + 11, y0 - 50); c.lineTo(X, y0 - 32); c.fill(); text(c, "Top of the picture", 40, y0 - 22, 18, ink, { a: 0.65 }); text(c, "Bottom of the picture", 40, y0 + n * rh + 26, 18, ink, { a: 0.65 }); for (const [x, v] of marks) if (X < x - 14 || X > x + 34) text(c, String(v), x + 8, y0 - 22, 18, ink, { a: 0.6 });
-  const line = `Played left to right. At the marker, ${on[b]} of ${n} colors sound at once.`; foot(c, o, "Multitrack", line, g); return line;
+  const line = `Played left to right. At the marker, ${on[b]} of ${n} colors sound at once.`; return line;
 };
 const race: D = (c, m) => {
   const g = ground(m, 0.965, 0.006), ink = inkOn(g); fill(c, g, W, H); const list = by(m), n = list.length, L = 11, x0 = 176, x1 = 846, y0 = 74, gap = 9, room = 1110 - gap * (n - 1);
@@ -113,7 +113,7 @@ const race: D = (c, m) => {
     for (let l = 0; l < L; l++) if (at[l][i].h) { if (!on && l) { const q = at[l][i]; up.push([X(l - 0.5), q.y + q.h / 2]); dn.push([X(l - 0.5), q.y + q.h / 2]); } on = true; up.push([X(l), at[l][i].y]); dn.push([X(l), at[l][i].y + at[l][i].h]); }
     if (!up.length) continue; const run = (p: [number, number][]) => p.forEach((q, k) => { if (!k) return; const b = p[k - 1], d = (q[0] - b[0]) / 2; c.bezierCurveTo(b[0] + d, b[1], q[0] - d, q[1], q[0], q[1]); }); c.moveTo(...up[0]); run(up); c.lineTo(...dn.at(-1)!); run([...dn].reverse()); c.closePath(); c.lineJoin = "round"; c.strokeStyle = css(g); c.lineWidth = 5; c.stroke(); c.fillStyle = css(s.rgb); c.fill(); }
   for (const e of [0, L - 1]) { const tags = list.filter((s) => at[e][s.i].h > (e ? 0 : 1)).map((s) => ({ s, y: at[e][s.i].y + at[e][s.i].h / 2, t: 0 })).sort((a, b) => a.y - b.y); tags.forEach((q, i) => (q.t = Math.max(q.y, i ? tags[i - 1].t + 27 : 0))); for (let i = tags.length - 1, lim = 1186; i >= 0; i--) { tags[i].t = Math.min(tags[i].t, lim); lim = tags[i].t - 27; } for (const { s, y, t } of tags) { const d = e ? 1 : -1, x = X(e); c.strokeStyle = css(ink, 0.4); c.lineWidth = 1.5; c.beginPath(); c.moveTo(x + d * 6, y); c.lineTo(x + d * 20, t); c.stroke(); text(c, e ? `${cap(nm(s))}  ${pct(s.share)}` : cap(nm(s)), x + d * 27, t + 7, 20, ink, { bold: true, align: e ? "left" : "right", max: e ? 196 : 140 }); } }
-  const first = list.find((s) => at[0][s.i].k === 0)!, last = list.find((s) => at[L - 1][s.i].k === 0)!, line = first === last ? `${cap(nm(last))} leads at the left edge and still leads at the right.` : `${cap(nm(first))} leads at the left edge. By the right edge, ${nm(last)} has more.`; foot(c, o, "Running total", line, g); return line;
+  const first = list.find((s) => at[0][s.i].k === 0)!, last = list.find((s) => at[L - 1][s.i].k === 0)!, line = first === last ? `${cap(nm(last))} leads at the left edge and still leads at the right.` : `${cap(nm(first))} leads at the left edge. By the right edge, ${nm(last)} has more.`; return line;
 };
 const pas: D = (c, m) => {
   const g = ground(m, 0.965, 0.006), ink = inkOn(g), list = by(m), n = list.length; fill(c, g, W, H);
@@ -124,7 +124,7 @@ const pas: D = (c, m) => {
   for (const e of [...E].reverse()) { const a = P[e.a.i], b = P[e.b.i], L = Math.hypot(b.x - a.x, b.y - a.y) || 1, k = e.v / E[0].v, many = k > 0.5 ? 3 : k > 0.2 ? 2 : 1, nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L, mid = (a.r + (L - a.r - b.r) / 2) / L, mx = lerp(a.x, b.x, mid), my = lerp(a.y, b.y, mid); deg[e.a.i] += many; deg[e.b.i] += many; c.lineCap = "butt"; for (let q = 0; q < many; q++) { const z = (q - (many - 1) / 2) * 20; for (const [p, s] of [[a, a.s], [b, b.s]] as const) { c.strokeStyle = css(shade(s.rgb, -0.05)); c.lineWidth = 12; c.beginPath(); c.moveTo(p.x + nx * z, p.y + ny * z); c.lineTo(mx + nx * z, my + ny * z); c.stroke(); } } }
   for (const { s, x, y, r } of P) { const G = c.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r); G.addColorStop(0, css(shade(s.rgb, 0.07))); G.addColorStop(0.45, css(s.rgb)); G.addColorStop(1, css(shade(s.rgb, -0.07))); c.fillStyle = css(g); c.beginPath(); c.arc(x, y, r + 5, 0, 7); c.fill(); c.fillStyle = G; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); if (r > 62) text(c, cap(nm(s)), x, y + 8, 23, inkOn(s.rgb), { bold: true, align: "center", max: r * 1.7 }); }
   for (const { s, x, y, r } of P) if (r <= 62) text(c, cap(nm(s)), x, y + r + 27, 21, ink, { bold: true, align: "center", halo: true });
-  const k = deg.indexOf(Math.max(...deg)), line = E.length ? `${cap(nm(list[k]))} holds it together, with ${deg[k]} bond${deg[k] === 1 ? "" : "s"}. More bonds mean a longer shared border.` : "One color, so nothing to bond with."; foot(c, o, "Molecule", line, g); return line;
+  const k = deg.indexOf(Math.max(...deg)), line = E.length ? `${cap(nm(list[k]))} holds it together, with ${deg[k]} bond${deg[k] === 1 ? "" : "s"}. More bonds mean a longer shared border.` : "One color, so nothing to bond with."; return line;
 };
 const page = (id: string, name: string, group: Study["group"], says: string, d: D, more: Partial<Study> = {}): Study => ({ id, name, group, ...CARD, still: true, dark: true, says, ...more, draw(c, m, o) { c.save(); c.scale(o.w / W, o.h / (more.h ?? H)); const line = d(c, m, o); c.restore(); return line; } });
 export const combStudy = page("comb", "Combed straight", "Evidence", "Every row of the picture keeps its place, but its pixels are put in order by color.", comb, { opts: [{ id: "rows", name: "Rows", items: [["smooth", "Smooth"], ["each", "Each on its own"]] }] });

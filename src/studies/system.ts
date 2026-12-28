@@ -1,7 +1,7 @@
 import type { Model, Swatch } from "../analyze.ts";
 import { clamp, css, dist, hue, lch, shade, toLab, toRgb, type RGB } from "../color.ts";
 import type { Ctx } from "../paint.ts";
-import { isNight, cap, CARD, cover, fill, foot, ground, nm, pct, text, type Study } from "../study.ts";
+import { isNight, cap, CARD, cover, fill, ground, nm, pct, text, type Study } from "../study.ts";
 import { contrast } from "./places.ts";
 
 export const STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950], LIGHT = [0.975, 0.945, 0.89, 0.82, 0.74, 0.655, 0.57, 0.485, 0.4, 0.315, 0.23];
@@ -67,6 +67,6 @@ export const job: Study = {
     const tw = (IW - 952) / k4; R.slice(0, 4).forEach((q, i) => { const x = M + 952 + i * tw; box(x, cy + 7, tw - 8, 34, q.c[1], 17); say(["Late", "Out", "Ready", "Hold"][i], x + (tw - 8) / 2, cy + 30, 18, read(q, q.c[1], 7), q.c[1], { bold: true, align: "center", max: tw - 20 }); }); tag("Labels", M + 952);
     c.restore();
     const line = `${hues.length} color${hues.length === 1 ? "" : "s"} from the picture, ${rows.length * 11} steps. ${worst >= 4.5 ? "All live text passes 4.5 to 1" : `The faintest text is ${worst.toFixed(1)} to 1`}, in light and dark.`;
-    foot(c, { w, h } as never, "Design system", line, page); return line;
+    return line;
   },
 };

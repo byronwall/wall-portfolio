@@ -24,13 +24,13 @@ export function justify(ts: Tile[], m: Model, w: number, want: number) {
   if (row.length) flush(true); return out;
 }
 export function Wall() {
-  const [w, setW] = createSignal(1000), [kind, setKind] = createSignal("All"), [lines, setLines] = createSignal<Record<string, string>>({});
+  const [w, setW] = createSignal(1000), [kind, setKind] = createSignal("All");
   let box!: HTMLDivElement;
   onMount(() => { const ro = new ResizeObserver(() => setW(box.clientWidth)); ro.observe(box); onCleanup(() => ro.disconnect()); });
   const tiles = createMemo(() => byRank(STUDIES.map((s): Tile => ({ key: s.id, study: s, name: s.name, group: s.group })), (t) => t.key).filter((t) => kind() === "All" || t.group === kind()));
   const groups = createMemo(() => { const m = new Map<string, number>([["All", STUDIES.length]]); STUDIES.forEach((t) => m.set(t.group, (m.get(t.group) ?? 0) + 1)); return [...m]; });
   createEffect(on(view, () => setKind("All")));
-  createEffect(on(cur, () => { dropWall(); setLines({}); }));
+  createEffect(on(cur, () => { dropWall(); }));
   return (
     <main ref={box}>
       <nav>
@@ -38,24 +38,24 @@ export function Wall() {
         <div class="groups"><For each={view() === "studies" ? groups() : []}>{([g, n]) => <button classList={{ on: kind() === g }} onClick={() => setKind(g)}>{g} <em>{n}</em></button>}</For></div>
         <Show when={view() === "studies"}><div class="looks"><Pick name="Size" value={big()} items={[["S", "S"], ["M", "M"], ["L", "L"]]} set={(v) => setBig(v as "S")} /><Show when={STUDIES.some((s) => s.dark)}><Pick name="Background" value={night() ? "dark" : "light"} items={[["light", "Light"], ["dark", "Dark"]]} set={(v) => setNight(v === "dark")} /></Show></div></Show>
       </nav>
-      <Show when={view() === "studies"} fallback={view() === "themes" ? <Themes w={w()} /> : view() === "ranking" ? <Ranking /> : <Survey />}><Grid tiles={tiles()} w={w()} want={{ S: 200, M: 290, L: 440 }[big()] * (w() < 700 ? 0.72 : 1)} lines={lines()} say={(k, l) => setLines((o) => ({ ...o, [k]: l }))} /></Show>
+      <Show when={view() === "studies"} fallback={view() === "themes" ? <Themes w={w()} /> : view() === "ranking" ? <Ranking /> : <Survey />}><Grid tiles={tiles()} w={w()} want={{ S: 200, M: 290, L: 440 }[big()] * (w() < 700 ? 0.72 : 1)} /></Show>
     </main>);
 }
 
 /** Rows of equal height that fill the width, so nothing moves when a drawing arrives. Cards keep their drawing when the order changes, and slide. */
-export function Grid(p: { tiles: Tile[]; w: number; want: number; lines: Record<string, string>; say: (k: string, l: string) => void }) {
+export function Grid(p: { tiles: Tile[]; w: number; want: number }) {
   let box!: HTMLDivElement;
-  const spots = createMemo(() => { const m = new Map<string, { x: number; y: number; w: number; h: number }>(); let y = 0; for (const r of model() ? justify(p.tiles, model()!, p.w, p.want) : []) { let x = 0; for (const c of r.ts) { m.set(c.t.key, { x, y, w: c.w, h: r.h }); x += c.w + 14; } y += r.h + 87; } return { m, y }; }), at = (k: string) => spots().m.get(k) ?? { x: 0, y: 0, w: 0, h: 0 };
+  const spots = createMemo(() => { const m = new Map<string, { x: number; y: number; w: number; h: number }>(); let y = 0; for (const r of model() ? justify(p.tiles, model()!, p.w, p.want) : []) { let x = 0; for (const c of r.ts) { m.set(c.t.key, { x, y, w: c.w, h: r.h }); x += c.w + 14; } y += r.h + 52; } return { m, y }; }), at = (k: string) => spots().m.get(k) ?? { x: 0, y: 0, w: 0, h: 0 };
   slide(() => box, spots);
-  return <div ref={box} class="grid" style={{ height: `${spots().y}px` }}><For each={model() ? p.tiles : []}>{(t) => <Card t={t} x={at(t.key).x} y={at(t.key).y} w={at(t.key).w} h={at(t.key).h} say={p.say} line={p.lines[t.key]} />}</For></div>;
+  return <div ref={box} class="grid" style={{ height: `${spots().y}px` }}><For each={model() ? p.tiles : []}>{(t) => <Card t={t} x={at(t.key).x} y={at(t.key).y} w={at(t.key).w} h={at(t.key).h} />}</For></div>;
 }
-export function Card(p: { t: Tile; x: number; y: number; w: number; h: number; line?: string; say: (k: string, l: string) => void }) {
+export function Card(p: { t: Tile; x: number; y: number; w: number; h: number }) {
   const [bad, setBad] = createSignal(false), [ready, setReady] = createSignal(false); let cv!: HTMLCanvasElement, root!: HTMLButtonElement, seen = false, go = () => {};
   createEffect(on([() => (p.t.study.many ? group() : cur()), brief, () => p.t.study.dark && night(), () => !p.t.picks && kept()[p.t.study.id], () => big() === "L"], () => {
     setReady(false); setBad(false); let live = true; onCleanup(() => (live = false)); if (!cur()) return;
     go = async () => {
       const s = p.t.study, z = size(s, model()!, kept()[s.id]), scale = Math.min(0.7, (untrack(() => p.h) * Math.min(2, devicePixelRatio)) / z.h);
-      try { const o = await ask({ study: s.id, ids: idsFor(s), turn: 0, scale, night: night(), ...(p.t.picks ? {} : kept()[s.id]), tex: p.t.tex ?? kept()[s.id]?.tex, picks: p.t.picks, layout: p.t.picks ? "strips" : undefined }, true); if (!live) return o.bmp?.close(); cv.width = o.bmp!.width; cv.height = o.bmp!.height; cv.getContext("bitmaprenderer")!.transferFromImageBitmap(o.bmp!); setReady(true); p.say(p.t.key, o.line); } catch { if (live) setBad(true); }
+      try { const o = await ask({ study: s.id, ids: idsFor(s), turn: 0, scale, night: night(), framed: true, ...(p.t.picks ? {} : kept()[s.id]), tex: p.t.tex ?? kept()[s.id]?.tex, picks: p.t.picks, layout: p.t.picks ? "strips" : undefined }, true); if (!live) return o.bmp?.close(); cv.width = o.bmp!.width; cv.height = o.bmp!.height; cv.getContext("bitmaprenderer")!.transferFromImageBitmap(o.bmp!); setReady(true); } catch { if (live) setBad(true); }
     };
     if (seen) void go();
   }));
@@ -63,7 +63,7 @@ export function Card(p: { t: Tile; x: number; y: number; w: number; h: number; l
   return (
     <div class="card" style={{ width: `${p.w}px`, left: `${p.x}px`, top: `${p.y}px` }}><button ref={root} onClick={() => { if (p.t.picks) { setPicks(p.t.picks); setLayout("strips"); } open(p.t.study, p.t.tex); }}>
       <span class="art" style={{ height: `${p.h}px` }}><canvas ref={cv} classList={{ in: ready() }} /><Show when={bad()}><span class="bad">This one could not be drawn for this picture.</span></Show></span>
-      <b>{p.t.name}<Show when={offers(p.t.study)}><em> {offers(p.t.study)}</em></Show></b><span class="line">{p.line ?? p.t.study.says}</span>
+      <b>{p.t.name}<Show when={offers(p.t.study)}><em> {offers(p.t.study)}</em></Show></b>
     </button><Show when={canRank() && !p.t.picks}><RankButton id={idOf(p.t.study.id, p.t.tex)} /></Show></div>);
 }
 

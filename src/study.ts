@@ -6,7 +6,7 @@ import type { Ctx } from "./paint.ts";
 
 export type Opts = { w: number; h: number; r: Rng; seed: number; all: Model[]; guess?: Lab[]; look?: Look } & Pick5;
 /** The texture survey's own choices. */
-export type Pick5 = { picks?: string[]; layout?: "strips" | "bands" | "chart" | "blots" | "patch"; grain?: number; set?: Record<string, string>; night?: boolean };
+export type Pick5 = { picks?: string[]; layout?: "strips" | "bands" | "chart" | "blots" | "patch"; grain?: number; set?: Record<string, string>; night?: boolean; framed?: boolean }; // framed: the colors and their codes are listed beside the study
 /** One choice a study offers. The first item is the default, unless `or` names another. */
 export type Opt = { id: string; name: string; items: [string, string][]; or?: string };
 /** What was chosen, or the default. */

@@ -2,7 +2,7 @@ import { chroma, clamp, css, dist, hue, inkOn, lerp, mixLab, pigment, shade, toL
 import type { Blob, Model, Swatch } from "../analyze.ts";
 import { between, fbm, noise, pick, rng, shuffle, smooth } from "../kit.ts";
 import type { Ctx } from "../paint.ts";
-import { at, canvas, cap, CARD, chain, ctxOf, darker, fill, foot, ground, label, nm, pct, pixels, chose, isNight, STRIP, SQUARE, text, touching, uv, type Study } from "../study.ts";
+import { at, canvas, cap, CARD, chain, ctxOf, darker, fill, ground, label, nm, pct, pixels, chose, isNight, STRIP, SQUARE, text, touching, uv, type Study } from "../study.ts";
 
 const mul = (a: RGB, b: RGB, t: number): RGB => [a[0] * lerp(1, b[0] / 255, t), a[1] * lerp(1, b[1] / 255, t), a[2] * lerp(1, b[2] / 255, t)];
 /** On dark paper the paint is opaque: it covers instead of tinting. */
@@ -77,7 +77,7 @@ export const islands: Study = {
     is.forEach((q, i) => { const s = cap(q.s.name), z = 25 * u; c.font = `700 ${z}px 'Schibsted Grotesk'`; const tw = c.measureText(s).width, on = spot[i].d * 8 > tw * 0.9, x = clamp(spot[i].x, tw / 2 + 14 * u, w - tw / 2 - 14 * u), y = on ? spot[i].y + 9 * u : Math.min(H - 6 * u, spot[i].y + spot[i].d * 4 + 34 * u); if (!spot[i].d) return; if (!on) { c.strokeStyle = css(base, 0.85); c.lineWidth = 7 * u; c.lineJoin = "round"; c.textAlign = "center"; c.strokeText(s, x, y); } text(c, s, x, y, z, on ? inkOn(q.s.rgb) : ink, { bold: true, align: "center" }); });
     const sailed = run.map((q) => q.t), busy = is.map((q) => ({ q, n: sailed.filter((f) => f.a.i === q.s.i || f.b.i === q.s.i).length })).sort((a, b) => b.n - a.n)[0];
     const line = sailed.length < 2 ? `${cap(nm(busy.q.s))} sails to only one place.` : `${cap(nm(busy.q.s))} is the main port: ${busy.n} of the ${sailed.length} ferries call there.`;
-    { const f = c.createLinearGradient(0, h - 190 * u, 0, h - 110 * u); f.addColorStop(0, css(ground(m, 0.955), 0)); f.addColorStop(1, css(ground(m, 0.955), 0.9)); c.fillStyle = f; c.fillRect(0, h - 190 * u, w, 190 * u); } foot(c, { w, h } as never, "Island chart", line, base);
+    { const f = c.createLinearGradient(0, h - 190 * u, 0, h - 110 * u); f.addColorStop(0, css(ground(m, 0.955), 0)); f.addColorStop(1, css(ground(m, 0.955), 0.9)); c.fillStyle = f; c.fillRect(0, h - 190 * u, w, 190 * u); } 
     return line;
   },
 };
@@ -150,7 +150,7 @@ export const pots: Study = {
       const rim = prof(0), my = y0 - prof(1) * 0.1 + 3 * u; c.fillStyle = css(shade(glaze(0, 0, 0), -0.2)); c.beginPath(); c.ellipse(cx, my, rim * 0.97, rim * 0.14, 0, 0, 7); c.fill(); c.lineWidth = 4.5 * u; c.lineCap = "round"; for (let i = 0; i < 40; i++) { const a = (i / 40) * 6.2832, x = Math.cos(a); c.strokeStyle = css(shade(glaze(x, 0, x * rim), 0.05 + 0.04 * Math.sin(a))); c.beginPath(); c.ellipse(cx, my, rim * 0.97, rim * 0.14, 0, a, a + 0.17); c.stroke(); } c.lineCap = "butt";
     });
     const t = many.indexOf(Math.max(...many)), few = many.filter((v) => v === 1).length, line = many[t] > 1 ? `${cap(nm(m.pal[t]))} gets ${many[t]} of the ${N} pots.${few > 1 ? ` ${few} colors get one each.` : ""}` : `${cap(nm(list[rank[0]].s))} sits highest in the picture and ${nm(list[rank.at(-1)!].s)} lowest.`;
-    foot(c, { w, h } as never, "Thrown pots", line, g);
+    
     return line;
   },
 };
@@ -204,7 +204,7 @@ export const flags: Study = {
       c.drawImage(cv as CanvasImageSource, x, y, fw, fh); for (let i = 0; i < fw; i++) { const l = Math.cos((i / fw) * 7.5 + X * 1.9 + Y) * (0.3 + (i / fw) * 0.7); c.fillStyle = l > 0 ? `rgba(255,255,255,${l * 0.15})` : `rgba(0,0,0,${-l * 0.15})`; c.fillRect(x + i, y, 1.3, fh); } c.fillStyle = css(ink, 0.75); c.fillRect(x - 5 * u, y - 7 * u, 4 * u, fh + 14 * u);
     }
     const of = (k: string) => seen.filter((v) => v === k).length, said = [["banded", "in layers"], ["striped", "side by side"], ["slanted", "on a slant"], ["disc", "around one spot"], ["nested", "all mixed together"], ["plain", "one color"]].map(([k, t]) => ({ n: of(k), t })).filter((q) => q.n).sort((a, b) => b.n - a.n), line = `Of 12 parts, ${said.slice(0, 3).map((q) => `${q.n} ${q.t}`).join(", ")}.`;
-    foot(c, { w, h } as never, "Flags for every part", line, g); return line;
+    return line;
   },
 };
 
@@ -245,7 +245,7 @@ export const front: Study = {
     c.restore();
     const hs = m.pal[label(m, (spot(warm, true) % G) / G, ((spot(warm, true) / G) | 0) / gh)], cs = m.pal[label(m, (spot(warm, false) % G) / G, ((spot(warm, false) / G) | 0) / gh)];
     const s = fr.length ? (push > 0 ? `Warm air is winning. ${cap(nm(hs))} pushes into ${nm(cs)}.` : `Turning cooler. ${cap(nm(cs))} pushes into ${nm(hs)}.`) : "No front today. One temperature throughout.";
-    foot(c, { w, h } as never, "Warm front", s, g);
+    
     return s;
   },
 };

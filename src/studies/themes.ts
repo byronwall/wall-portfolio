@@ -2,7 +2,7 @@ import type { Blob, Model, Swatch } from "../analyze.ts";
 import { clamp, css, dist, inkOn, lch, lerp, mixLab, shade, toLab, toRgb, type Lab, type RGB } from "../color.ts";
 import { between, fbm, noise, rng } from "../kit.ts";
 import type { Ctx } from "../paint.ts";
-import { canvas, cap, CARD, chain, ctxOf, fill, foot, ground, nm, pct, STRIP, text, touching, type Study } from "../study.ts";
+import { canvas, cap, CARD, chain, ctxOf, fill, ground, nm, pct, STRIP, text, touching, type Study } from "../study.ts";
 import { pulls } from "./evidence.ts";
 import { shades } from "./breakdown.ts";
 
@@ -79,7 +79,7 @@ export const signs: Study = {
     if (L.air === "snow") for (let i = 0; i < 260; i++) { c.fillStyle = `rgba(255,255,255,${between(r, 0.3, 0.9)})`; c.beginPath(); c.arc(r() * w, r() * h, between(r, 1.2, 4.4) * u, 0, 7); c.fill(); }
     if (L.air === "haze") { const g = c.createLinearGradient(0, road * 0.3, 0, road); g.addColorStop(0, css(hush(sky, l1, 0.03), 0)); g.addColorStop(1, css(hush(sky, l1 + 0.12, 0.03), 0.55)); c.fillStyle = g; c.fillRect(0, 0, w, road); }
     const br = [...new Set(S.map((b) => b.c))].map((i) => m.pal[i]).sort((a, b) => P[b.i] / b.share - P[a.i] / a.share)[0], x = P[br.i] / br.share, line = x < 1.25 ? "No color here shouts, so every sign is turned down low." : `${cap(nm(br))} shines ${x < 10 ? x.toFixed(1).replace(".0", "") : Math.round(x)} times harder than its size.`;
-    const sh = c.createLinearGradient(0, h - 190 * u, 0, h), bg = hush(sky, 0.08, 0.03); sh.addColorStop(0, css(bg, 0)); sh.addColorStop(0.65, css(bg, 0.82)); sh.addColorStop(1, css(bg, 0.95)); c.fillStyle = sh; c.fillRect(0, h - 190 * u, w, 190 * u); foot(c, o, "Signs in the rain", line, bg); return line;
+    const sh = c.createLinearGradient(0, h - 190 * u, 0, h), bg = hush(sky, 0.08, 0.03); sh.addColorStop(0, css(bg, 0)); sh.addColorStop(0.65, css(bg, 0.82)); sh.addColorStop(1, css(bg, 0.95)); c.fillStyle = sh; c.fillRect(0, h - 190 * u, w, 190 * u); return line;
   },
 };
 
@@ -123,7 +123,7 @@ export const oneplant: Study = {
     for (const [ring, k] of np > 12 ? [[1, 0], [0.7, 0.5]] : [[1, 0]]) for (let i = 0; i < np; i++) { const a = turn + ((i + k) / np) * 6.2832, wdt = clamp(2.5 / np, 0.16, 0.46) * R * ring * 1.25; c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = css(shade(fl.rgb, i % 2 ? 0.03 : -0.02 - k * 0.05)); c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(R * ring * 0.4, -wdt, R * ring, -wdt * 1.1, R * ring, 0); c.bezierCurveTo(R * ring, wdt * 1.1, R * ring * 0.4, wdt, 0, 0); c.fill(); c.restore(); }
     c.fillStyle = css(core.rgb); c.beginPath(); c.arc(x, y, R * 0.26, 0, 7); c.fill(); c.fillStyle = css(shade(core.rgb, core.L > 0.5 ? -0.14 : 0.16)); for (let i = 0; i < 34; i++) { const d = Math.sqrt(i / 34) * R * 0.22, a = i * 2.4; c.beginPath(); c.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, R * 0.016, 0, 7); c.fill(); }
     const forks = bs.filter((b) => b.n.kids.length > 1).length, par = at.up?.n.s, line = m.pal.length < 2 ? `One color, one stem, ${many(leaves, "leaf", "leaves")}.` : forks ? `${cap(nm(fl))} is the flower${par ? `, and it grows from ${nm(par)}` : ""}.` : `One stem and no fork: each of these ${m.pal.length} colors touches only the next.`;
-    foot(c, o, "One plant", line, sg); return line;
+    return line;
   },
 };
 
@@ -191,7 +191,7 @@ export const orbits: Study = {
     let best = 0, who = m.pal[0];
     for (const { s, x, y, R } of P) { const l = [...sh[s.i]].reverse(), d = toLab(...l.at(-1)!)[0] - toLab(...l[0])[0]; if (d > best && s.share > 0.05) { best = d; who = s; } l.forEach((q, i) => { c.fillStyle = css(q); c.beginPath(); c.arc(x, y, R * Math.sqrt(1 - i / l.length), 0, 7); c.fill(); }); if (toLab(...g)[0] - s.L < 0.08) { c.strokeStyle = css(shade(s.rgb, -0.15)); c.lineWidth = 2 * u; c.beginPath(); c.arc(x, y, R, 0, 7); c.stroke(); } const mid = l.at(-1)!; if (R > 64 * u) text(c, cap(nm(s)), x, y + 9 * u, clamp(R * 0.2, 20 * u, 34 * u), inkOn(mid), { bold: true, align: "center", max: R * 1.5 }); else if (R > 34 * u) text(c, cap(nm(s)), x, y + 6 * u, 17 * u, inkOn(mid), { bold: true, align: "center", max: R * 1.75 }); }
     const a = m.pal[0], line = `${cap(nm(a))} is the largest at ${pct(a.share)}. ${best < 0.03 ? "Every color here is flat." : `${cap(nm(who))} has the widest range of shades.`}`;
-    foot(c, { w, h } as never, "Circles of shades", line, g); return line;
+    return line;
   },
 };
 
@@ -251,7 +251,7 @@ export const contact: Study = {
     const met = pairs.filter(([i, j]) => { const d = gap(world(S[i]), world(S[j])).d; return d < 3 * u; }).length;
     for (const s of S) { path(c, world(s)); c.fillStyle = css(s.s.rgb); c.fill(); if (dist(s.s.lab, bg.lab) < 0.05) { c.strokeStyle = css(shade(s.s.rgb, bg.L > 0.5 ? -0.12 : 0.14)); c.lineWidth = 2 * u; c.stroke(); } }
     const t = pairs[0], line = !S.length ? "One color, so nothing can touch." : S.length === 1 ? `${cap(nm(S[0].s))} sits alone on ${nm(bg)}.` : !t ? `${cap(nm(bg))} holds every color apart.` : `Of these shapes, ${nm(S[t[0]].s)} and ${nm(S[t[1]].s)} share the longest edge. ${met === pairs.length ? "" : `${met} of ${pairs.length} contacts drawn.`}`.trim();
-    foot(c, o, "Touching shapes", line, bg.rgb); return line;
+    return line;
   },
 };
 
@@ -260,7 +260,7 @@ export const pair: Study = {
   says: "The two colors that hold the picture together, in their real ratio, and one dot of the loudest other color.",
   draw(c, m, o) {
     const { w, h } = o, u = w / 1080, L = o.look!, P = pulls(m), K = new Set(L.keep.map((k) => k.i)), t = touching(m).map((q) => ({ ...q, z: q.v * dist(q.a.lab, q.b.lab) * (K.has(q.a.i) || K.has(q.b.i) ? 1.5 : 1) })).sort((a, b) => b.z - a.z)[0];
-    if (!t) { fill(c, m.pal[0].rgb, w, h); const line = "One color is the whole picture."; foot(c, o, "Only two", line, m.pal[0].rgb); return line; }
+    if (!t) { fill(c, m.pal[0].rgb, w, h); const line = "One color is the whole picture."; return line; }
     const fits = (b: Blob) => (b.n / ((b.x1 - b.x0 + 1) * (b.y1 - b.y0 + 1))) * b.n ** 0.15, [A, B] = t.a.share >= t.b.share ? [t.a, t.b] : [t.b, t.a], own = m.blobs.filter((b) => b.c === B.i && b.n > biggest(m, B.i).n * 0.4), b = own.sort((a, z) => fits(z) - fits(a))[0], FH = h - 150 * u, part = B.share / (A.share + B.share); fill(c, A.rgb, w, h);
     // Its real outline, smoothed, then scaled so the ratio of the two areas is exact.
     let p = outline(m, b, 72); for (let q = 0; q < 6 - L.busy; q++) p = p.map((v, i) => { const a = p[(i + p.length - 1) % p.length], z = p[(i + 1) % p.length]; return [v[0] * 0.5 + (a[0] + z[0]) / 4, v[1] * 0.5 + (a[1] + z[1]) / 4]; });
@@ -270,6 +270,6 @@ export const pair: Study = {
     soft(c, p.map(([x, y]) => [x + X, y + Y])); c.fillStyle = css(B.rgb); c.fill();
     const D = m.pal.filter((s) => s !== A && s !== B).sort((a, z) => +K.has(z.i) - +K.has(a.i) || P[z.i] / z.share - P[a.i] / a.share)[0];
     if (D) { const q = biggest(m, D.i), R = clamp(Math.sqrt((D.share * w * h) / Math.PI), (K.has(D.i) ? 22 : 9) * u, w * 0.16); c.fillStyle = css(D.rgb); c.beginPath(); c.arc(clamp((q.x / m.w) * w, R + 34 * u, w - R - 34 * u), clamp((q.y / m.h) * FH, R + 34 * u, FH - R), R, 0, 7); c.fill(); }
-    const all = A.share + B.share, line = m.pal.length === 2 ? `These two are the whole picture: ${pct(A.share)} ${nm(A)}, ${pct(B.share)} ${nm(B)}.` : `${cap(nm(A))} and ${nm(B)} are ${pct(all)} of the picture. The dot is ${nm(D!)}, ${pct(D!.share)}.`; foot(c, o, "Only two", line, A.rgb); return line;
+    const all = A.share + B.share, line = m.pal.length === 2 ? `These two are the whole picture: ${pct(A.share)} ${nm(A)}, ${pct(B.share)} ${nm(B)}.` : `${cap(nm(A))} and ${nm(B)} are ${pct(all)} of the picture. The dot is ${nm(D!)}, ${pct(D!.share)}.`; return line;
   },
 };

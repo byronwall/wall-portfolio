@@ -1,7 +1,7 @@
 import type { Model, Swatch } from "../analyze.ts";
 import { css, dist, hex, inkOn, shade } from "../color.ts";
 import { smooth } from "../kit.ts";
-import { canvas, cap, CARD, chose, ctxOf, fill, foot, ground, picture, text, type Pick5, type Study } from "../study.ts";
+import { canvas, cap, CARD, chose, ctxOf, fill, ground, picture, text, type Pick5, type Study } from "../study.ts";
 import { combed, hueOrder } from "./apart.ts";
 import { shades } from "./breakdown.ts";
 import { ramp, STEPS } from "./system.ts";
@@ -25,7 +25,7 @@ export const scales: Study = {
       text(c, cap(s.name), x0, y + tag * 0.72, tag * 0.82, ink, { bold: true });
       l.forEach((q, i) => { const x = x0 + i * bw; c.fillStyle = css(q); c.beginPath(); c.roundRect(x + 2 * u, y + tag, bw - 4 * u, bh, 6 * u); c.fill(); c.strokeStyle = css(ink, 0.1); c.lineWidth = u; c.stroke(); if (i === at) { c.fillStyle = css(inkOn(q)); c.beginPath(); c.arc(x + bw / 2, y + tag + bh / 2, 5 * u, 0, 7); c.fill(); } text(c, hex(q), x + bw / 2, y + tag + bh + code * 0.78, 15.5 * u, ink, { align: "center", a: 0.75, max: bw - 6 * u }); });
     });
-    const line = real ? `${count} shades of ${list.length} colors, every one taken from the picture.` : `${count} shades built from ${list.length} colors.`; foot(c, o, "Color scales", line, g); return line;
+    const line = real ? `${count} shades of ${list.length} colors, every one taken from the picture.` : `${count} shades built from ${list.length} colors.`; return line;
   },
 };
 
@@ -46,6 +46,6 @@ export const spill: Study = {
       c.drawImage(t as CanvasImageSource, X, Y); c.restore();
     });
     const line = `${all.length} picture${all.length === 1 ? "" : "s"} and every color in ${all.length === 1 ? "it" : "them"}, row by row.`;
-    foot(c, { w, h } as never, "Spilled out", line, g); return line;
+    return line;
   },
 };

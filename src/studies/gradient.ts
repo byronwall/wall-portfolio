@@ -2,7 +2,7 @@ import { colorName, css, dist, hex, inkOn, toLab, type RGB } from "../color.ts";
 import { bent, colorAt, cssOf, FREE, gradOf, paint, SHAPES, type Grad, type Line, type Stop } from "../grad.ts";
 import type { Model } from "../analyze.ts";
 import type { Ctx } from "../paint.ts";
-import { canvas, cap, CARD, ctxOf, fill, foot, ground, picture, text, type Study } from "../study.ts";
+import { canvas, cap, CARD, ctxOf, fill, ground, picture, text, type Study } from "../study.ts";
 
 const name = (c: RGB) => colorName(toLab(...c));
 function field(w: number, h: number, g: Grad) { const cv = canvas(w, h), c = ctxOf(cv), im = c.createImageData(cv.width, cv.height); paint(im.data, cv.width, cv.height, g); c.putImageData(im, 0, 0); return cv as CanvasImageSource; }
@@ -34,7 +34,7 @@ export const gradient: Study = {
     // The definition, whole: the CSS, and the numbers CSS has no word for.
     const words = `${cssOf(gr)}${bent(gr) ? `, ${gr.shape} bent ${gr.bend}% from ${gr.phase}` : ""}${gr.grain ? `, grain ${gr.grain}%` : ""}`.split(" "), fs = 19 * u; c.font = `500 ${fs}px 'Schibsted Grotesk'`; const rows = [""]; for (const t of words) { const q = rows.at(-1)! + (rows.at(-1) ? " " : "") + t; if (c.measureText(q).width > W && rows.at(-1)) rows.push(t); else rows[rows.length - 1] = q; }
     rows.slice(0, 5).forEach((r, i) => text(c, r, x0, y + 172 * u + i * 27 * u, fs, ink, { a: 0.78, max: W }));
-    const [a, b] = [name(stops[0].c), name(stops.at(-1)!.c)], line = `${cap(a)} to ${a === b ? "another " : ""}${b} in ${stops.length} stops, ${gr.shape === "round" ? "from the center out" : `at ${gr.angle}°`}.`; foot(c, o, "Gradient", line, g); return line;
+    const [a, b] = [name(stops[0].c), name(stops.at(-1)!.c)], line = `${cap(a)} to ${a === b ? "another " : ""}${b} in ${stops.length} stops, ${gr.shape === "round" ? "from the center out" : `at ${gr.angle}°`}.`; return line;
   },
 };
 
@@ -43,16 +43,17 @@ export const gradients: Study = {
   says: "Five lines across the picture, each a gradient. The bars put every stop where the color really changes, not at even steps.",
   opts: [shapes(2, 3, 0, 1)],
   draw(c, m, o) {
-    const { w, h } = o, u = w / 1080, g = ground(m, 0.965, 0.006), ink = inkOn(g), P = 14 * u, cw = (w - 96 * u - 4 * P) / 5, F = 690 * u, y1 = 48 * u + F + 46 * u, B = 214 * u; fill(c, g, w, h);
-    const all = [0, 1, 2, 3, 4].map((k) => gradOf(m, { shape: "waves", ...o.set, bend: "60" }, o.seed, k));
+    const { w, h } = o, u = w / 1080, g = ground(m, 0.965, 0.006), ink = inkOn(g), P = 14 * u, cw = (w - 96 * u - 4 * P) / 5, F = 740 * u, y1 = 48 * u + F + 64 * u, R = 80 * u; fill(c, g, w, h);
+    const all = [0, 1, 2, 3, 4].map((k) => gradOf(m, { shape: "waves", ...o.set, bend: "60" }, o.seed, k)), box = map(c, m, 48 * u, y1, 300 * u, 5 * R - 14 * u, u, all.map((q, k) => ({ line: q.line, n: k + 1 }))), x0 = 48 * u + box.w + 70 * u, x1 = w - 48 * u, W = x1 - x0, half = 58 * u;
     all.forEach((gr, k) => {
-      const x = 48 * u + k * (cw + P); c.save(); c.beginPath(); c.roundRect(x, 48 * u, cw, F, 10 * u); c.clip(); c.drawImage(field(cw, F, gr), x, 48 * u, cw, F); c.restore();
-      text(c, String(k + 1), x, y1 - 14 * u, 22 * u, ink, { bold: true }); text(c, gr.shape === "round" ? "round" : `${gr.angle}°`, x + cw, y1 - 14 * u, 20 * u, ink, { a: 0.7, align: "right" });
-      for (let i = 0; i < B; i++) { c.fillStyle = css(colorAt(gr.stops, (i / B) * 100)); c.fillRect(x, y1 + i, 40 * u, 1.6); }
-      const ly = apart(gr.stops.map((s) => y1 + (s.at / 100) * B), 40 * u, y1 + 8 * u, y1 + B - 14 * u);
-      gr.stops.forEach((s, i) => { const Y = y1 + (s.at / 100) * B; c.strokeStyle = css(ink, 0.5); c.lineWidth = 1.6 * u; c.beginPath(); c.moveTo(x + 40 * u, Y); c.lineTo(x + 47 * u, Y); c.lineTo(x + 56 * u, ly[i]); c.stroke(); text(c, hex(s.c), x + 62 * u, ly[i] + 6 * u, 18 * u, ink, { bold: true, max: cw - 62 * u }); text(c, `${s.at}%`, x + 62 * u, ly[i] + 24 * u, 15.5 * u, ink, { a: 0.7 }); });
+      const x = 48 * u + k * (cw + P), y = y1 + k * R; c.save(); c.beginPath(); c.roundRect(x, 48 * u, cw, F, 10 * u); c.clip(); c.drawImage(field(cw, F, gr), x, 48 * u, cw, F); c.restore();
+      text(c, String(k + 1), x, y1 - 32 * u, 22 * u, ink, { bold: true }); text(c, gr.shape === "round" ? "round" : `${gr.angle}°`, x + cw, y1 - 32 * u, 20 * u, ink, { a: 0.7, align: "right" });
+      text(c, String(k + 1), x0 - 18 * u, y + 22 * u, 22 * u, ink, { bold: true, align: "right" });
+      for (let i = 0; i < W; i++) { c.fillStyle = css(colorAt(gr.stops, (i / W) * 100)); c.fillRect(x0 + i, y, 1.6, 30 * u); }
+      const lx = apart(gr.stops.map((s) => x0 + (s.at / 100) * W), half * 2 + 4 * u, x0 + half, x1 - half);
+      gr.stops.forEach((s, i) => { const X = x0 + (s.at / 100) * W; c.strokeStyle = css(ink, 0.5); c.lineWidth = 1.6 * u; c.beginPath(); c.moveTo(X, y + 30 * u); c.lineTo(lx[i], y + 40 * u); c.stroke(); text(c, hex(s.c), lx[i] + 14 * u, y + 57 * u, 17.5 * u, ink, { bold: true, align: "right" }); text(c, `${s.at}%`, lx[i] + 19 * u, y + 57 * u, 16 * u, ink, { a: 0.7 }); });
     });
-    const y2 = y1 + B + 36 * u, box = map(c, m, 48 * u, y2, 420 * u, h - y2 - 40 * u, u, all.map((q, k) => ({ line: q.line, n: k + 1 }))), far = all.map((q, k) => ({ k, q, d: Math.max(...q.stops.flatMap((a) => q.stops.map((b) => dist(toLab(...a.c), toLab(...b.c))))) })).reduce((a, b) => (b.d > a.d ? b : a)), x = 48 * u + box.w + 36 * u, line = `Line ${far.k + 1} crosses the most color, from ${name(far.q.stops[0].c)} to ${name(far.q.stops.at(-1)!.c)}.`;
-    text(c, "Five gradients", x, h - 78 * u, 34 * u, ink, { bold: true, max: w - 48 * u - x }); text(c, line, x, h - 42 * u, 23 * u, ink, { a: 0.68, max: w - 48 * u - x }); return line;
+    const far = all.map((q, k) => ({ k, q, d: Math.max(...q.stops.flatMap((a) => q.stops.map((b) => dist(toLab(...a.c), toLab(...b.c))))) })).reduce((a, b) => (b.d > a.d ? b : a)), line = `Line ${far.k + 1} crosses the most color, from ${name(far.q.stops[0].c)} to ${name(far.q.stops.at(-1)!.c)}.`;
+    return line;
   },
 };

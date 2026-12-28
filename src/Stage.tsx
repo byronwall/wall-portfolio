@@ -22,11 +22,11 @@ export function Stage() {
   const [out, setOut] = createSignal<Out>(), [busy, setBusy] = createSignal(false), [err, setErr] = createSignal(""), [did, setDid] = createSignal(""), [guess, setGuess] = createSignal<Lab[]>(), [play, setPlay] = createSignal(false), [feed, setFeed] = createSignal(false), [trying, setTrying] = createSignal(false), [box, setBox] = createSignal({ w: 800, h: 700 }), [mark, setMark] = createSignal(BLOG), [codes, setCodes] = createSignal(true), [shown, setShown] = createSignal(false), [near, setNear] = createSignal(false), [past, setPast] = createSignal<Snap[]>([]), [every, setEvery] = createSignal(false);
   const isSurvey = () => st().study.id === "survey";
   let cv!: HTMLCanvasElement, area!: HTMLDivElement;
-  const st = () => stage()!, framed = () => codes() && !st().study.own, seen = () => shown() && framed(), z = createMemo(() => { const { w, h } = size(st().study, model()!, st()); return seen() ? frameSize(w, h) : { w, h }; });
+  const st = () => stage()!, framed = () => codes() && !st().study.own, seen = () => shown() && framed(), z = createMemo(() => { const { w, h } = size(st().study, model()!, st()); return seen() ? frameSize(w, h, mark()) : { w, h }; });
   onMount(() => { const ro = new ResizeObserver(() => setBox({ w: area.clientWidth - 48, h: area.clientHeight - 48 })); ro.observe(area); const k = (e: KeyboardEvent) => { if (e.key === "Escape") return document.querySelector(":popover-open") ? undefined : play() ? setPlay(false) : near() ? setNear(false) : setStage(); if ((e.target as HTMLElement).matches("input:not([type=checkbox]),select,textarea")) return; if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1); }; addEventListener("keydown", k); document.documentElement.classList.add("staged"); onCleanup(() => { ro.disconnect(); removeEventListener("keydown", k); document.documentElement.classList.remove("staged"); }); });
-  const job = () => ({ study: st().study.id, ids: idsFor(st().study), turn: st().turn, tex: st().tex, grain: st().grain, picks: st().picks, layout: st().layout, set: st().set, night: night(), guess: guess(), credit: mark() ? CREDIT : undefined });
+  const job = () => ({ study: st().study.id, ids: idsFor(st().study), turn: st().turn, tex: st().tex, grain: st().grain, picks: st().picks, layout: st().layout, set: st().set, night: night(), framed: framed(), guess: guess(), credit: mark() ? CREDIT : undefined });
   createEffect(on(createMemo(() => st().study), () => { setGuess(); setPlay(false); setFeed(false); setTrying(false); setNear(false); setPast([]); setEvery(false); setShown(false); }));
-  createEffect(on([stage, guess, cur, () => seen() && mark(), seen, night, group], () => {
+  createEffect(on([stage, guess, cur, () => seen() && mark(), seen, framed, night, group], () => {
     let live = true; onCleanup(() => (live = false)); setErr(""); setBusy(true); const big = z().w > 1400 ? 0.75 : 1;
     // A small one first, so a click answers at once; the full one replaces it.
     const show = (o: Out) => { if (!live) return o.bmp?.close(); cv.width = o.bmp!.width; cv.height = o.bmp!.height; cv.getContext("bitmaprenderer")!.transferFromImageBitmap(o.bmp!); setOut(o); };
@@ -53,7 +53,7 @@ export function Stage() {
   return (
     <div class="stage" role="dialog" aria-label={st().study.name}>
       <div class="area" classList={{ near: near() }} ref={area} onClick={(e) => e.target === area && setStage()}>
-        <canvas ref={cv} title={near() ? "Click to fit" : "Click to enlarge"} classList={{ gone: play() || feed() }} style={{ width: `${z().w * k()}px`, height: `${z().h * k()}px` }} onClick={zoom} />
+        <canvas ref={cv} role="img" aria-label={`${st().study.name}. ${out()?.line ?? ""}`} title={near() ? "Click to fit" : "Click to enlarge"} classList={{ gone: play() || feed() }} style={{ width: `${z().w * k()}px`, height: `${z().h * k()}px` }} onClick={zoom} />
         <Show when={feed() && out()}><Feed n={n()} get={() => png("strips")} /></Show>
         <Show when={play() && st().study.id === "stare"}><Stare /></Show>
         <Show when={play() && st().study.id === "memory"}><Memory done={(g) => { setGuess(g); setPlay(false); }} /></Show>
@@ -64,7 +64,7 @@ export function Stage() {
         <div class="bar"><button class="act" onClick={() => setStage()} title="Escape">‹ All studies</button><span>{along().at + 1} of {along().l.length}</span><button class="icon" aria-label="Previous study" title="Left arrow" onClick={() => step(-1)}>‹</button><button class="icon" aria-label="Next study" title="Right arrow" onClick={() => step(1)}>›</button></div>
         <div class="body2">
           <h2>{st().study.name}</h2>
-          <p class="find">{out()?.line}</p><p class="says">{st().study.says}</p>
+          <p class="says">{st().study.says}</p>
           <Show when={!st().study.still || st().study.opts || st().study.wears}><div class="redo"><Show when={!st().study.still}><button class="act" onClick={again}>{/^gradient/.test(st().study.id) ? "New lines" : "Draw again"}</button></Show><button class="act" disabled={!past().length} onClick={undo}>Undo</button><button class="act" disabled={!changed()} onClick={reset}>Reset</button></div></Show>
           <Show when={isSurvey()}><Pick name="Layout" value={st().layout ?? "strips"} items={LAYOUTS as unknown as [string, string][]} set={(id) => { setLayout(id as "strips"); setStage({ ...st(), layout: id as "strips" }); }} /></Show>
           <For each={st().study.opts}>{(q) => { const def = q.or ?? q.items[0][0], at = () => st().set?.[q.id] ?? def; return <div class="choice" role="group" aria-label={q.name}><h3>{q.name}</h3><div class="chips" classList={{ few: q.items.length < 4 }}><For each={q.items}>{([v, name]) => <Chip name={name} on={at() === v} how={{ ...st(), set: with_(q.id, v, def) }} go={() => change({ set: with_(q.id, v, def) })} />}</For></div></div>; }}</For>
@@ -94,7 +94,7 @@ export function Stage() {
 }
 /** What Save picture will write, small. A click shows it on the stage. */
 function Framed(p: { job: Omit<Parameters<typeof ask>[0], "scale">; on: boolean; go: () => void }) {
-  let cv!: HTMLCanvasElement; const z = () => { const s = size(studyBy(p.job.study)!, model()!, p.job); return frameSize(s.w, s.h); };
+  let cv!: HTMLCanvasElement; const z = () => { const s = size(studyBy(p.job.study)!, model()!, p.job); return frameSize(s.w, s.h, !!p.job.credit); };
   createEffect(on(() => p.job, (job) => { let live = true; onCleanup(() => (live = false)); void ask({ ...job, frame: true, scale: Math.min(0.5, 620 / z().w) }).then((o) => { if (!live) return o.bmp?.close(); cv.width = o.bmp!.width; cv.height = o.bmp!.height; cv.getContext("bitmaprenderer")!.transferFromImageBitmap(o.bmp!); }, () => {}); }));
   return <button class="framed" classList={{ on: p.on }} aria-pressed={p.on} onClick={p.go}><canvas ref={cv} style={{ "aspect-ratio": `${z().w} / ${z().h}` }} /><span>{p.on ? "Back to the study" : "See it large"}</span></button>;
 }
@@ -107,7 +107,7 @@ function Chip(p: { name: string; on: boolean; how: How; go: () => void }) {
   const key = createMemo(() => JSON.stringify([idsFor(p.how.study), p.how.study.id, p.how.set, p.how.tex, p.how.turn, night() && p.how.study.dark]));
   createEffect(on(key, (id) => {
     const put = (b: ImageBitmap) => { c.width = W; c.height = H(); const k = Math.max(W / b.width, H() / b.height); c.getContext("2d")!.drawImage(b, z().w / z().h > 1.6 ? 0 : (W - b.width * k) / 2, -(b.height * k - H()) * 0.25, b.width * k, b.height * k); }, had = chips.get(id); let live = true; onCleanup(() => (live = false)); if (had) return put(had);
-    void ask({ study: p.how.study.id, ids: idsFor(p.how.study), turn: p.how.turn, scale: Math.min(0.3, Math.max(W / z().w, H() / z().h) * 1.2), tex: p.how.tex, set: p.how.set, night: night() }, true).then((o) => { if (chips.size > 300) chips.clear(); chips.set(id, o.bmp!); if (live) put(o.bmp!); }, () => {});
+    void ask({ study: p.how.study.id, ids: idsFor(p.how.study), turn: p.how.turn, scale: Math.min(0.3, Math.max(W / z().w, H() / z().h) * 1.2), tex: p.how.tex, set: p.how.set, framed: true, night: night() }, true).then((o) => { if (chips.size > 300) chips.clear(); chips.set(id, o.bmp!); if (live) put(o.bmp!); }, () => {});
   }));
   return <button class="chip" classList={{ on: p.on }} aria-pressed={p.on} title={p.name} onClick={p.go}><canvas ref={c} width={W} height={H()} /><span>{p.name}</span></button>;
 }

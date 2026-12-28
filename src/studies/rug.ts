@@ -1,7 +1,7 @@
 import type { Model } from "../analyze.ts";
 import { css, dist, shade } from "../color.ts";
 import { between, noise } from "../kit.ts";
-import { cap, CARD, chose, fill, foot, ground, label, nm, type Study } from "../study.ts";
+import { cap, CARD, chose, fill, ground, label, nm, type Study } from "../study.ts";
 
 const X = 108, Y = 135;
 export const RUGS: [string, string][] = [["auto", "Auto"], ["kilim", "Stripes"], ["medallion", "Medallion"], ["diamonds", "Diamonds"], ["patch", "Tiles"], ["mirror", "Mirrored"]];
@@ -83,6 +83,6 @@ export const rug: Study = {
     c.fillStyle = "rgba(0,0,0,.2)"; c.fillRect(x0 + 6 * u, y0 + 9 * u, kw * X, kh * Y);
     for (const top of [true, false]) for (let i = 0; i < 216; i++) { const x = x0 + ((i + 0.5) / 216) * kw * X, y = top ? y0 : y0 + kh * Y, s = top ? -1 : 1; c.strokeStyle = css(shade(ground(m, 0.93, 0.02), (r() - 0.5) * 0.12)); c.lineWidth = 2.6 * u; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + between(r, -5, 5) * u, y + s * 18 * u, x + between(r, -8, 8) * u, y + s * between(r, 26, 38) * u); c.stroke(); }
     for (let y = 0; y < Y; y++) { const ab = (noise(y * 0.13, 3, 5) - 0.5) * 0.035; for (let x = 0; x < X; x++) { const p = shade(m.pal[K[y * X + x]].rgb, (r() - 0.5) * 0.045 + ab), px = x0 + x * kw, py = y0 + y * kh; c.fillStyle = css(p); c.fillRect(px, py, kw + 0.5, kh + 0.5); c.fillStyle = css(shade(p, -0.09), 0.7); c.fillRect(px, py + kh * 0.78, kw + 0.5, kh * 0.24); c.fillStyle = css(shade(p, 0.07), 0.55); c.fillRect(px + kw * 0.2, py + kh * 0.1, kw * 0.22, kh * 0.5); } }
-    const line = `${SAYS[type]}. ${cap(nm(m.pal[rim[0]]))} at the edge.`; foot(c, { w, h } as never, "Rug", line, g); return line;
+    const line = `${SAYS[type]}. ${cap(nm(m.pal[rim[0]]))} at the edge.`; return line;
   },
 };
