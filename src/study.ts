@@ -50,7 +50,7 @@ export function picture(m: Model): Cv {
   if (!k) {
     const { w, h } = m.px ?? m;
     k = canvas(w, h);
-    pixels(ctxOf(k), w, h, m.px ? (x, y) => at(m, x, y) : (x, y) => m.pal[m.map[y * w + x]].rgb);
+    const c = ctxOf(k); if (m.px) { const im = c.createImageData(w, h); im.data.set(m.px.data); c.putImageData(im, 0, 0); } else pixels(c, w, h, (x, y) => m.pal[m.map[y * w + x]].rgb);
     cache.set(m, k);
   }
   return k;
