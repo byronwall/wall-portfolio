@@ -244,7 +244,7 @@ export const contact: Study = {
       const [xs, ys] = S.length ? span() : [X, Y], dx = w / 2 - (Math.min(...xs) + Math.max(...xs)) / 2, dy = (FH + M) / 2 - (Math.min(...ys) + Math.max(...ys)) / 2; if (S.length) for (const s of S) { s.x += dx; s.y += dy; } }
     const met = pairs.filter(([i, j]) => { const d = gap(world(S[i]), world(S[j])).d; return d < 3 * u; }).length;
     for (const s of S) { path(c, world(s)); c.fillStyle = css(s.s.rgb); c.fill(); if (dist(s.s.lab, bg.lab) < 0.05) { c.strokeStyle = css(shade(s.s.rgb, bg.L > 0.5 ? -0.12 : 0.14)); c.lineWidth = 2 * u; c.stroke(); } }
-    const t = pairs[0], line = !S.length ? "One color, so nothing can touch." : S.length === 1 ? `${cap(nm(S[0].s))} sits alone on ${nm(bg)}.` : !t ? `${cap(nm(bg))} holds every color apart.` : `${cap(nm(S[t[0]].s))} and ${nm(S[t[1]].s)} share the longest edge. ${met === pairs.length ? "" : `${met} of ${pairs.length} contacts drawn.`}`.trim();
+    const t = pairs[0], line = !S.length ? "One color, so nothing can touch." : S.length === 1 ? `${cap(nm(S[0].s))} sits alone on ${nm(bg)}.` : !t ? `${cap(nm(bg))} holds every color apart.` : `Of these shapes, ${nm(S[t[0]].s)} and ${nm(S[t[1]].s)} share the longest edge. ${met === pairs.length ? "" : `${met} of ${pairs.length} contacts drawn.`}`.trim();
     foot(c, o, "Touching shapes", line, bg.rgb); return line;
   },
 };
