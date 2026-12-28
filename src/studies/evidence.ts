@@ -1,5 +1,5 @@
 import { clamp, css, dist, inkOn, lerp, mixLab, pigment, shade, toLab, toRgb, type Lab, type RGB } from "../color.ts";
-import { families, type Model } from "../analyze.ts";
+import { type Swatch, families, type Model } from "../analyze.ts";
 import { between, fbm, noise, smooth } from "../kit.ts";
 import { Paint, vary } from "../paint.ts";
 import { chose, at, canvas, cap, CARD, chain, cover, ctxOf, fill, ground, inside, label, nm, pct, picture, pixels, STRIP, SQUARE, text, touching, uv, type Study } from "../study.ts";
@@ -58,10 +58,12 @@ export const roots: Study = {
   says: "Colors grouped by family and sized by share, each tied to the places where it sits.",
   draw(c, m, { w, h, r, ...o }) {
     const u = w / 1080, g = ground(m, 0.15, 0.02), much = { few: 0.34, some: 1, many: 2.2 }[chose(o, "dots", "few") as "few"];
+    // A small bright color is the one you would miss, so its places and lines are stronger.
+    const rare = (s: Swatch) => s.share < 0.015 && s.C > 0.06;
     fill(c, g, w, h);
     const b = inside(m, 0, 0, w, h * 0.6), by = h * 0.79, bh = 104 * u, x0 = 48 * u, bw = w - 96 * u;
     b.y = 0;
-    { const k = canvas(m.w, m.h); pixels(ctxOf(k), m.w, m.h, (x, y) => mix3(g, m.pal[m.map[y * m.w + x]].rgb, 0.34)); c.imageSmoothingEnabled = false; c.drawImage(k as CanvasImageSource, b.x, b.y, b.w, b.h); c.imageSmoothingEnabled = true; }
+    { const k = canvas(m.w, m.h); pixels(ctxOf(k), m.w, m.h, (x, y) => { const s = m.pal[m.map[y * m.w + x]]; return mix3(g, s.rgb, rare(s) ? 0.85 : 0.34); }); c.imageSmoothingEnabled = false; c.drawImage(k as CanvasImageSource, b.x, b.y, b.w, b.h); c.imageSmoothingEnabled = true; }
     const fam = families(m).map((f) => ({ ...f, items: [...f.items].sort((p, q) => p.x - q.x), x: f.items.reduce((t, s) => t + s.x * s.share, 0) / f.share })).sort((p, q) => p.x - q.x);
     const pts: number[][] = m.pal.map(() => []);
     for (let i = 0; i < 60000; i++) { const k = (r() * m.map.length) | 0, a = pts[m.map[k]]; if (a.length < 400) a.push(k); }
@@ -72,14 +74,14 @@ export const roots: Study = {
       const fx = x;
       for (const s of f.items) {
         // Even steps through the places, left to right, so the lines run side by side.
-        const sw = least + s.share * free, at = pts[s.i].sort((p, q) => (p % m.w) - (q % m.w)), n = Math.min(at.length, Math.max(4, Math.round(Math.min(90, 14 + s.share * 260) * much))), ps = Array.from({ length: n }, (_, i) => at[(((i + 0.5) / n) * at.length) | 0]);
+        const sw = least + s.share * free, at = pts[s.i].sort((p, q) => (p % m.w) - (q % m.w)), n = Math.min(at.length, Math.max(rare(s) ? 16 : 4, Math.round(Math.min(90, 14 + s.share * 260) * much))), ps = Array.from({ length: n }, (_, i) => at[(((i + 0.5) / n) * at.length) | 0]);
         const cx = b.x + s.x * b.w, col = s.L < 0.3 ? shade(s.rgb, 0.16) : s.rgb;
         let spread = 0;
         c.lineWidth = 1.5 * u;
         ps.forEach((k, i) => {
           const px = b.x + ((k % m.w) + 0.5) / m.w * b.w, py = b.y + ((k / m.w | 0) + 0.5) / m.h * b.h, sx = x + ((i + 0.5) / ps.length) * sw;
           spread += Math.hypot(px - cx, py - b.y - s.y * b.h) / ps.length / b.w;
-          c.strokeStyle = css(col, 0.42);
+          c.strokeStyle = css(col, rare(s) ? 0.8 : 0.42);
           c.beginPath(); c.moveTo(sx, by); c.bezierCurveTo(sx, by - h * 0.13, lerp(px, cx, 0.6), Math.max(py, b.h * 0.8) + h * 0.05, px, py); c.stroke();
           c.fillStyle = css(shade(col, 0.05)); c.beginPath(); c.arc(px, py, 4 * u, 0, 7); c.fill();
         });

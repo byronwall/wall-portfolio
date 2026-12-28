@@ -60,8 +60,23 @@ export function analyze(px: { w: number; h: number; data: Uint8ClampedArray }, n
   for (let i = 0; i < n; i++) map[i] = nearest(cen, [labs[i * 3], labs[i * 3 + 1], labs[i * 3 + 2]]);
   map = calm(map, w, h, cen.length);
   for (const k of fringe(map, w, h, cen)) { const left = cen.map((c, i) => (i === k ? ([9, 9, 9] as Lab) : c)); for (let i = 0; i < n; i++) if (map[i] === k) map[i] = nearest(left, [labs[i * 3], labs[i * 3 + 1], labs[i * 3 + 2]]); cen[k] = [9, 9, 9]; }
-  merge(map, cen);
+  merge(map, cen); accents(map, cen, labs, want);
   return build(name, w, h, map, cen.map((c) => toRgb(c)), px);
+}
+
+/** Thin strokes of a bright color average away into the grays around them. While there is room, the strongest hues that no chosen color stands for get a place, however small. A picture with three vivid colors already has enough. */
+function accents(map: Uint8Array, cen: Lab[], labs: Float32Array, want: number) {
+  const n = map.length, B = 24, hueOf = (a: number, b: number) => (((Math.atan2(b, a) / (Math.PI * 2)) * B + B) | 0) % B; let live = new Set(map);
+  for (let k = [...live].filter((i) => chroma(cen[i]) > 0.09).length; k < 3 && live.size < want; k++) {
+    const used = [...live].map((i) => cen[i]), hit: { i: number; h: number; C: number }[] = [], sum = new Float32Array(B), cnt = new Uint32Array(B);
+    for (let i = 0; i < n; i++) { const a = labs[i * 3 + 1], b = labs[i * 3 + 2], C = Math.hypot(a, b); if (C < 0.055) continue; let e = 9; for (const q of used) e = Math.min(e, Math.hypot(q[1] - a, q[2] - b)); if (e < 0.04) continue; const h = hueOf(a, b); hit.push({ i, h, C }); sum[h] += e; cnt[h]++; }
+    const near3 = (v: ArrayLike<number>, h: number) => v[(h + B - 1) % B] + v[h] + v[(h + 1) % B]; let best = -1, top = 0;
+    for (let h = 0; h < B; h++) { const c = near3(cnt, h); if (c < n * 0.002 || used.some((q) => { const g = Math.abs(hueOf(q[1], q[2]) - h); return chroma(q) > 0.07 && Math.min(g, B - g) < 2; })) continue; const v = near3(sum, h) / c * c ** 0.4; if (v > top) { top = v; best = h; } }
+    if (best < 0) break;
+    const mine = hit.filter((q) => Math.min((q.h - best + B) % B, (best - q.h + B) % B) < 2).sort((p, q) => q.C - p.C), core = mine.slice(0, Math.ceil(mine.length / 3)), c: Lab = [0, 0, 0]; for (const { i } of core) for (let j = 0; j < 3; j++) c[j] += labs[i * 3 + j] / core.length;
+    const id = cen.push(c) - 1, far = (q: Lab, i: number) => Math.hypot((q[0] - labs[i * 3]) * 0.5, q[1] - labs[i * 3 + 1], q[2] - labs[i * 3 + 2]), took = mine.filter(({ i }) => far(c, i) < far(cen[map[i]], i)); for (const { i } of took) map[i] = id;
+    live = new Set(map);
+  }
 }
 
 /** How different two colors look as members of a palette. Between two muted colors, light against dark counts for less, so a picture is not described by six grays. */
