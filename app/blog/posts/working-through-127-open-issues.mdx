@@ -1,0 +1,93 @@
+---
+title: Working through 127 open issues before my usage reset
+publishedAt: 2026-12-27
+summary: 'I had Claude fix every open issue it could across five of my repos. It merged 109 PRs in a day. More than half of them fixed something that never had an issue.'
+type: tooling
+image: "/images/posts/working-through-127-open-issues/cover.png"
+articleHero: false
+---
+
+My weekly Claude usage resets on Saturday afternoon. Friday night at 10 PM I still had 71% of it left, so I did what I [did the week before](/blog/giving-claude-and-codex-my-backlog-before-the-weekly-reset) and pointed it at my open issues. Last time it was two repos. This time I asked for all of them, plus anything that came up in a PR review and never got resolved. Group the work, ship the fixes, and merge the PRs as you go.
+
+It found 226 open issues in 23 repos. Some of those projects are pretty old. I archived one of them, told Claude to skip the others, and narrowed it down to the five I wanted to focus on. Those had 127 open issues. By Saturday night they had 8.
+
+| Repo | Friday | Closed | PRs | Saturday |
+| --- | ---: | ---: | ---: | ---: |
+| [srcly](https://github.com/byronwall/srcly) | 39 | 39 | 42 | 5 |
+| [Planboard](https://github.com/byronwall/planboard) | 38 | 38 | 26 | 0 |
+| [explorEDA](https://github.com/byronwall/explorEDA) | 34 | 37 | 31 | 2 |
+| [Context Recorder](https://github.com/byronwall/context-recorder) | 8 | 8 | 4 | 0 |
+| [draftably](https://github.com/byronwall/draftably) | 8 | 7 | 6 | 1 |
+
+Ten new issues got filed while it was running, which is why the rows don't quite add up. Of the 129 that closed, 110 came from [the sweep that reads my merged PRs every morning](/blog/a-nightly-sweep-that-turns-merged-prs-into-issues).
+
+Before any code got written, a few agents read each issue against the current code and grouped them by the files they'd touch. 18 issues closed without a PR because they were already fixed or weren't worth doing.
+
+## Planboard was losing what I typed
+
+Planboard is where I read plans and leave comments for agents. You could start typing a comment, open a different note, and the first one was gone.
+
+![Opening a second note while the first has text. Before, the text is gone. After, the text stays and the page says to save or cancel it first.](/images/posts/working-through-127-open-issues/planboard-note.png)
+
+[The first fix](https://github.com/byronwall/planboard/pull/170) kept your text when you changed pages or a save failed. The review of that fix found two older problems. A comment that was still saving could [close the one you'd started after it](https://github.com/byronwall/planboard/pull/174), and a comment could [end up on the wrong section](https://github.com/byronwall/planboard/pull/175) if an agent edited the file while you were typing. Then it turned out a really long comment got [cut off at 40,000 characters](https://github.com/byronwall/planboard/pull/177) and the page still said it was saved. [The last one](https://github.com/byronwall/planboard/pull/180) went through the rest of the editors and fixed the same thing there. So that's five PRs to be able to type a comment.
+
+Saves had a similar problem. If you changed a task's size and marked it "Up next" at the same moment, both said they worked and one of them disappeared. [Saves to a file now take turns](https://github.com/byronwall/planboard/pull/157). The Plans page also went from about [3 seconds to 0.3](https://github.com/byronwall/planboard/pull/167).
+
+## explorEDA was rewriting my files
+
+An explorEDA analysis is a text file that you or an agent can write by hand. If you changed one chart title in the app, it printed the whole file again from what was on the screen, and your comments were gone. There are 141 of these files in the repo. Only 4 of them came through a save unchanged when you hadn't edited anything.
+
+[Now it edits the lines you changed](https://github.com/byronwall/explorEDA/pull/920). It took [another PR](https://github.com/byronwall/explorEDA/pull/929) to handle two views that share a table:
+
+![An analysis file after one view changes its query. Before, the comments are gone. After, the comments are still there and only the changed lines are different.](/images/posts/working-through-127-open-issues/exploreda-comments.png)
+
+It isn't completely done. In a test of 26,600 query changes, 1,401 of them still lose a comment. Fixing those needs a different design.
+
+The other bad one was two programs changing the same file. If you saved a file while explorEDA was renaming or deleting it, your save was lost about half the time, 1,218 out of 2,400 tries. [It's 0 now](https://github.com/byronwall/explorEDA/pull/897). There was also a good amount of accessibility work. It used to take 172 presses of Tab to get across one of the pivot tables in the docs, and [now it takes two](https://github.com/byronwall/explorEDA/pull/916).
+
+## srcly was giving wrong answers
+
+srcly answers questions about code, and agents use those answers to decide what's safe to change.
+
+It had a command that deleted files nothing was using. It didn't read the imports in Astro, Svelte or Vue files, so on a test project it deleted 9 files and 8 of them were in use. [That got fixed](https://github.com/byronwall/srcly/pull/1238) Friday night. Saturday morning it was [Nuxt](https://github.com/byronwall/srcly/pull/1262), which loads files by folder without importing them. Then it was [Nuxt's add-on modules](https://github.com/byronwall/srcly/pull/1268). That night, in a different session, Claude tried 32 made-up projects that load files without an import, and the command still deleted 72 of 96 files that were in use. So [it doesn't delete files anymore](https://github.com/byronwall/srcly/pull/1286). It gives you the list and you can go delete them yourself.
+
+A few more from srcly:
+
+- It said there were 0 problems in places where [nothing had been checked](https://github.com/byronwall/srcly/pull/1249).
+- One import of a PDF library crashed the TypeScript checker, and srcly quietly went back to guessing by name. [Fixing the crash](https://github.com/byronwall/srcly/pull/1283) found another 23,109 references in draftably.
+- Python had the same kind of gap. [The last of those PRs](https://github.com/byronwall/srcly/pull/1288) found about 9,000 more references across 13 repos.
+
+## Dragging boxes and hovering over Chrome
+
+In draftably, you drag a box and a dashed outline shows where it'll go. Claude replayed 1,800 drags and 94 of them landed somewhere else. [Now it's down to 12](https://github.com/byronwall/draftably/pull/1216), and a [second PR](https://github.com/byronwall/draftably/pull/1222) made the outline the same drawing that gets saved.
+
+![Dragging two boxes. Before, the outline is wider than where the boxes land. After, the outline matches.](/images/posts/working-through-127-open-issues/draftably-drag.png)
+
+This is also where Claude broke something. I approved a change to [how labels get spaced out](https://github.com/byronwall/draftably/pull/1217) and it merged with every check passing. The nightly run compares drawings against a saved baseline, nobody had updated the baseline, and it failed. [That was another PR](https://github.com/byronwall/draftably/pull/1223).
+
+Context Recorder's eight issues were mostly about the overlay you use to pick what to record. With a side panel open in Chrome, it [highlighted the wrong part of the window](https://github.com/byronwall/context-recorder/pull/91). While that was going on I asked for [a button to copy a session's folder path](https://github.com/byronwall/context-recorder/pull/93), because I do that all the time.
+
+## I also deleted a feature
+
+The agents had already started on a few fixes in Visual Notes, my notes app, before I narrowed things down. One of them was for its AI chat. I never use that stuff. It's just dead weight. So I had Claude [take out the chat, the prompts and the built-in agent](https://github.com/byronwall/visual-notes/pull/439), which removed 8,158 lines. I can still have Claude or Codex work with my notes from the outside.
+
+## When should it have stopped?
+
+![109 merged pull requests by hour. Before 6 AM, 30 of 36 closed an issue. After 6 AM, 16 of 73 did.](/images/posts/working-through-127-open-issues/cover.png)
+
+By 6 AM Saturday, 90 issues were closed with 36% of the tokens this ended up using. The other 64% closed 39.
+
+A lot of what happened after 6 AM was like the Planboard comments. You fix something, the review of the fix finds the next thing, and now that needs a fix too. I did ask for the unresolved review findings, and some of those were real problems. But 57 of the 73 PRs after 6 AM didn't close an issue, and nothing in my instructions said when to quit.
+
+Waiting was expensive too. An agent starts a test run, comes back more than five minutes later, and its conversation has dropped out of the cache. It has to pay to load the whole thing again. That happened about 250 times and was about a quarter of the cost.
+
+And then there were the questions. By morning four fixes were waiting on a decision from me because their last review had found something. Claude asked about them 18 times between 2:25 and 8:05 AM.
+
+I had Claude go back through all of this and update the instructions it uses for these runs. Now it's supposed to:
+
+- Stop when the serious bugs are closed, and show me what's left with a rough cost for each.
+- Write down a problem it finds in a review. It only gets fixed in the same run if it loses data, or if the change we just made caused it.
+- Run three agents at a time, and end each one when its PR is open.
+- Set a fix aside if it fails its last review, and tell me once at the end.
+
+I haven't run it that way yet. There were already 20 new issues waiting on Sunday morning, so I'll have something to try it on.
