@@ -30,7 +30,7 @@ export const group = createMemo(() => { const l = items(), own = l.filter((i) =>
 /** Puts a picture in or takes it out. One always stays. */
 export const toggle = (it: Item) => { const g = group(); if (!g.includes(it.id)) return g.length < MOST ? setChosen([...g, it.id]) : say(`${MOST} pictures is the most this study takes.`); if (g.length > 1) setChosen(g.filter((id) => id !== it.id)); };
 export const [night, setNight] = createSignal(false);
-export const [shut, setShut] = createSignal(false);
+export const [shut, setShut] = createSignal(innerWidth < 1500);
 export const [big, setBig] = createSignal<"S" | "M" | "L">("M");
 export const [view, setView] = createSignal<"studies" | "themes" | "textures" | "ranking">("studies");
 export const [note, setNote] = createSignal("");
@@ -74,7 +74,7 @@ export const ask = async (a: Parameters<typeof send>[0], wall?: boolean) => { if
 export const model = () => cur()?.model;
 export const idsFor = (s: Study) => (s.many ? group() : cur() ? [cur()!.id] : []);
 const HOME = "/tools/color-studies";
-export const open = (study: Study, t?: string, turn = 0) => setStage({ study, turn, grain: 1, ...(kept()[study.id] as Tune | undefined ?? {}), ...(t ? { tex: t } : {}), ...(study.dims ? { picks: picks().length ? picks() : undefined, layout: layout() } : {}) });
+export const open = (study: Study, t?: string, turn = 0) => setStage({ study, turn, grain: 1, ...(kept()[study.id] as Tune | undefined ?? {}), ...(t ? { tex: t } : {}), ...(study.id === "survey" ? { picks: picks().length ? picks() : undefined, layout: layout() } : {}) });
 export const link = createMemo(() => { const m = model(), s = stage(); if (!m) return ""; const p = new URLSearchParams({ c: encode(m) }); if (s) { p.set("s", s.study.id); if (s.turn) p.set("r", String(s.turn)); if (s.tex) p.set("t", s.tex); if (s.picks) p.set("x", s.picks.join(".")); if (s.layout) p.set("l", s.layout); if (s.set) p.set("k", Object.entries(s.set).map((e) => e.join(".")).join("_")); const b = brief(); if (s.study.theme && b) p.set("b", packBrief(b)); } return `${location.origin}${BLOG ? HOME : "/s"}?${p}`; });
 export const canLink = /^https?:/.test(location.protocol) && !document.documentElement.hasAttribute("data-artifact") && self === top;
 export { STUDIES };

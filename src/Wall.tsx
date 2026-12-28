@@ -8,7 +8,8 @@ import { slide } from "./slide.ts";
 import { Themes } from "./Themes.tsx";
 import type { Study } from "./study.ts";
 import { TEXTURES } from "./textures.ts";
-import { ask, brief, setLayout, setPicks, cur, idsFor, model, open, setView, STUDIES, view, group, night, kept, big } from "./state.ts";
+import { ask, brief, setLayout, setPicks, cur, idsFor, model, open, setView, STUDIES, view, group, night, setNight, kept, big, setBig } from "./state.ts";
+import { Pick } from "./Side.tsx";
 import { THEMES } from "./brief.ts";
 import { BLOG } from "./blog.ts";
 import { dropWall } from "./pool.ts";
@@ -32,10 +33,11 @@ export function Wall() {
   createEffect(on(cur, () => { dropWall(); setLines({}); }));
   return (
     <main ref={box}>
-      <Show when={!BLOG}><nav>
-        <div class="tabs"><button classList={{ on: view() === "studies" }} onClick={() => setView("studies")}>Studies <em>{STUDIES.length}</em></button><button classList={{ on: view() === "themes" }} onClick={() => setView("themes")}>Themes <em>{THEMES.length}</em></button><button classList={{ on: view() === "textures" }} onClick={() => setView("textures")}>Textures <em>{TEXTURES.length}</em></button><Show when={canRank()}><button classList={{ on: view() === "ranking" }} onClick={() => setView("ranking")}>Your ranking <em>{order().length + terrible().length}</em></button></Show></div>
+      <nav>
+        <Show when={!BLOG}><div class="tabs"><button classList={{ on: view() === "studies" }} onClick={() => setView("studies")}>Studies <em>{STUDIES.length}</em></button><button classList={{ on: view() === "themes" }} onClick={() => setView("themes")}>Themes <em>{THEMES.length}</em></button><button classList={{ on: view() === "textures" }} onClick={() => setView("textures")}>Textures <em>{TEXTURES.length}</em></button><Show when={canRank()}><button classList={{ on: view() === "ranking" }} onClick={() => setView("ranking")}>Your ranking <em>{order().length + terrible().length}</em></button></Show></div></Show>
         <div class="groups"><For each={view() === "studies" ? groups() : []}>{([g, n]) => <button classList={{ on: kind() === g }} onClick={() => setKind(g)}>{g} <em>{n}</em></button>}</For></div>
-      </nav></Show>
+        <Show when={view() === "studies"}><div class="looks"><Pick name="Size" value={big()} items={[["S", "S"], ["M", "M"], ["L", "L"]]} set={(v) => setBig(v as "S")} /><Show when={STUDIES.some((s) => s.dark)}><Pick name="Background" value={night() ? "dark" : "light"} items={[["light", "Light"], ["dark", "Dark"]]} set={(v) => setNight(v === "dark")} /></Show></div></Show>
+      </nav>
       <Show when={view() === "studies"} fallback={view() === "themes" ? <Themes w={w()} /> : view() === "ranking" ? <Ranking /> : <Survey />}><Grid tiles={tiles()} w={w()} want={{ S: 200, M: 290, L: 440 }[big()] * (w() < 700 ? 0.72 : 1)} lines={lines()} say={(k, l) => setLines((o) => ({ ...o, [k]: l }))} /></Show>
     </main>);
 }

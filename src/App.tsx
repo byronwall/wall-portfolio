@@ -5,7 +5,7 @@ import { Wall } from "./Wall.tsx";
 import { add, cur, note, stage } from "./state.ts";
 
 export function App() {
-  const [drag, setDrag] = createSignal(false); const [slot, setSlot] = createSignal<HTMLDivElement>(); let deep = 0;
+  const [drag, setDrag] = createSignal(false); let deep = 0;
   onMount(() => {
     const has = (e: DragEvent) => e.dataTransfer?.types.includes("Files");
     const on: [string, (e: never) => void][] = [
@@ -15,8 +15,8 @@ export function App() {
   });
   return (
     <>
-      <div class="body"><Side slot={setSlot} /><Wall /></div>
-      <Show when={stage() && cur() && slot()}><Stage slot={slot()!} /></Show>
+      <div class="body"><Side /><Wall /></div>
+      <Show when={stage() && cur()}><Stage /></Show>
       <Show when={drag()}><div class="drop">Drop pictures to see what their colors are doing</div></Show>
       <div class="note" classList={{ on: !!note() }} role="status">{note()}</div>
     </>);
