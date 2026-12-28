@@ -1,6 +1,6 @@
 # Color studies
 
-Drop in a picture and see what its colors are doing, not only which ones are there. 53 studies, 58 textures, 6 themes, and a texture survey puts up to five on one surface.
+Drop in a picture and see what its colors are doing, not only which ones are there. 54 studies, 58 textures, 6 themes, and a texture survey puts up to five on one surface.
 
 ```bash
 pnpm install
@@ -11,7 +11,7 @@ pnpm check:draw     # draws everything on every sample and on awkward inputs
 
 ## What to try
 
-- **Your own photos.** Drop three to ten at once. Domino rail and Common ground use all of them.
+- **Your own photos.** Drop three to ten at once. Spilled out draws all of them side by side.
 - **Two pictures of one place** at different hours. Common ground shows which colors stayed.
 - **A picture with one small bright thing.** Loud for its size and Take one away show how much work it does.
 - **A gray or foggy picture.** Blotting paper and Take one away find the color inside it.
@@ -42,7 +42,7 @@ In the app, Themes has the same instructions behind Copy agent prompt, and Edit 
 
 Seven of the sample pictures in `public/samples` were painted by `tools/samples.ts`. The other six are public-domain pictures from Wikimedia Commons, credited in `tools/blog.ts`. `public/thumbs` holds a 180-pixel copy of each.
 
-Every saved or copied picture gets the same footer, `withColors` in `src/share.ts`: up to 8 of the largest colors with hex codes and shares.
+Every saved or copied picture gets the same footer, `withColors` in `src/share.ts`: every color with its hex code and share. Studies that already show the codes leave it out.
 
 ## The version on the blog
 
