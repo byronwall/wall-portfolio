@@ -134,10 +134,10 @@ export const pots: Study = {
       // The glaze: the picture around this color's middle, melted downward. Its own color stays in charge.
       let qx = 0, qy = 0, qn = 0; own.forEach((v, i) => { if (v) { qx += i % m.w; qy += (i / m.w) | 0; qn++; } }); const gx0 = clamp(qx / qn / m.w, 0.16, 0.84), gy0 = clamp(qy / qn / m.h, 0.18, 0.82);
       const glaze = (a: number, t: number, X: number): RGB => { const run = (fbm(X * 0.045 / u + 40, t * 2.2, sd + 5, 3) - 0.5) * 0.3, side = (fbm(X * 0.02 / u, t * 7 + 20, sd + 9, 3) - 0.5) * 0.12, U = clamp(gx0 + a * 0.16 + side, 0, 0.999), V = clamp(gy0 + (t - 0.5) * 0.36 + run, 0, 0.999); let L = 0, A = 0, B = 0, n = 0; for (const [i, j, k] of BLOT) { const l = m.pal[label(m, clamp(U + i, 0, 0.999), clamp(V + j, 0, 0.999))], z = l === s ? k * 1.5 : k; L += l.lab[0] * z; A += l.lab[1] * z; B += l.lab[2] * z; n += z; } return toRgb(mixLab([L / n, A / n, B / n], s.lab, 0.12)); };
-      for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) {
+      for (let y = 0; y < cv.height; y++) for (let x = 0, rr = prof(clamp(y / PH)); x < cv.width; x++) {
         const dx = x - W2; let t = y / PH, hit = -1;
         // The body, plus the curve of the base
-        const rr = prof(clamp(t)), q = dx / rr;
+        const q = dx / rr;
         if (Math.abs(q) <= 1) { const sag = Math.sqrt(1 - q * q) * rr * 0.13; t = (y - sag) / PH; if (t >= 0 && t <= 1) hit = t; }
         if (hit < 0) continue;
         const rad = prof(hit), a = clamp(dx / rad, -1, 1), sl = (prof(clamp(hit + 0.02)) - prof(clamp(hit - 0.02))) / (0.04 * PH), col = glaze(a, hit, dx);
