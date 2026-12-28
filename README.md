@@ -1,6 +1,6 @@
 # Color studies
 
-Drop in a picture and see what its colors are doing, not only which ones are there. 37 studies, 49 textures, and a texture survey puts up to five on one surface.
+Drop in a picture and see what its colors are doing, not only which ones are there. 43 studies, 58 textures, 6 themes, and a texture survey puts up to five on one surface.
 
 ```bash
 pnpm install
@@ -17,6 +17,20 @@ pnpm check:draw     # draws everything on every sample and on awkward inputs
 - **A gray or foggy picture.** Blotting paper and Take one away find the color inside it.
 - **A screenshot or a logo.** Fewest tubes and Give it a day job are the useful ones.
 - **Something ugly.** A receipt, a parking lot, a cluttered desk. If a study looks good on that, it is a good study.
+
+## Rank and comment
+
+Press Rank on any display, then move it with − and +. Your ranking lists them with a comment box each. There is one ranking for all pictures. The local server saves it in `feedback/ranking.json`; a page with no server does not show ranking.
+
+## Let an agent choose the theme
+
+```bash
+pnpm brief prompt                                      # instructions for the agent
+pnpm brief draw src/briefs/night.json tmp/brief        # writes sheet.png and report.json
+pnpm brief change my-brief.json change.json tmp/brief  # { "see": "…", "set": { … } }
+```
+
+In the app, Themes has the same instructions behind Copy agent prompt, and Edit brief takes the answer.
 
 ## How it is built
 

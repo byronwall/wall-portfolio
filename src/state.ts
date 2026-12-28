@@ -20,7 +20,7 @@ const q = new URLSearchParams(location.search), shared = q.get("c") ? decode(q.g
 export const [items, setItems] = createSignal<Item[]>([...(shared ? [{ id: next++, name: "Shared palette", src: "", own: true, model: shared }] : []), ...samples]);
 export const [cur, setCur] = createSignal<Item>();
 export const [pair, setPair] = createSignal<number[]>([]); // others used by the studies that take several images
-export const [view, setView] = createSignal<"studies" | "themes" | "textures">("studies");
+export const [view, setView] = createSignal<"studies" | "themes" | "textures" | "ranking">("studies");
 export const [note, setNote] = createSignal("");
 export const [stage, setStage] = createSignal<{ study: Study; turn: number; tex?: string; grain: number; picks?: string[]; layout?: Layout }>();
 export const [picks, setPicks] = createSignal<string[]>([]);

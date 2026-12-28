@@ -65,7 +65,7 @@ export const signs: Study = {
     for (const s of list) { q.strokeStyle = css(hush(sky, 0.33, 0.03)); q.lineWidth = 2.5 * u; for (const d of [-0.5, 0.5]) { q.beginPath(); q.moveTo(s.X + s.rx * d, s.Y - s.ry * 0.6); q.lineTo(s.X + s.rx * d, s.Y - s.ry - 60 * u); q.stroke(); } }
     q.lineJoin = q.lineCap = "round";
     for (const s of list) {
-      const col = m.pal[s.b.c], lum: RGB = col.L < 0.42 ? shade(col.rgb, 0.2) : col.rgb, f = clamp(ratio(s.b) / top, 0.16, 1), T = clamp(Math.min(s.rx, s.ry) / (34 * u), 0.5, 1.25); q.save(); q.translate(s.X, s.Y);
+      const col = m.pal[s.b.c], lum: RGB = col.L < 0.42 ? shade(col.rgb, 0.2) : col.rgb, f = clamp(ratio(s.b) / (top || 1), 0.16, 1), T = clamp(Math.min(s.rx, s.ry) / (34 * u), 0.5, 1.25); q.save(); q.translate(s.X, s.Y);
       q.globalCompositeOperation = "lighter"; const R = Math.max(s.rx, s.ry) + 190 * u, g = q.createRadialGradient(0, 0, 0, 0, 0, R); g.addColorStop(0, css(lum, 0.3 * f)); g.addColorStop(0.45, css(lum, 0.11 * f)); g.addColorStop(1, css(lum, 0)); q.fillStyle = g; q.fillRect(-R, -R, R * 2, R * 2);
       soft(q, s.p); q.fillStyle = css(lum, 0.1 * f); q.fill(); for (const [wd, a] of [[46, 0.05], [30, 0.09], [19, 0.17]]) { q.lineWidth = wd * u * T; q.strokeStyle = css(lum, a * (0.35 + f)); q.stroke(); }
       q.globalCompositeOperation = "source-over"; q.lineWidth = 9 * u * T; q.strokeStyle = css(lum); q.stroke(); q.lineWidth = 3.4 * u * T; q.strokeStyle = css(toRgb(mixLab(toLab(...lum), [0.98, 0, 0], 0.35 + 0.42 * f))); q.stroke(); q.restore();
