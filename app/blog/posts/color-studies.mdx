@@ -6,13 +6,13 @@ image: "/images/posts/color-studies/train-map.jpg"
 type: tooling
 ---
 
-I had been looking at color studies on X, mostly the ones from [@MeditateColor](https://x.com/MeditateColor). You take a picture, pull out its colors, and lay them out in some form that makes you look at the colors instead of the picture. I wanted to try a few of my own without ripping off that style.
+I really liked the unique color studies I was seeing on X, mostly the ones from [@MeditateColor](https://x.com/MeditateColor). You take a picture, pull out its colors, and lay them out in some form that makes you look at the colors instead of the picture. I wanted to play with some unique ones myself without ripping off that style.
 
 The usual form is a row of swatches with hex codes. That tells you which colors are there. It does not say how much of each one there is, where it sits, or which colors touch each other. I wanted to see what happens if each study picks one of those and draws it.
 
 So I made [a tool that does that](/tools/color-studies). You drop in a picture and it draws 29 different studies of it. You can save any of them as an image.
 
-The train map at the top is one of them. Each color is a line, and two lines meet at a station when those colors share a long border in the picture. In that reef, salmon runs into the most other colors, so it is the busiest line. The caption is worked out from the picture, so a different picture gives you a different map and a different sentence.
+The train map at the top is one of them. Each color is a line, and two lines meet at a station when those colors share a long border in the picture. The picture there is a Hiroshige print from 1857, and gray is its busiest line, with 4 places to change. The caption is worked out from the picture, so a different picture gives you a different map and a different sentence.
 
 ## Starting with too many
 
@@ -30,15 +30,23 @@ These use the right colors, and they are pictures of something. The problem is t
 
 The ones I kept mostly do one of two things. Some take the picture apart: the colors as layers, as roots growing down out of the picture, or as sand poured into a jar. Others hand the colors to something that already has rules, like a train map, a row of houses, or a set of paint tubes.
 
-![Six studies of one harbor picture: an island chart, thrown pots, paint tubes, roots, touching shapes and a design system.](/images/posts/color-studies/kept.jpg)
+![Six studies of the Hiroshige print: an island chart, thrown pots, paint tubes, roots, touching shapes and a design system.](/images/posts/color-studies/kept.jpg)
 
-The paint tubes work out the smallest set of tubes you could buy and still mix the rest. For this harbor it says five, and shows the mix for each of the other colors.
+The paint tubes work out the smallest set of tubes you could buy and still mix the rest. For this print it says four, counting white. Those mix seven of the other colors, and it tells you that the stone color can't be mixed from them.
 
-The design system one takes five colors from the picture and builds out scales, text pairs, a type scale, and a small app in light and dark. It checks the contrast of the text it shows.
+The design system one takes a few colors from the picture and builds out scales, text pairs, a type scale, and a small app in light and dark. It checks the contrast of the text it shows.
 
 My comments on these were small and specific. The ink rollers were missing the less common colors, so now all 12 are there. I expected the pots to mix colors the way the picture does, so now the glaze is taken from the picture itself.
 
-![Twelve ink rollers, one for each color, picking up ink from their neighbors as they go down the page.](/images/posts/color-studies/rollers.jpg)
+![Twelve ink rollers, one for each color in a painted harbor, picking up ink from their neighbors as they go down the page.](/images/posts/color-studies/rollers.jpg)
+
+## Trying it on different kinds of pictures
+
+I started with sample pictures that were painted by code, and those are a little too easy. So I had it run on a woodblock print, a telescope photo, a poster, a quilt, a hot spring from the air, and a page of hummingbirds.
+
+![One study run on six pictures. Each source is on the left, with its rows of pixels sorted by color on the right.](/images/posts/color-studies/six.jpg)
+
+This study keeps each row of the picture where it was and sorts the pixels in that row by color. You can still find the horizon in the telescope photo and the edge of the hot spring. All six of these are in the tool as samples, along with a few of the painted ones.
 
 ## Checking against what people post
 
