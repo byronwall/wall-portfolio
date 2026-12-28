@@ -11,7 +11,7 @@ import { ask, canLink, cur, group, idsFor, link, model, night, open, say, setLay
 import { Icon, Pick, Switch, type IconName } from "./Controls.tsx";
 import type { Out } from "./pool.ts";
 import { Note } from "./Ranking.tsx";
-import { byRank, canRank, idOf, wall } from "./ranking.ts";
+import { byRank, canRank, idOf, inOrder } from "./ranking.ts";
 import { RankButton } from "./Wall.tsx";
 import { BLOG, count, CREDIT } from "./blog.ts";
 import { save } from "./save.ts";
@@ -33,8 +33,7 @@ export function Stage() {
     let full = false; ask({ ...job(), frame: paged(), scale: big }).then((o) => { full = true; show(o); if (live) setBusy(false); }, () => live && (setErr("This study could not be drawn for this picture."), setBusy(false)));
     ask({ ...job(), frame: paged(), scale: 0.25 }).then((o) => (full ? o.bmp?.close() : show(o)), () => {});
   }));
-  // The arrows follow the wall: OK first, then unranked, then Terrible.
-  const along = createMemo(() => { const l = wall(); return { l, at: l.indexOf(st().study) }; }), step = (d: number) => { const { l, at } = along(), n = l[(at + d + l.length) % l.length]; open(n); };
+  const along = createMemo(() => { const l = inOrder(); return { l, at: l.indexOf(st().study) }; }), step = (d: number) => { const { l, at } = along(), n = l[(at + d + l.length) % l.length]; open(n); };
   const n = () => stripsOf(st().study, model()!, st());
   const ok = (s: string) => { setDid(s); setTimeout(() => setDid((d) => (d === s ? "" : d)), 1300); };
   const file = () => `${cur()!.name}-${st().study.id}${st().tex ? "-" + st().tex : ""}${Object.entries(st().set ?? {}).map(([k, v]) => (st().study.free?.[k] ? "" : "-" + v)).join("")}`.replace(/[^\w-]+/g, "-").toLowerCase();

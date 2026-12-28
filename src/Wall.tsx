@@ -3,7 +3,7 @@ import { size } from "./share.ts";
 import { Survey } from "./Survey.tsx";
 import type { Model } from "./analyze.ts";
 import { Ranking } from "./Ranking.tsx";
-import { bad as terrible, bump, canRank, groupOf, idOf, order, place, ranks, unrank, wall as inOrder } from "./ranking.ts";
+import { bad as terrible, bump, canRank, groupOf, idOf, order, place, ranks, unrank, wall } from "./ranking.ts";
 import { slide } from "./slide.ts";
 import { Themes } from "./Themes.tsx";
 import type { Study } from "./study.ts";
@@ -26,7 +26,7 @@ export function Wall() {
   const [w, setW] = createSignal(1000);
   let box!: HTMLDivElement;
   onMount(() => { const ro = new ResizeObserver(() => setW(box.clientWidth)); ro.observe(box); onCleanup(() => ro.disconnect()); });
-  const tiles = createMemo(() => inOrder().map((s): Tile => ({ key: s.id, study: s, name: s.name })));
+  const tiles = createMemo(() => wall().map((s): Tile => ({ key: s.id, study: s, name: s.name })));
   return (
     <main ref={box}>
       <nav>

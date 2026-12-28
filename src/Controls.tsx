@@ -11,6 +11,7 @@ export function Switch(p: { on: boolean; set: (v: boolean) => void; children: JS
   return <button class="switch" role="switch" aria-checked={p.on} onClick={() => p.set(!p.on)}><i />{p.children}</button>;
 }
 const ICONS = {
+  plus: "M8 3v10M3 8h10", minus: "M3 8h10",
   save: "M8 2v8M4.8 7 8 10.2 11.2 7M2.5 13.5h11", copy: "M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3", strips: "M2.5 2.5h3v11h-3zM6.5 2.5h3v11h-3zM10.5 2.5h3v11h-3z",
   link: "M6.8 9.2a2.6 2.6 0 0 0 3.7 0l2.2-2.2A2.6 2.6 0 0 0 9 3.3l-.9.9M9.2 6.8a2.6 2.6 0 0 0-3.7 0L3.3 9A2.6 2.6 0 0 0 7 12.7l.9-.9",
   again: "M13.2 8a5.2 5.2 0 1 1-1.6-3.7M13.2 2v3h-3", reset: "M4 4l8 8M12 4l-8 8", undo: "M5.5 3 2.5 6l3 3M2.5 6h6.8a3.7 3.7 0 0 1 0 7.4H6",

@@ -2,8 +2,9 @@ import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js"
 import { BLOG } from "./blog.ts";
 import { css, inkOn } from "./color.ts";
 import { CREDITS } from "./credits.ts";
+import { PICTURE } from "./studies/index.ts";
 import { cap, pct } from "./study.ts";
-import { add, choose, cur, drop, group, items, model, say, setShut, shut, stage, toggle } from "./state.ts";
+import { add, choose, cur, drop, group, items, model, open, say, setShut, shut, stage, toggle } from "./state.ts";
 
 const many = () => !!stage()?.study.many;
 /** The picture you are looking at, and its colors. Open, it also holds the other pictures; closed, they wait behind one button. */
@@ -15,7 +16,7 @@ export function Side() {
     <aside class="side" aria-label="Picture">
       <div class="top"><h1>Color studies<Show when={BLOG}> <a href="/">by Byron Wall</a></Show></h1><button class="icon" aria-label={shut() ? "Show all pictures" : "Hide the other pictures"} aria-expanded={!shut()} onClick={() => setShut(!shut())}>{shut() ? "»" : "«"}</button></div>
       <div class="now">
-        <Show when={cur()}><Show when={many()} fallback={<><img class="pic" src={cur()!.src} alt="" /><Show when={credit()} fallback={<h2>{cap(cur()!.name)}</h2>}>{(c) => <div class="by"><h2>{c().title}</h2><p><Show when={c().by}>{c().by}. </Show><a href={c().url} target="_blank" rel="noopener">{c().from}</a></p></div>}</Show><Colors /></>}>
+        <Show when={cur()}><Show when={many()} fallback={<><button class="pic" aria-label="See the picture large" onClick={() => open(PICTURE)}><img src={cur()!.src} alt="" /></button><Show when={credit()} fallback={<h2>{cap(cur()!.name)}</h2>}>{(c) => <div class="by"><h2>{c().title}</h2><p><Show when={c().by}>{c().by}. </Show><a href={c().url} target="_blank" rel="noopener">{c().from}</a></p></div>}</Show><Colors /></>}>
           <h2>In this study <em>{group().length} pictures</em></h2><div class="used"><For each={used()}>{(it) => <img src={it.thumb ?? it.src} alt={it.name} />}</For></div>
         </Show></Show>
       </div>

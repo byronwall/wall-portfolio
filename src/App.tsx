@@ -1,6 +1,7 @@
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { Side } from "./Side.tsx";
 import { Stage } from "./Stage.tsx";
+import { View } from "./View.tsx";
 import { Wall } from "./Wall.tsx";
 import { add, cur, note, stage, track } from "./state.ts";
 
@@ -16,7 +17,7 @@ export function App() {
   return (
     <>
       <div class="body"><Side /><Wall /></div>
-      <Show when={stage() && cur()}><Stage /></Show>
+      <Show when={stage() && cur()}><Show when={stage()!.study.id === "picture" && !stage()!.tex} fallback={<Stage />}><View /></Show></Show>
       <Show when={drag()}><div class="drop">Drop pictures to see what their colors are doing</div></Show>
       <div class="note" classList={{ on: !!note() }} role="status">{note()}</div>
     </>);

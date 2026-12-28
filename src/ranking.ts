@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { STUDIES, studyBy } from "./studies/index.ts";
+import { PICTURE, STUDIES, studyBy } from "./studies/index.ts";
 import { BLOG } from "./blog.ts";
 import lineup from "./lineup.json";
 import { say } from "./state.ts";
@@ -31,8 +31,10 @@ export const bump = (id: string, better: boolean) => { const g = groupOf(id); if
 export const unrank = (id: string) => put(without(id));
 /** OK first, then everything unranked, then Terrible. */
 export const byRank = <T>(l: T[], id: (t: T) => string | undefined): T[] => { const at = new Map([...order().map((x, i) => [x, i] as const), ...bad().map((x, i) => [x, 2e9 + i] as const)]), r = (t: T) => at.get(id(t) ?? "") ?? 1e9; return [...l].sort((a, b) => r(a) - r(b)); };
-/** The studies in the order the wall shows them, Terrible last. Previous and Next follow it too. */
+/** The studies in the order the wall shows them, Terrible last. */
 export const wall = () => { const b = new Set(bad()); return [...STUDIES.filter((s) => !b.has(s.id)), ...STUDIES.filter((s) => b.has(s.id))]; };
+/** What Previous and Next step through: the picture by itself, then the wall. */
+export const inOrder = () => [PICTURE, ...wall()];
 const wait = new Map<string, number>();
 const flush = (id: string) => { if (!wait.has(id)) return; clearTimeout(wait.get(id)); wait.delete(id); send({ note: { id, text: notes()[id] ?? "" } }, id); };
 export const comment = (id: string, text: string) => { setNotes({ ...notes(), [id]: text }); clearTimeout(wait.get(id)); wait.set(id, window.setTimeout(() => flush(id), 500)); };
