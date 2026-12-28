@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { lch, css, toRgb, type Lab } from "./color.ts";
-import { size, stripsOf } from "./share.ts";
+import { footerOf, size, stripsOf } from "./share.ts";
 import { LAYOUTS } from "./studies/survey.ts";
 import type { Study } from "./study.ts";
 import { reversed, targets } from "./studies/eye.ts";
@@ -16,13 +16,13 @@ import { save } from "./save.ts";
 import { zip } from "./zip.ts";
 
 export function Stage() {
-  const [out, setOut] = createSignal<Out>(), [busy, setBusy] = createSignal(false), [err, setErr] = createSignal(""), [did, setDid] = createSignal(""), [guess, setGuess] = createSignal<Lab[]>(), [play, setPlay] = createSignal(false), [feed, setFeed] = createSignal(false), [trying, setTrying] = createSignal(false), [box, setBox] = createSignal({ w: 800, h: 700 });
+  const [out, setOut] = createSignal<Out>(), [busy, setBusy] = createSignal(false), [err, setErr] = createSignal(""), [did, setDid] = createSignal(""), [guess, setGuess] = createSignal<Lab[]>(), [play, setPlay] = createSignal(false), [feed, setFeed] = createSignal(false), [trying, setTrying] = createSignal(false), [box, setBox] = createSignal({ w: 800, h: 700 }), [mark, setMark] = createSignal(BLOG);
   let cv!: HTMLCanvasElement, area!: HTMLDivElement;
-  const st = () => stage()!, z = createMemo(() => size(st().study, model()!, st()));
+  const st = () => stage()!, z = createMemo(() => { const { w, h } = size(st().study, model()!, st()); return { w, h: h + footerOf(w, h) }; });
   onMount(() => { const ro = new ResizeObserver(() => setBox({ w: area.clientWidth - 48, h: area.clientHeight - 48 })); ro.observe(area); const k = (e: KeyboardEvent) => { if ((e.target as HTMLElement).matches("input,select,textarea")) return; if (e.key === "Escape") play() ? setPlay(false) : setStage(); if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1); }; addEventListener("keydown", k); document.body.style.overflow = "hidden"; onCleanup(() => { ro.disconnect(); removeEventListener("keydown", k); document.body.style.overflow = ""; }); });
-  const job = () => ({ study: st().study.id, ids: idsFor(st().study), turn: st().turn, tex: st().tex, grain: st().grain, picks: st().picks, layout: st().layout, kind: st().kind, guess: guess() });
+  const job = () => ({ study: st().study.id, ids: idsFor(st().study), turn: st().turn, tex: st().tex, grain: st().grain, picks: st().picks, layout: st().layout, kind: st().kind, guess: guess(), colors: true, credit: mark() ? CREDIT : undefined });
   createEffect(on(() => st().study, () => { setGuess(); setPlay(false); setFeed(false); setTrying(false); }));
-  createEffect(on([stage, guess, cur], () => {
+  createEffect(on([stage, guess, cur, mark], () => {
     let live = true; onCleanup(() => (live = false)); setErr(""); setBusy(true); const big = z().w > 1400 ? 0.75 : 1;
     // A small one first, so a click answers at once; the full one replaces it.
     const show = (o: Out) => { if (!live) return o.bmp?.close(); cv.width = o.bmp!.width; cv.height = o.bmp!.height; cv.getContext("bitmaprenderer")!.transferFromImageBitmap(o.bmp!); setOut(o); };
@@ -35,8 +35,8 @@ export function Stage() {
   const ok = (s: string) => { setDid(s); setTimeout(() => setDid((d) => (d === s ? "" : d)), 1300); };
   const file = () => `${cur()!.name}-${st().study.id}${st().tex ? "-" + st().tex : ""}${st().kind ? "-" + st().kind : ""}`.replace(/[^\w-]+/g, "-").toLowerCase();
   const act = async (id: string, f: () => Promise<void | boolean>) => { try { setDid(id + "…"); if ((await f()) === false) setDid(""); else ok(id); } catch (e) { setDid(""); say(e instanceof Error && e.message ? e.message : "That did not work."); } };
-  const [mark, setMark] = createSignal(BLOG), shot = () => !!model()!.px;
-  const png = (as: "png" | "card" | "strips" | "beside") => { if (as !== "strips" || !feed()) count(`color_study_${as}`, st().study.id); return ask({ ...job(), scale: as === "card" ? 0.6 : as === "beside" && z().w > 2400 ? 0.7 : 1, as, credit: mark() ? CREDIT : undefined }); };
+  const shot = () => !!model()!.px;
+  const png = (as: "png" | "card" | "strips" | "beside") => { if (as !== "strips" || !feed()) count(`color_study_${as}`, st().study.id); return ask({ ...job(), scale: as === "card" ? 0.6 : as === "beside" && z().w > 2400 ? 0.7 : 1, as }); };
   const copyPng = () => act("copy", async () => { await navigator.clipboard.write([new ClipboardItem({ "image/png": png("png").then((o) => o.blobs[0]) })]); });
   const k = () => Math.min(box().w / z().w, box().h / z().h);
   const Btn = (p: { id: string; children: string; done?: string; go: () => void }) => <button class="act" disabled={did() === p.id + "…"} onClick={p.go}><span classList={{ hide: did() === p.id }}>{p.children}</span><span class="done" classList={{ show: did() === p.id }}>{p.done ?? "Saved"}</span></button>;

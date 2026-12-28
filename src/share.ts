@@ -1,9 +1,9 @@
-import { build, families, type Model } from "./analyze.ts";
+import { build, type Model } from "./analyze.ts";
 import { look, type Brief, type Look } from "./brief.ts";
-import { css, inkOn, type RGB } from "./color.ts";
+import { css, dist, inkOn, toLab, type RGB } from "./color.ts";
 import { rng } from "./kit.ts";
 import type { Ctx } from "./paint.ts";
-import { canvas, ctxOf, fill, FONT, ground, inside, picture, text, wordsLast, type Pick5, type Study } from "./study.ts";
+import { canvas, ctxOf, fill, FONT, ground, inside, pct, picture, text, wordsLast, type Pick5, type Study } from "./study.ts";
 import { applyTexture, texture } from "./textures.ts";
 
 const SIDE = 40;
@@ -55,9 +55,18 @@ export function beside(m: Model, art: ReturnType<typeof canvas>) {
   const H = art.height, d = ctxOf(art).getImageData(2, 2, 1, 1).data, g: RGB = [d[0], d[1], d[2]], pad = H * 0.036, W = Math.round(Math.max(H * 0.5, Math.min(H * 0.8, ((H - 2 * pad) * m.w) / m.h + 2 * pad))), cv = canvas(W + art.width, H), c = ctxOf(cv); fill(c, g, W + art.width, H);
   const b = inside(m, pad, pad, W - pad * 1.4, H - 2 * pad); c.imageSmoothingQuality = "high"; c.drawImage(picture(m) as CanvasImageSource, b.x, b.y, b.w, b.h); c.drawImage(art as CanvasImageSource, W, 0); return cv;
 }
-/** A quiet credit in the lower right corner, on whatever color is there. */
-export function credit(cv: ReturnType<typeof canvas>, s: string) {
-  const c = ctxOf(cv), u = cv.height / 1350, d = c.getImageData(cv.width - 4, cv.height - Math.round(30 * u), 1, 1).data; text(c, s, cv.width - 26 * u, cv.height - 14 * u, 17 * u, inkOn([d[0], d[1], d[2]]), { a: 0.6, align: "right" });
+const unit = (w: number, h: number) => Math.min(w / 1080, (1.45 * h) / 1350);
+/** How much taller a picture gets with its color footer. */
+export const footerOf = (w: number, h: number) => Math.round(196 * unit(w, h));
+/** The same footer under every shared picture: the largest colors with their hex codes, and the credit. */
+export function withColors(m: Model, art: ReturnType<typeof canvas>, credit?: string) {
+  const w = art.width, h = art.height, u = unit(w, h), cv = canvas(w, h + footerOf(w, h)), c = ctxOf(cv), a = ctxOf(art), at = (x: number, y: number) => { const d = a.getImageData(Math.round(x), Math.round(y), 1, 1).data; return [d[0], d[1], d[2]] as RGB; };
+  // A plain ground runs on into the footer. A picture that fills its frame gets a ground of its own.
+  const low = [0.01, 0.3, 0.6, 0.99].map((x) => at(x * (w - 1), h - 3)), g = low.every((q) => dist(toLab(...q), toLab(...low[0])) < 0.03) ? low[0] : ground(m, 0.965, 0.006), ink = inkOn(g), P = m.pal.slice(0, 8), M = 48 * u, gp = 8 * u, cw = (w - 2 * M + gp) / Math.max(P.length, 6);
+  fill(c, g, w, cv.height); c.drawImage(art as CanvasImageSource, 0, 0);
+  P.forEach((s, i) => { const x = M + i * cw, y = h + 18 * u; c.fillStyle = css(s.rgb); c.fillRect(x, y, cw - gp, 72 * u); if (dist(s.lab, toLab(...g)) < 0.06) { c.strokeStyle = css(ink, 0.25); c.lineWidth = 1.5 * u; c.strokeRect(x, y, cw - gp, 72 * u); } text(c, s.hex, x, y + 100 * u, 23 * u, ink, { bold: true, max: cw - gp }); text(c, pct(s.share), x, y + 124 * u, 17 * u, ink, { a: 0.65 }); });
+  if (credit) text(c, credit, w - M, cv.height - 16 * u, 16 * u, ink, { a: 0.6, align: "right" });
+  return cv;
 }
 function wrap(c: Ctx, s: string, max: number) {
   const o = [""]; for (const w of s.split(" ")) { const t = o.at(-1) ? `${o.at(-1)} ${w}` : w; if (c.measureText(t).width > max && o.at(-1)) o.push(w); else o[o.length - 1] = t; } return o;
@@ -69,6 +78,6 @@ export function shareCard(c: Ctx, m: Model, art: { cv: ReturnType<typeof canvas>
   const x = aw + 48, max = W - x - 48; let size = 54, ls: string[] = [];
   for (; size > 26; size -= 2) { c.font = `700 ${size}px ${FONT}`; ls = wrap(c, art.line, max); if (ls.length * size * 1.14 < 330 && ls.every((l) => c.measureText(l).width <= max)) break; }
   ls.forEach((l, i) => text(c, l, x, 62 + size * 0.8 + i * size * 1.14, size, ink, { bold: true }));
-  text(c, name, x, H - 132, 26, ink, { a: 0.7 });
-  let q = x; const fs = families(m); for (const f of fs) for (const s of f.items) { const w = Math.max(3, s.share * max); c.fillStyle = css(s.rgb); c.fillRect(q, H - 108, Math.min(w, x + max - q), 60); q += w; }
+  text(c, name, x, H - 172, 26, ink, { a: 0.7 });
+  const cw = (max + 8) / 4; m.pal.slice(0, 8).forEach((s, i) => { const X = x + (i % 4) * cw, Y = H - 152 + (i >> 2) * 62; c.fillStyle = css(s.rgb); c.fillRect(X, Y, cw - 8, 30); text(c, s.hex, X, Y + 48, 16, ink, { bold: true, max: cw - 8 }); });
 }

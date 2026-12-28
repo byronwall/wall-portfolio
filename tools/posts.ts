@@ -1,4 +1,4 @@
 // Studies beside their pictures, ready to attach to a post: node tools/posts.ts <folder> <picture:study…>
-import { writeFileSync } from "node:fs"; import { load } from "./node.ts"; import { CREDIT } from "../src/blog.ts"; import { beside, credit, render } from "../src/share.ts"; import { studyBy } from "../src/studies/index.ts";
+import { writeFileSync } from "node:fs"; import { load } from "./node.ts"; import { CREDIT } from "../src/blog.ts"; import { beside, render, withColors } from "../src/share.ts"; import { studyBy } from "../src/studies/index.ts";
 const [out, ...list] = process.argv.slice(2);
-for (const [i, s] of list.entries()) { const [n, id] = s.split(":"), m = await load(`public/samples/${n}.jpg`), c = beside(m, render({ study: studyBy(id)!, m, all: [m], turn: 0, scale: 1 }).cv); credit(c, CREDIT); writeFileSync(`${out}/${i + 1}-${n}-${id}.jpg`, (c as never as { toBuffer(t: string, q: number): Buffer }).toBuffer("image/jpeg", 92)); }
+for (const [i, s] of list.entries()) { const [n, id] = s.split(":"), m = await load(`public/samples/${n}.jpg`), c = withColors(m, beside(m, render({ study: studyBy(id)!, m, all: [m], turn: 0, scale: 1 }).cv), CREDIT); writeFileSync(`${out}/${i + 1}-${n}-${id}.jpg`, (c as never as { toBuffer(t: string, q: number): Buffer }).toBuffer("image/jpeg", 92)); }

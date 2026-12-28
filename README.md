@@ -42,6 +42,8 @@ In the app, Themes has the same instructions behind Copy agent prompt, and Edit 
 
 Seven of the sample pictures in `public/samples` were painted by `tools/samples.ts`. The other six are public-domain pictures from Wikimedia Commons, credited in `tools/blog.ts`. `public/thumbs` holds a 180-pixel copy of each.
 
+Every saved or copied picture gets the same footer, `withColors` in `src/share.ts`: up to 8 of the largest colors with hex codes and shares.
+
 ## The version on the blog
 
 It lives at https://byroni.us/tools/color-studies. It leaves out every display ranked Terrible, the themes, the textures and the ranking.
