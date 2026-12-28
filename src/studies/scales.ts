@@ -12,12 +12,16 @@ function main(m: Model, n: number): Swatch[] {
   while (o.length < n) { const q = m.pal.filter((s) => !o.includes(s)).sort((a, b) => v(b) - v(a))[0]; if (!q) break; o.push(q); }
   return hueOrder(o);
 }
+const LEFT = 182, TOP = 72, EDGE = 48, GAP = 9, CELL = (CARD.w - EDGE - LEFT) / STEPS.length - 2;
+const rows = (m: Model, o: Pick5) => { const n = chose(o, "n", "8"); return main(m, n === "all" ? 99 : +n); };
 export const scales: Study = {
   id: "scales", dark: true, name: "Color scales", group: "Use", ...CARD, still: true,
   says: "Every main color of the picture as a full scale, light to dark, with a code for each step. The dot marks the step that is the picture's own color.",
+  // The swatches are square, so the picture is as tall as its rows need.
+  dims: (m, o) => ({ w: CARD.w, h: Math.round(TOP + rows(m, o).length * (CELL + GAP) - GAP + EDGE) }),
   opts: [{ id: "n", name: "Colors", items: [["8", "Eight"], ["5", "Five"], ["all", "All"]] }, { id: "from", name: "Steps", items: [["built", "Even steps"], ["real", "Real shades only"]] }],
   draw(c, m, o) {
-    const { w, h } = o, u = w / 1080, g = ground(m, 0.975, 0.006), ink = inkOn(g), n = chose(o, "n", "8"), real = chose(o, "from", "built") === "real", list = main(m, n === "all" ? 99 : +n), M = 48 * u, x0 = M + 134 * u, cw = (w - M - x0) / STEPS.length, y0 = 72 * u, rh = Math.min(200 * u, (h - 98 * u - M - y0) / list.length), gap = Math.min(9 * u, rh * 0.1), sh = real ? shades(m, STEPS.length) : []; fill(c, g, w, h);
+    const { w, h } = o, u = w / 1080, g = ground(m, 0.975, 0.006), ink = inkOn(g), real = chose(o, "from", "built") === "real", list = rows(m, o), M = EDGE * u, x0 = LEFT * u, cw = (w - M - x0) / STEPS.length, y0 = TOP * u, gap = GAP * u, rh = (CELL + GAP) * u, sh = real ? shades(m, STEPS.length) : []; fill(c, g, w, h);
     // The numbers stand on their columns, and each name is at the left of its row.
     if (!real) STEPS.forEach((s, i) => text(c, String(s), x0 + (i + 0.5) * cw, y0 - 11 * u, 18 * u, ink, { align: "center", bold: true, a: 0.7 })); else { text(c, "Lightest", x0, y0 - 11 * u, 18 * u, ink, { bold: true, a: 0.7 }); text(c, "Darkest", w - M, y0 - 11 * u, 18 * u, ink, { bold: true, a: 0.7, align: "right" }); }
     let count = 0;
