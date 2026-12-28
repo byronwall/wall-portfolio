@@ -39,7 +39,7 @@ export const islands: Study = {
   says: "Each color is an island with the outline of its real shape in the image. Ferries run between colors that touch, round the other islands.",
   draw(c, m, { w, h, r }) {
     const u = w / 1080, base = ground(m, 0.965, 0.008), n = Math.min(12, m.pal.length), H = h - 130 * u;
-    const is = lead(m, n).map((s) => { const b = m.blobs.find((q) => q.c === s.i)!, f = shape(m, b); return { s, f, R: (Math.sqrt((s.share + 0.008) / Math.max(0.12, f.fill)) * 0.36 + 0.035) * w, x: lerp(0.16, 0.84, s.x) * w + between(r, -30, 30) * u, y: lerp(0.12, 0.88, s.y) * H + between(r, -30, 30) * u }; });
+    const is = lead(m, n).map((s) => { const b = m.blobs.find((q) => q.c === s.i)!, f = shape(m, b); return { s, f, R: (Math.sqrt((s.share + 0.008) / Math.max(0.12, f.fill)) * 0.36 + 0.035) * w * between(r, 0.92, 1.08), x: lerp(0.16, 0.84, s.x) * w + between(r, -30, 30) * u, y: lerp(0.12, 0.88, s.y) * H + between(r, -30, 30) * u }; });
     for (let t = 0; t < 420; t++) for (const a of is) {
       for (const b of is) if (a !== b) { const dx = b.x - a.x || 1, dy = b.y - a.y, d = Math.hypot(dx, dy), want = (a.R + b.R) * 0.68 + 22 * u; if (d < want) { const k = ((want - d) / d) * 0.24; a.x -= dx * k; a.y -= dy * k; b.x += dx * k; b.y += dy * k; } }
       const e = a.R * 0.62 + 24 * u; a.x = clamp(a.x, Math.min(e, w / 2), Math.max(w - e, w / 2)); a.y = clamp(a.y, Math.min(e, H / 2), Math.max(H - e, H / 2));
@@ -326,7 +326,7 @@ export const meadow: Study = {
     const items = keep.map((f) => ({ f, x: clamp(f.x + between(r, -0.02, 0.02), 0.02, 0.98) * w, y: lerp(0.07, 0.8, f.y) * h, R: (11 + 6.5 * Math.log2(f.n + 1)) * u }));
     for (let t = 0; t < 60; t++) for (const a of items) for (const b of items) if (a !== b) { const dx = b.x - a.x || 1, dy = b.y - a.y, d = Math.hypot(dx, dy), q = (a.R + b.R) * 2.5; if (d < q) { const k = ((q - d) / d) * 0.12; a.x -= dx * k; a.y -= dy * k; b.x += dx * k; b.y += dy * k; } }
     for (const a of items) { a.x = clamp(a.x, a.R, w - a.R); a.y = clamp(a.y, a.R * 3, h * 0.88); }
-    for (let i = 0; i < 520; i++) { const x = r() * w, L = between(r, 90, 420) * u, s = pick(r, m.pal); c.strokeStyle = css(toRgb(mixLab(s.lab, dk.lab, 0.55)), 0.55); c.lineWidth = between(r, 2, 6) * u; c.beginPath(); c.moveTo(x, h + 10); c.quadraticCurveTo(x + between(r, -20, 20) * u, h - L * 0.6, x + between(r, -90, 90) * u, h - L); c.stroke(); }
+    for (let i = 0; i < 520; i++) { const x = r() * w, L = between(r, 90, 420) * u, s = pick(r, m.pal); c.strokeStyle = css(toRgb(mixLab(s.lab, dk.lab, 0.55)), 0.55); c.lineWidth = between(r, 2, 6) * u; c.beginPath(); c.moveTo(x, h + 10); c.quadraticCurveTo(x + between(r, -20, 20) * u, h - L * 0.6, x + between(r, -30, 30) * u, h - L); c.stroke(); }
     items.sort((a, b) => a.R - b.R).forEach(({ f, x, y, R }) => {
       const leaf = m.pal.filter((q) => q !== f.a && q !== f.b).sort((p, q) => m.adj[f.b.i][q.i] - m.adj[f.b.i][p.i])[0] ?? f.b, stem = toRgb(mixLab(leaf.lab, dk.lab, 0.4)), bx = x + between(r, -70, 70) * u, cx = x + between(r, -60, 60) * u;
       c.strokeStyle = css(stem); c.lineWidth = (3 + R * 0.09); c.beginPath(); c.moveTo(bx, h + 10); c.bezierCurveTo(bx, lerp(h, y, 0.4), cx, lerp(h, y, 0.6), x, y); c.stroke();
