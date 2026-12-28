@@ -12,11 +12,20 @@ export const metadata = indexMetadata(
 
 const tools = [
   {
+    title: "Color Studies",
+    description:
+      "Drop in a picture and get about 30 studies of its colors: a train map, inked rollers, thrown pots, a rug, a full design system. Save any of them as an image.",
+    permanentHref: "/blog/color-studies",
+    toolHref: "/tools/color-studies",
+    image: "/images/posts/color-studies/tool.jpg",
+  },
+  {
     title: "Date Table",
     description:
       "Build a clean, editable schedule with dates, notes, and flexible columns. Print the finished table when the plan is ready.",
     permanentHref: "/blog/date-table",
     toolHref: "/tools/date-table.html",
+    image: "",
   },
 ];
 
@@ -68,7 +77,7 @@ export default function ToolsPage() {
               <article className={styles.pickCard}>
                 <a className={ui.pick} href={tool.toolHref}>
                   <span className={`${ui.pickImage} ${styles.pickPreview}`}>
-                    <TablePreview />
+                    {tool.image ? <img src={tool.image} alt="" loading="lazy" /> : <TablePreview />}
                   </span>
                   <span className={ui.pickCopy}>
                     <span className={ui.pickTitle}>{tool.title}</span>

@@ -20,6 +20,13 @@ function sourceId() {
 const nextConfig = {
   output: "standalone",
   generateBuildId: sourceId,
+  /** Color Studies is a static build with its own page, so it needs a clean address and long-lived files. */
+  async rewrites() {
+    return [{ source: "/tools/color-studies", destination: "/tools/color-studies/index.html" }];
+  },
+  async headers() {
+    return [{ source: "/tools/color-studies/assets/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }];
+  },
   async redirects() {
     return [
       { source: "/resume", destination: "/resume_byron_wall.pdf", permanent: false },
