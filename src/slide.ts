@@ -1,10 +1,10 @@
 import { createEffect } from "solid-js";
-import { order } from "./ranking.ts";
+import { ranks } from "./ranking.ts";
 /** When the ranking changes, each child slides from where it was to its new place. */
 export function slide(box: () => HTMLElement | undefined, also: () => unknown) {
-  let was = new Map<HTMLElement, { x: number; y: number }>(), last: string[] | undefined;
+  let was = new Map<HTMLElement, { x: number; y: number }>(), last: object | undefined;
   createEffect(() => {
-    const o = order(); also(); const b = box(); if (!b) return;
+    const o = ranks(); also(); const b = box(); if (!b) return;
     const now = new Map([...b.children].map((e) => [e as HTMLElement, { x: (e as HTMLElement).offsetLeft, y: (e as HTMLElement).offsetTop }]));
     if (last && last !== o && !matchMedia("(prefers-reduced-motion: reduce)").matches) for (const [e, n] of now) {
       const p = was.get(e); if (!p) { e.animate([{ opacity: 0 }, { opacity: 1 }], 250); continue; }

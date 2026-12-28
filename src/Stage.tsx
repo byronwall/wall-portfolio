@@ -9,7 +9,7 @@ import { texture, TEXTURES } from "./textures.ts";
 import { ask, canLink, cur, idsFor, link, model, open, say, setLayout, setStage, stage, STUDIES } from "./state.ts";
 import type { Out } from "./pool.ts";
 import { Note } from "./Ranking.tsx";
-import { byRank, canRank, display, idOf, order } from "./ranking.ts";
+import { bad, byRank, canRank, display, groupOf, idOf, order } from "./ranking.ts";
 import { RankButton } from "./Wall.tsx";
 import { save } from "./save.ts";
 import { zip } from "./zip.ts";
@@ -28,8 +28,8 @@ export function Stage() {
     let full = false; ask({ ...job(), scale: big }).then((o) => { full = true; show(o); if (live) setBusy(false); }, () => live && (setErr("This study could not be drawn for this picture."), setBusy(false)));
     ask({ ...job(), scale: 0.25 }).then((o) => (full ? o.bmp?.close() : show(o)), () => {});
   }));
-  // The arrows follow the wall: your ranking first, then the rest.
-  const step = (d: number) => { const l = [...order().flatMap((id) => display(id) ?? []), ...STUDIES.filter((s) => !order().includes(s.id)).map((study) => ({ study, tex: undefined as string | undefined }))], i = Math.max(l.findIndex((x) => x.study === st().study && x.tex === st().tex), l.findIndex((x) => x.study === st().study && !x.tex && !l.some((y) => y.study === x.study && y.tex === st().tex))), n = l[(i + d + l.length) % l.length]; open(n.study, n.tex); };
+  // The arrows follow the wall: OK first, then unranked, then Terrible.
+  const step = (d: number) => { const l = [...order().flatMap((id) => display(id) ?? []), ...STUDIES.filter((s) => !groupOf(s.id)).map((study) => ({ study, tex: undefined as string | undefined })), ...bad().flatMap((id) => display(id) ?? [])], i = Math.max(l.findIndex((x) => x.study === st().study && x.tex === st().tex), l.findIndex((x) => x.study === st().study && !x.tex && !l.some((y) => y.study === x.study && y.tex === st().tex))), n = l[(i + d + l.length) % l.length]; open(n.study, n.tex); };
   const n = () => stripsOf(st().study, model()!, st());
   const ok = (s: string) => { setDid(s); setTimeout(() => setDid((d) => (d === s ? "" : d)), 1300); };
   const file = () => `${cur()!.name}-${st().study.id}${st().tex ? "-" + st().tex : ""}`.replace(/[^\w-]+/g, "-").toLowerCase();

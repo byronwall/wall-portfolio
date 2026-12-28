@@ -20,7 +20,7 @@ pnpm check:draw     # draws everything on every sample and on awkward inputs
 
 ## Rank and comment
 
-Press Rank on any display, then move it with − and +. Your ranking lists them with a comment box each. There is one ranking for all pictures. The local server saves it in `feedback/ranking.json`; a page with no server does not show ranking.
+Press OK or Terrible on any display, then move it inside its group with − and +. The wall shows OK first, then everything unranked, then Terrible. Your ranking lists both groups with a comment box each. There is one ranking for all pictures. The local server saves it in `feedback/ranking.json`; a page with no server does not show ranking.
 
 ## Let an agent choose the theme
 

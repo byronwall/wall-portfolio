@@ -3,7 +3,7 @@ import { size } from "./share.ts";
 import { Survey } from "./Survey.tsx";
 import type { Model } from "./analyze.ts";
 import { Ranking } from "./Ranking.tsx";
-import { bump, byRank, canRank, display, idOf, order, toggle } from "./ranking.ts";
+import { bad as terrible, bump, byRank, canRank, display, groupOf, idOf, order, place, ranks, unrank } from "./ranking.ts";
 import { slide } from "./slide.ts";
 import { Themes } from "./Themes.tsx";
 import type { Study } from "./study.ts";
@@ -30,7 +30,7 @@ export function Wall() {
   const all = createMemo((): Tile[] => STUDIES.flatMap((s) => [{ key: s.id, study: s, name: s.name, group: s.group }, ...(s.wears ?? []).slice(0, 2).map((t) => ({ key: `${s.id}-${t}`, study: s, tex: t, name: `${s.name}, ${texture(t)!.name.toLowerCase()}`, group: s.group }))]));
   // A finished version you ranked joins the wall, even when it is not one of the first two.
   const made = new Map<string, Tile>(), extra = (id: string) => { const d = display(id); if (!d || all().some((t) => t.key === id)) return []; if (!made.has(id)) made.set(id, { key: id, study: d.study, tex: d.tex, name: d.name, group: d.study.group }); return [made.get(id)!]; };
-  const tiles = createMemo(() => byRank([...all(), ...order().flatMap(extra)], (t) => t.key).filter((t) => group() === "All" || t.group === group()));
+  const tiles = createMemo(() => byRank([...all(), ...[...order(), ...terrible()].flatMap(extra)], (t) => t.key).filter((t) => group() === "All" || t.group === group()));
   const groups = createMemo(() => { const m = new Map<string, number>([["All", STUDIES.length]]); STUDIES.forEach((t) => m.set(t.group, (m.get(t.group) ?? 0) + 1)); return [...m]; });
   createEffect(on(view, () => setGroup("All")));
   createEffect(on([cur, pair], () => { dropWall(); setLines({}); }));
@@ -41,7 +41,7 @@ export function Wall() {
         <div class="lead"><For each={lead()}>{(f) => <button onClick={() => open(f.s)}><b classList={{ wait: !f.l }}>{f.l ?? "\u00a0"}</b><span>{f.s.name}</span></button>}</For></div>
       </Show>
       <nav>
-        <div class="tabs"><button classList={{ on: view() === "studies" }} onClick={() => setView("studies")}>Studies <em>{STUDIES.length}</em></button><button classList={{ on: view() === "themes" }} onClick={() => setView("themes")}>Themes <em>{THEMES.length}</em></button><button classList={{ on: view() === "textures" }} onClick={() => setView("textures")}>Textures <em>{TEXTURES.length}</em></button><Show when={canRank()}><button classList={{ on: view() === "ranking" }} onClick={() => setView("ranking")}>Your ranking <em>{order().length}</em></button></Show></div>
+        <div class="tabs"><button classList={{ on: view() === "studies" }} onClick={() => setView("studies")}>Studies <em>{STUDIES.length}</em></button><button classList={{ on: view() === "themes" }} onClick={() => setView("themes")}>Themes <em>{THEMES.length}</em></button><button classList={{ on: view() === "textures" }} onClick={() => setView("textures")}>Textures <em>{TEXTURES.length}</em></button><Show when={canRank()}><button classList={{ on: view() === "ranking" }} onClick={() => setView("ranking")}>Your ranking <em>{order().length + terrible().length}</em></button></Show></div>
         <div class="groups"><For each={view() === "studies" ? groups() : []}>{([g, n]) => <button classList={{ on: group() === g }} onClick={() => setGroup(g)}>{g} <em>{n}</em></button>}</For></div>
       </nav>
       <Show when={view() === "studies"} fallback={view() === "themes" ? <Themes w={w()} /> : view() === "ranking" ? <Ranking /> : <Survey />}><Grid tiles={tiles()} w={w()} want={w() < 700 ? 210 : 290} lines={lines()} say={(k, l) => setLines((o) => ({ ...o, [k]: l }))} /></Show>
@@ -73,10 +73,10 @@ export function Card(p: { t: Tile; x: number; y: number; w: number; h: number; l
     </button><Show when={canRank() && !p.t.picks}><RankButton id={idOf(p.t.study.id, p.t.tex)} /></Show></div>);
 }
 
-/** Adds a display to the end of the one ranking. Once it has a place: minus is worse, plus is better, and the number takes it out. */
+/** Sorts a display into OK or Terrible. Once it has a place: minus is worse, plus is better, and the middle takes it out. */
 export function RankButton(p: { id: string }) {
-  const n = () => order().indexOf(p.id) + 1;
-  return <div class="rank" classList={{ on: n() > 0 }}><Show when={n()} fallback={<button class="add" title="Add to your ranking" onClick={() => toggle(p.id)}>Rank</button>}>
-    <button aria-label="One place down" title="One place down" disabled={n() === order().length} onClick={() => bump(p.id, false)}>−</button><button class="n" aria-label={`Ranked ${n()}. Take it out`} title="Take out of your ranking" onClick={() => toggle(p.id)}>#{n()}</button><button aria-label="One place up" title="One place up" disabled={n() === 1} onClick={() => bump(p.id, true)}>+</button>
+  const g = () => groupOf(p.id), l = () => (g() ? ranks()[g()!] : []), n = () => l().indexOf(p.id) + 1;
+  return <div class="rank" classList={{ on: g() === "order", awful: g() === "bad" }}><Show when={g()} fallback={<><button class="vote" title="Add to the end of OK" onClick={() => place(p.id, "order")}>OK</button><button class="vote" title="Send to the very end" onClick={() => place(p.id, "bad")}>Terrible</button></>}>
+    <button aria-label="One place down" title="One place down" disabled={n() === l().length} onClick={() => bump(p.id, false)}>−</button><button class="n" aria-label={`${g() === "bad" ? "Terrible" : "OK"}, number ${n()}. Take it out`} title="Take out of your ranking" onClick={() => unrank(p.id)}>{g() === "bad" ? "Terrible " : "#"}{n()}</button><button aria-label="One place up" title="One place up" disabled={n() === 1} onClick={() => bump(p.id, true)}>+</button>
   </Show></div>;
 }
