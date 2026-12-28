@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from
 import { bump, comment, display, done, groupOf, idOf, notes, place, ranks, saved, unrank, type Group } from "./ranking.ts";
 import { slide } from "./slide.ts";
 import { size } from "./share.ts";
-import { ask, cur, idsFor, model, open, pair, STUDIES } from "./state.ts";
+import { ask, cur, idsFor, model, open, group, STUDIES } from "./state.ts";
 
 const every = [...STUDIES.map((s) => idOf(s.id)), ...STUDIES.flatMap((s) => (s.wears ?? []).map((t) => idOf(s.id, t)))];
 /** One order for all pictures. The thumbnails follow the open picture; the ranking does not. */
@@ -47,7 +47,7 @@ export function Note(p: { id: string }) {
 }
 function Thumb(p: { id: string }) {
   let cv!: HTMLCanvasElement; const d = display(p.id)!;
-  createEffect(on([cur, pair], () => {
+  createEffect(on([cur, group], () => {
     if (!cur()) return; let live = true, go = false; onCleanup(() => { live = false; io.disconnect(); });
     const io = new IntersectionObserver((e) => { if (!e[0].isIntersecting || go) return; go = true; const z = size(d.study, model()!), k = Math.min(0.5, Math.max(400 / z.w, 260 / z.h)); void ask({ study: d.study.id, ids: idsFor(d.study), turn: 0, scale: k, tex: d.tex }, true).then((o) => { const b = o.bmp!; if (live) { cv.width = 400; cv.height = 260; const q = Math.max(400 / b.width, 260 / b.height); cv.getContext("2d")!.drawImage(b, (400 - b.width * q) / 2, (260 - b.height * q) * 0.4, b.width * q, b.height * q); } b.close(); }, () => {}); }, { rootMargin: "500px" }); io.observe(cv);
   }));

@@ -9,7 +9,7 @@ import type { Layout } from "./studies/survey.ts";
 import type { Brief } from "./brief.ts";
 import { BLOG, count } from "./blog.ts";
 import { packBrief, unpackBrief } from "./agent.ts";
-import type { Study } from "./study.ts";
+import { picture, type Study } from "./study.ts";
 
 export type Item = { id: number; name: string; src: string; own: boolean; thumb?: string; model?: Model };
 const files = import.meta.glob<string>("../public/samples/*.jpg", { eager: true, query: "?url", import: "default" });
@@ -19,12 +19,26 @@ let next = 1;
 const samples = Object.entries(files).map(([p, src]): Item => ({ id: next++, name: p.split("/").pop()!.replace(".jpg", ""), src, thumb: thumbs[p.replace("samples", "thumbs")], own: false })).sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
 
 const q = new URLSearchParams(location.search), shared = q.get("c") ? decode(q.get("c")!) : undefined;
-export const [items, setItems] = createSignal<Item[]>([...(shared ? [{ id: next++, name: "Shared palette", src: "", own: true, model: shared }] : []), ...samples]);
+/** A link holds a color map, not a picture, so its thumbnail is that map. */
+function asUrl(m: Model) { const p = picture(m), c = document.createElement("canvas"); c.width = p.width; c.height = p.height; c.getContext("2d")!.drawImage(p as CanvasImageSource, 0, 0); return c.toDataURL(); }
+export const [items, setItems] = createSignal<Item[]>([...(shared ? [{ id: next++, name: "From a link", src: asUrl(shared), own: true, model: shared }] : []), ...samples]);
 export const [cur, setCur] = createSignal<Item>();
-export const [pair, setPair] = createSignal<number[]>([]); // others used by the studies that take several images
+const [chosen, setChosen] = createSignal<number[]>();
+export const MOST = 9;
+/** The pictures used by a study that takes several: the ones you chose, else your own, else the first samples. */
+export const group = createMemo(() => { const l = items(), own = l.filter((i) => i.own), c = chosen()?.filter((id) => l.some((i) => i.id === id)); return c ?? (own.length > 1 ? own.slice(0, MOST) : [...own, ...l.filter((i) => !i.own)].slice(0, 6)).map((i) => i.id); });
+/** Puts a picture in or takes it out. One always stays. */
+export const toggle = (it: Item) => { const g = group(); if (!g.includes(it.id)) return g.length < MOST ? setChosen([...g, it.id]) : say(`${MOST} pictures is the most this study takes.`); if (g.length > 1) setChosen(g.filter((id) => id !== it.id)); };
+export const [night, setNight] = createSignal(false);
+export const [shut, setShut] = createSignal(false);
+export const [big, setBig] = createSignal<"S" | "M" | "L">("M");
 export const [view, setView] = createSignal<"studies" | "themes" | "textures" | "ranking">("studies");
 export const [note, setNote] = createSignal("");
-export const [stage, setStage] = createSignal<{ study: Study; turn: number; tex?: string; grain: number; picks?: string[]; layout?: Layout; kind?: string }>();
+type Tune = { turn: number; tex?: string; grain: number; set?: Record<string, string> };
+export const [stage, setStage] = createSignal<{ study: Study; picks?: string[]; layout?: Layout } & Tune>();
+/** What you changed on each study. It stays when you go back to the wall or change the picture. */
+export const [kept, setKept] = createSignal<Record<string, Tune>>({});
+export const tune = (p: Partial<Tune>) => { const s = stage()!, { study, picks, layout, ...t } = { ...s, ...p }; batch(() => { setStage({ ...s, ...p }); setKept({ ...kept(), [study.id]: t }); }); };
 export const [picks, setPicks] = createSignal<string[]>([]);
 export const [layout, setLayout] = createSignal<Layout>("strips");
 let timer = 0;
@@ -41,15 +55,12 @@ async function load(it: Item, src: Blob | string = it.src) {
 }
 let want = 0;
 export async function choose(it: Item) {
-  const n = ++want; dropWall();
-  const list = items(), own = list.filter((i) => i.own && i !== it), rest = own.length ? own : [list[(list.indexOf(it) + 1) % list.length]];
-  await Promise.all([load(it), ...rest.slice(0, 9).map((i) => load(i))]);
-  if (n === want) batch(() => { setPair(rest.slice(0, 9).map((i) => i.id)); setCur(it); });
+  const n = ++want; dropWall(); await load(it); if (n === want) setCur(it);
 }
 export async function add(list: Iterable<File>) {
   const ok: Item[] = [], bad: string[] = [];
   for (const f of list) { const it: Item = { id: next++, name: f.name.replace(/\.\w+$/, "") || "image", src: "", own: true }; try { await load(it, f); it.src = URL.createObjectURL(f); ok.push(it); } catch { bad.push(f.name); } }
-  if (ok.length) { count("color_study_add"); setItems([...ok, ...items()]); await choose(ok[0]); }
+  if (ok.length) { count("color_study_add"); setChosen(); setItems([...ok, ...items()]); await choose(ok[0]); }
   if (bad.length) say(`Can't read ${bad.join(", ")}. Use a JPEG, PNG, WebP or GIF.`);
 }
 export function drop(it: Item) { const l = items().filter((i) => i !== it); setItems(l); if (cur() === it) void choose(l[0]); }
@@ -59,12 +70,12 @@ const written = import.meta.glob<Brief>("./briefs/*.json", { eager: true, import
 const [briefs, setBriefs] = createSignal<Record<number, Brief>>(Object.fromEntries(samples.flatMap((s) => { const b = written[`./briefs/${s.name}.json`]; return b ? [[s.id, b]] : []; })));
 export const brief = () => (cur() ? briefs()[cur()!.id] : undefined);
 export const setBrief = (b: Brief) => cur() && setBriefs({ ...briefs(), [cur()!.id]: b });
-export const ask = (a: Parameters<typeof send>[0], wall?: boolean) => send(studyBy(a.study)?.theme ? { ...a, brief: briefs()[a.ids[0]] } : a, wall);
+export const ask = async (a: Parameters<typeof send>[0], wall?: boolean) => { if (a.ids.length > 1) await Promise.all(items().filter((i) => a.ids.includes(i.id)).map((i) => load(i))); return send(studyBy(a.study)?.theme ? { ...a, brief: briefs()[a.ids[0]] } : a, wall); };
 export const model = () => cur()?.model;
-export const idsFor = (s: Study) => (cur() ? [cur()!.id, ...(s.many ? pair() : [])] : []);
+export const idsFor = (s: Study) => (s.many ? group() : cur() ? [cur()!.id] : []);
 const HOME = "/tools/color-studies";
-export const open = (study: Study, t?: string, turn = 0) => setStage({ study, turn, tex: t, grain: 1, ...(study.dims ? { picks: picks().length ? picks() : undefined, layout: layout() } : {}) });
-export const link = createMemo(() => { const m = model(), s = stage(); if (!m) return ""; const p = new URLSearchParams({ c: encode(m) }); if (s) { p.set("s", s.study.id); if (s.turn) p.set("r", String(s.turn)); if (s.tex) p.set("t", s.tex); if (s.picks) p.set("x", s.picks.join(".")); if (s.layout) p.set("l", s.layout); if (s.kind) p.set("k", s.kind); const b = brief(); if (s.study.theme && b) p.set("b", packBrief(b)); } return `${location.origin}${BLOG ? HOME : "/s"}?${p}`; });
+export const open = (study: Study, t?: string, turn = 0) => setStage({ study, turn, grain: 1, ...(kept()[study.id] as Tune | undefined ?? {}), ...(t ? { tex: t } : {}), ...(study.dims ? { picks: picks().length ? picks() : undefined, layout: layout() } : {}) });
+export const link = createMemo(() => { const m = model(), s = stage(); if (!m) return ""; const p = new URLSearchParams({ c: encode(m) }); if (s) { p.set("s", s.study.id); if (s.turn) p.set("r", String(s.turn)); if (s.tex) p.set("t", s.tex); if (s.picks) p.set("x", s.picks.join(".")); if (s.layout) p.set("l", s.layout); if (s.set) p.set("k", Object.entries(s.set).map((e) => e.join(".")).join("_")); const b = brief(); if (s.study.theme && b) p.set("b", packBrief(b)); } return `${location.origin}${BLOG ? HOME : "/s"}?${p}`; });
 export const canLink = /^https?:/.test(location.protocol) && !document.documentElement.hasAttribute("data-artifact") && self === top;
 export { STUDIES };
-void choose(items()[0]).then(() => { const b = unpackBrief(q.get("b")); if (shared && b) setBrief(b); const s = studyBy(q.get("s")); const x = q.get("x")?.split(".").filter((t) => texture(t)).slice(0, 5), l = LAYOUTS.find(([l]) => l === q.get("l")); if (x?.length) setPicks(x); if (l) setLayout(l[0]); if (shared && s) { open(s, q.get("t") ?? undefined, +(q.get("r") ?? 0) || 0); const k = q.get("k"); if (s.kinds?.some(([id]) => id === k)) setStage({ ...stage()!, kind: k! }); } });
+void choose(items()[0]).then(() => { const b = unpackBrief(q.get("b")); if (shared && b) setBrief(b); const s = studyBy(q.get("s")); const x = q.get("x")?.split(".").filter((t) => texture(t)).slice(0, 5), l = LAYOUTS.find(([l]) => l === q.get("l")); if (x?.length) setPicks(x); if (l) setLayout(l[0]); if (shared && s) { open(s, q.get("t") ?? undefined, +(q.get("r") ?? 0) || 0); const set = Object.fromEntries((q.get("k") ?? "").split("_").map((e) => e.split(".")).filter(([a, b]) => s.opts?.some((o) => o.id === a && o.items.some(([v]) => v === b)))); if (Object.keys(set).length) tune({ set }); } });

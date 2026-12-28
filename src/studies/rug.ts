@@ -1,7 +1,7 @@
 import type { Model } from "../analyze.ts";
 import { css, dist, shade } from "../color.ts";
 import { between, noise } from "../kit.ts";
-import { cap, CARD, fill, foot, ground, label, nm, type Study } from "../study.ts";
+import { cap, CARD, chose, fill, foot, ground, label, nm, type Study } from "../study.ts";
 
 const X = 108, Y = 135;
 export const RUGS: [string, string][] = [["auto", "Auto"], ["kilim", "Stripes"], ["medallion", "Medallion"], ["diamonds", "Diamonds"], ["patch", "Tiles"], ["mirror", "Mirrored"]];
@@ -45,10 +45,10 @@ const RUN: ((s: number, t: number, k: number) => number)[] = [
   (s, t, k) => { const P = k * 2, q = mod(s, P) / P; return t < 0.26 || (q < 0.18 && t < 0.8) || (t > 0.54 && t < 0.8 && q < 0.6) || (q > 0.42 && q < 0.6 && t > 0.34) ? 1 : 0; }, // key
 ];
 export const rug: Study = {
-  id: "rug", name: "Rug", group: "Made things", ...CARD, kinds: RUGS,
+  id: "rug", name: "Rug", group: "Made things", ...CARD, opts: [{ id: "pattern", name: "Pattern", items: RUGS }],
   says: "Auto picks the pattern that suits the picture. Every part takes its colors from its own place.",
-  draw(c, m, { w, h, r, kind }) {
-    const u = w / 1080, g = ground(m, 0.9, 0.014), K = new Uint8Array(X * Y), type = !kind || kind === "auto" ? suits(m) : kind; fill(c, g, w, h);
+  draw(c, m, o) {
+    const { w, h, r } = o, kind = chose(o, "pattern", "auto"), u = w / 1080, g = ground(m, 0.9, 0.014), K = new Uint8Array(X * Y), type = kind === "auto" ? suits(m) : kind; fill(c, g, w, h);
     const deep = [here(m, 0, 0, 1, 0.12), here(m, 0, 0.88, 1, 1), here(m, 0, 0, 0.12, 1), here(m, 0.88, 0, 1, 1)], rim = three(m, m.pal.map((s) => deep.filter((d) => d[0] === s.i).length * 3 + deep.filter((d) => d[1] === s.i).length + s.share)), whole = three(m, m.pal.map((s) => s.share)), turn = m.seed % RUN.length;
     // Every rug has a plain edge, one patterned border and a thin guard; its colors come from the edge of the picture.
     const B = type === "medallion" ? 21 : type === "kilim" ? 8 : 15, put = (x: number, y: number, v: number) => { K[y * X + x] = v; }, cx = (X - 1) / 2, cy = (Y - 1) / 2;

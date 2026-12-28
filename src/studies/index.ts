@@ -13,10 +13,12 @@ import * as more from "./more.ts";
 import * as themes from "./themes.ts";
 const all = [...Object.values(breakdown), ...Object.values(apart), ...Object.values(evidence), ...Object.values(places), ...Object.values(eye), ...Object.values(themes), ...Object.values(more), rug, job, survey].filter((v): v is Study => typeof v === "object" && "draw" in v);
 // Strongest first; anything not named here follows.
-const ORDER = "shadesin stack fan comb tracks kit pass race rug job handshakes orbits terrain onehue deal palette blot survey signs reefwall islands matter oneplant contact pair loud cores same lamps weave across meadow plate sea jar roots metro takeaway press houses blur zoom tubes pots stare front flags floor one guess memory domino common".split(" ");
+const ORDER = "spill shadesin scales stack fan comb tracks kit pass race rug job handshakes orbits terrain onehue deal palette blot survey signs reefwall islands matter oneplant contact pair loud cores same lamps weave across meadow plate sea jar roots metro takeaway press houses blur zoom tubes pots stare front flags floor one guess memory domino common".split(" ");
 const rank = (s: Study) => (ORDER.indexOf(s.id) + 100) % 100;
-/** The blog version leaves out everything ranked Terrible. */
-const kept = (s: Study): Study[] => { if (!BLOG) return [s]; if (lineup.bad.includes(s.id)) return []; return [s.wears ? { ...s, wears: s.wears.filter((t) => lineup.order.includes(`${s.id}-${t}`)) } : s]; };
+/** Not Terrible, but Byron found no use for it in the 28 December review. */
+const RETIRED = ["one"];
+/** The blog version leaves out these and everything ranked Terrible. */
+const kept = (s: Study): Study[] => { if (!BLOG) return [s]; if (lineup.bad.includes(s.id) || RETIRED.includes(s.id)) return []; return [s.wears ? { ...s, wears: s.wears.filter((t) => !lineup.bad.includes(`${s.id}-${t}`)) } : s]; };
 export const STUDIES: Study[] = all.sort((a, b) => rank(a) - rank(b)).flatMap(kept);
 /** The image itself, so a texture can go straight on it. */
 export const PICTURE: Study = { id: "picture", name: "The picture", says: "Your picture, made of something else.", group: "Paint", w: 1080, h: 1080, fit: true, draw(c, m, { w, h }) { c.imageSmoothingEnabled = true; c.drawImage(picture(m) as CanvasImageSource, 0, 0, w, h); return m.name === "shared palette" ? "The colors of a picture, and where they sat." : "Your picture, made of something else."; } };

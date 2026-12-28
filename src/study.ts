@@ -6,7 +6,11 @@ import type { Ctx } from "./paint.ts";
 
 export type Opts = { w: number; h: number; r: Rng; seed: number; all: Model[]; guess?: Lab[]; look?: Look } & Pick5;
 /** The texture survey's own choices. */
-export type Pick5 = { picks?: string[]; layout?: "strips" | "bands" | "chart" | "blots" | "patch"; grain?: number; kind?: string };
+export type Pick5 = { picks?: string[]; layout?: "strips" | "bands" | "chart" | "blots" | "patch"; grain?: number; set?: Record<string, string>; night?: boolean };
+/** One choice a study offers. The first item is the default. */
+export type Opt = { id: string; name: string; items: [string, string][] };
+/** What was chosen, or the default. */
+export const chose = (o: Pick5, id: string, or: string) => o.set?.[id] ?? or;
 export type Study = {
   dims?: (m: Model, o: Pick5) => { w: number; h: number };
   id: string; name: string;
@@ -14,10 +18,13 @@ export type Study = {
   group: "Paint" | "Evidence" | "Places" | "Made things" | "Your eye" | "Together" | "Use" | "Themes";
   theme?: string; // drawn to a brief; its drawing gets a `look`
   w: number; h: number; // one frame, in export pixels
-  strips?: (m: Model) => number; // a rail of this many tall strips, drawn as one wide picture
+  strips?: (m: Model, o: Pick5) => number; // a rail of this many tall strips, drawn as one wide picture
   fit?: boolean; // takes the shape of the image
   wears?: string[]; // textures that make this study better, offered as finished versions
-  kinds?: [string, string][]; // other ways to draw the same study, the default first
+  opts?: Opt[]; // choices the person can make
+  own?: boolean; // already lists its colors with hex codes, so it gets no color row below
+  still?: boolean; // the same every time, so there is nothing to draw again
+  dark?: boolean; // also works on a dark ground
   many?: boolean; // needs two or more images
   draw: (c: Ctx, m: Model, o: Opts) => string | void; // returns a one-line finding, for the caption and post text
 };
@@ -69,8 +76,12 @@ export function inside(m: Model, x: number, y: number, w: number, h: number) {
   return { x: x + (w - W) / 2, y: y + (h - H) / 2, w: W, h: H };
 }
 
+let night = false;
+/** Turns light grounds dark until the next call. */
+export const setNight = (v: boolean) => { night = v; };
 /** The ground is mixed from the image: its average hue, nearly neutral. */
 export function ground(m: Model, L = 0.955, C = 0.012): RGB {
+  if (night && L > 0.8) { L = 0.2 + (0.965 - L) * 0.6; C *= 1.6; }
   let a = 0, b = 0;
   for (const s of m.pal) { a += s.lab[1] * s.share; b += s.lab[2] * s.share; }
   return toRgb(lch(L, Math.min(C, Math.hypot(a, b)), (Math.atan2(b, a) * 180) / Math.PI));

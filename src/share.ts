@@ -3,7 +3,7 @@ import { look, type Brief, type Look } from "./brief.ts";
 import { css, dist, inkOn, toLab, type RGB } from "./color.ts";
 import { rng } from "./kit.ts";
 import type { Ctx } from "./paint.ts";
-import { canvas, ctxOf, fill, FONT, ground, inside, pct, picture, text, wordsLast, type Pick5, type Study } from "./study.ts";
+import { canvas, ctxOf, fill, FONT, ground, inside, pct, picture, setNight, text, wordsLast, type Pick5, type Study } from "./study.ts";
 import { applyTexture, texture } from "./textures.ts";
 
 const SIDE = 40;
@@ -38,14 +38,15 @@ export function decode(s: string): Model | undefined {
 }
 
 export type Job = { study: Study; m: Model; all: Model[]; turn: number; scale: number; guess?: [number, number, number][]; tex?: string; brief?: Partial<Brief> } & Pick5;
-export const size = (s: Study, m: Model, o: Pick5 = {}) => { if (s.dims) return s.dims(m, o); const k = Math.min(1080 / m.w, 1350 / m.h); return s.fit ? { w: m.w * k, h: m.h * k } : { w: s.w * (s.strips?.(m) ?? 1), h: s.h }; };
+export const size = (s: Study, m: Model, o: Pick5 = {}) => { if (s.dims) return s.dims(m, o); const k = Math.min(1080 / m.w, 1350 / m.h); return s.fit ? { w: m.w * k, h: m.h * k } : { w: s.w * (s.strips?.(m, o) ?? 1), h: s.h }; };
 /** How many tall strips a study can be cut into, or 0. */
-export const stripsOf = (s: Study, m: Model, o: Pick5 = {}) => (s.dims ? ((o.layout ?? "strips") !== "bands" && o.layout !== "chart" && o.layout !== "patch" ? Math.round(s.dims(m, o).w / 372) : 0) : s.strips?.(m) ?? 0);
+export const stripsOf = (s: Study, m: Model, o: Pick5 = {}) => (s.dims ? ((o.layout ?? "strips") !== "bands" && o.layout !== "chart" && o.layout !== "patch" ? Math.round(s.dims(m, o).w / 372) : 0) : s.strips?.(m, o) ?? 0);
 /** Draws one study. The same call serves the wall, the stage, exports and the link preview. */
-export function render({ study, m, all, turn, scale, guess, tex, grain, picks, layout, kind, brief }: Job) {
+export function render({ study, m, all, turn, scale, guess, tex, grain, picks, layout, set, night, brief }: Job) {
+  setNight(!!night && !!study.dark);
   let seen: Look | undefined; if (study.theme) { const l = look(m, brief, study.theme); m = l.m; seen = l.look; turn += brief?.seed ?? 0; }
-  const z = size(study, m, { picks, layout }), w = Math.round(z.w * scale), h = Math.round(z.h * scale), cv = canvas(w, h), seed = m.seed + turn * 7919;
-  let line = ""; const draw = () => { line = study.draw(ctxOf(cv), m, { w, h, r: rng(seed), seed, all, guess, picks, layout, kind, grain, look: seen }) || study.says; }, t = texture(tex);
+  const z = size(study, m, { picks, layout, set }), w = Math.round(z.w * scale), h = Math.round(z.h * scale), cv = canvas(w, h), seed = m.seed + turn * 7919;
+  let line = ""; const draw = () => { line = study.draw(ctxOf(cv), m, { w, h, r: rng(seed), seed, all, guess, picks, layout, set, grain, look: seen }) || study.says; }, t = texture(tex);
   if (t) wordsLast(draw, () => applyTexture(cv, m, t, scale, grain)); else draw();
   return { cv, line };
 }
@@ -56,13 +57,14 @@ export function beside(m: Model, art: ReturnType<typeof canvas>) {
   const b = inside(m, pad, pad, W - pad * 1.4, H - 2 * pad); c.imageSmoothingQuality = "high"; c.drawImage(picture(m) as CanvasImageSource, b.x, b.y, b.w, b.h); c.drawImage(art as CanvasImageSource, W, 0); return cv;
 }
 const unit = (w: number, h: number) => Math.min(w / 1080, (1.45 * h) / 1350);
-/** How much taller a picture gets with its color footer. */
-export const footerOf = (w: number, h: number) => Math.round(196 * unit(w, h));
-/** The same footer under every shared picture: the largest colors with their hex codes, and the credit. */
-export function withColors(m: Model, art: ReturnType<typeof canvas>, credit?: string) {
-  const w = art.width, h = art.height, u = unit(w, h), cv = canvas(w, h + footerOf(w, h)), c = ctxOf(cv), a = ctxOf(art), at = (x: number, y: number) => { const d = a.getImageData(Math.round(x), Math.round(y), 1, 1).data; return [d[0], d[1], d[2]] as RGB; };
+/** How much taller a picture gets with its color row and credit. */
+export const footerOf = (w: number, h: number, list = true, credit = true) => Math.round((list ? 196 : credit ? 52 : 0) * unit(w, h));
+/** The same footer under every shared picture: every color with its hex code, and the credit. A study that lists its own colors gets only the credit. */
+export function withColors(m: Model, art: ReturnType<typeof canvas>, credit?: string, list = true) {
+  if (!list && !credit) return art;
+  const w = art.width, h = art.height, u = unit(w, h), cv = canvas(w, h + footerOf(w, h, list, !!credit)), c = ctxOf(cv), a = ctxOf(art), at = (x: number, y: number) => { const d = a.getImageData(Math.round(x), Math.round(y), 1, 1).data; return [d[0], d[1], d[2]] as RGB; };
   // A plain ground runs on into the footer. A picture that fills its frame gets a ground of its own.
-  const low = [0.01, 0.3, 0.6, 0.99].map((x) => at(x * (w - 1), h - 3)), g = low.every((q) => dist(toLab(...q), toLab(...low[0])) < 0.03) ? low[0] : ground(m, 0.965, 0.006), ink = inkOn(g), P = m.pal.slice(0, 8), M = 48 * u, gp = 8 * u, cw = (w - 2 * M + gp) / Math.max(P.length, 6);
+  const low = [0.01, 0.3, 0.6, 0.99].map((x) => at(x * (w - 1), h - 3)), g = low.every((q) => dist(toLab(...q), toLab(...low[0])) < 0.03) ? low[0] : ground(m, 0.965, 0.006), ink = inkOn(g), P = list ? m.pal : [], M = 48 * u, gp = 8 * u, cw = (w - 2 * M + gp) / Math.max(P.length, 6);
   fill(c, g, w, cv.height); c.drawImage(art as CanvasImageSource, 0, 0);
   P.forEach((s, i) => { const x = M + i * cw, y = h + 18 * u; c.fillStyle = css(s.rgb); c.fillRect(x, y, cw - gp, 72 * u); if (dist(s.lab, toLab(...g)) < 0.06) { c.strokeStyle = css(ink, 0.25); c.lineWidth = 1.5 * u; c.strokeRect(x, y, cw - gp, 72 * u); } text(c, s.hex, x, y + 100 * u, 23 * u, ink, { bold: true, max: cw - gp }); text(c, pct(s.share), x, y + 124 * u, 17 * u, ink, { a: 0.65 }); });
   if (credit) text(c, credit, w - M, cv.height - 16 * u, 16 * u, ink, { a: 0.6, align: "right" });
