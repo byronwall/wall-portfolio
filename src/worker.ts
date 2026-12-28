@@ -2,11 +2,12 @@ import type { Model } from "./analyze.ts";
 import { render, shareCard, stripsOf } from "./share.ts";
 import { canvas, ctxOf, type Pick5 } from "./study.ts";
 import { studyBy } from "./studies/index.ts";
+import type { Brief } from "./brief.ts";
 import { texture } from "./textures.ts";
-export type Ask = Pick5 & { tex?: string; n: number; study: string; ids: number[]; turn: number; scale: number; guess?: [number, number, number][]; as?: "png" | "card" | "strips" };
+export type Ask = Pick5 & { brief?: Partial<Brief>; tex?: string; n: number; study: string; ids: number[]; turn: number; scale: number; guess?: [number, number, number][]; as?: "png" | "card" | "strips" };
 const ms = new Map<number, Model>(); let fonts: Promise<unknown> = Promise.resolve();
 export async function answer(a: Ask, get: (id: number) => Model) {
-  const all = a.ids.map(get), study = studyBy(a.study)!, r = render({ study, m: all[0], all, turn: a.turn, scale: a.scale, guess: a.guess, tex: a.tex, grain: a.grain, picks: a.picks, layout: a.layout });
+  const all = a.ids.map(get), study = studyBy(a.study)!, r = render({ study, m: all[0], all, turn: a.turn, scale: a.scale, guess: a.guess, tex: a.tex, grain: a.grain, picks: a.picks, layout: a.layout, brief: a.brief });
   let cv = r.cv as OffscreenCanvas; const blobs: Blob[] = [];
   if (a.as === "card") { const c = canvas(1200, 630); shareCard(ctxOf(c), all[0], r, study.id === "picture" ? texture(a.tex)?.name ?? study.name : study.name); cv = c as OffscreenCanvas; }
   if (a.as === "strips") { const n = stripsOf(study, all[0], a); for (let i = 0; i < n; i++) { const sw = cv.width / n, c = canvas(sw, cv.height); ctxOf(c).drawImage(cv, -i * sw, 0); blobs.push(await (c as OffscreenCanvas).convertToBlob({ type: "image/png" })); } }

@@ -1,0 +1,23 @@
+{
+  "image": "logo.jpg",
+  "theme": "minimal",
+  "why": "Two colors and two shapes. Anything added would be invented.",
+  "goal": "amount",
+  "keep": [
+    {
+      "at": [
+        0.5,
+        0.5
+      ],
+      "what": "center dot"
+    }
+  ],
+  "horizon": "none",
+  "light": "flat",
+  "time": "day",
+  "studies": [
+    "pair",
+    "across",
+    "one"
+  ]
+}

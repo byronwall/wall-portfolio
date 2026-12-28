@@ -1,0 +1,32 @@
+{
+  "image": "reef.jpg",
+  "theme": "underwater",
+  "why": "Coral under open water, where nearly every bright color is pressed against several others.",
+  "goal": "touch",
+  "keep": [
+    {
+      "at": [
+        0.36,
+        0.68
+      ],
+      "what": "dark hollows",
+      "all": true
+    },
+    {
+      "at": [
+        0.86,
+        0.73
+      ],
+      "what": "pink coral",
+      "all": true
+    }
+  ],
+  "horizon": 0.45,
+  "light": "top",
+  "time": "day",
+  "studies": [
+    "reefwall",
+    "sea",
+    "islands"
+  ]
+}

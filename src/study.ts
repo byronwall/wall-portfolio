@@ -1,16 +1,18 @@
 import { clamp, css, inkOn, lch, shade, toRgb, type Lab, type RGB } from "./color.ts";
 import type { Model, Swatch } from "./analyze.ts";
+import type { Look } from "./brief.ts";
 import type { Rng } from "./kit.ts";
 import type { Ctx } from "./paint.ts";
 
-export type Opts = { w: number; h: number; r: Rng; seed: number; all: Model[]; guess?: Lab[] } & Pick5;
+export type Opts = { w: number; h: number; r: Rng; seed: number; all: Model[]; guess?: Lab[]; look?: Look } & Pick5;
 /** The texture survey's own choices. */
 export type Pick5 = { picks?: string[]; layout?: "strips" | "bands" | "chart" | "blots" | "patch"; grain?: number };
 export type Study = {
   dims?: (m: Model, o: Pick5) => { w: number; h: number };
   id: string; name: string;
   says: string; // what this shows that a swatch list cannot
-  group: "Paint" | "Evidence" | "Places" | "Made things" | "Your eye" | "Together" | "Use";
+  group: "Paint" | "Evidence" | "Places" | "Made things" | "Your eye" | "Together" | "Use" | "Themes";
+  theme?: string; // drawn to a brief; its drawing gets a `look`
   w: number; h: number; // one frame, in export pixels
   strips?: (m: Model) => number; // a rail of this many tall strips, drawn as one wide picture
   fit?: boolean; // takes the shape of the image

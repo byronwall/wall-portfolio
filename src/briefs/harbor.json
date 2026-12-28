@@ -1,0 +1,37 @@
+{
+  "image": "harbor.jpg",
+  "theme": "space",
+  "why": "One small hot sun over a lot of cool blue. The story is how far apart they are.",
+  "goal": "place",
+  "keep": [
+    {
+      "at": [
+        0.66,
+        0.45
+      ],
+      "what": "setting sun"
+    },
+    {
+      "at": [
+        0.21,
+        0.68
+      ],
+      "what": "red boat"
+    },
+    {
+      "at": [
+        0.82,
+        0.58
+      ],
+      "what": "teal boat"
+    }
+  ],
+  "horizon": 0.56,
+  "light": "behind",
+  "time": "night",
+  "studies": [
+    "orbits",
+    "roots",
+    "plate"
+  ]
+}

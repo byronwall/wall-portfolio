@@ -1,0 +1,39 @@
+{
+  "image": "night.jpg",
+  "theme": "city",
+  "why": "Neon signs over a wet street. Small bright colors do all the work in a dark picture.",
+  "goal": "loud",
+  "keep": [
+    {
+      "at": [
+        0.315,
+        0.66
+      ],
+      "what": "pink sign",
+      "all": true
+    },
+    {
+      "at": [
+        0.5,
+        0.66
+      ],
+      "what": "orange sign"
+    }
+  ],
+  "horizon": 0.75,
+  "light": "inside",
+  "time": "night",
+  "air": "rain",
+  "studies": [
+    "signs",
+    "houses",
+    "metro"
+  ],
+  "texture": [
+    "led",
+    "tube",
+    "halftone",
+    "ribbed",
+    "riso"
+  ]
+}
