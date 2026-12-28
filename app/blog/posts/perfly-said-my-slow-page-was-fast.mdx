@@ -1,0 +1,82 @@
+---
+title: perfly said my slow page was fast
+publishedAt: 2026-12-28
+summary: "I tested my performance tool on a page where I already knew what was slow. It timed a 650 ms click at 4 ms, because it never looked in the web workers."
+project: perfly
+type: failure
+layout: interactive
+articleHero: false
+image: "/images/posts/perfly-said-my-slow-page-was-fast/og.png"
+ogImage: "/images/posts/perfly-said-my-slow-page-was-fast/og.png"
+---
+
+My [color studies tool](/tools/color-studies) takes a picture and draws 30 different studies of its colors. ([There's a post about it](/blog/color-studies).) When you pick a new picture, it draws the whole wall again. Claude went through it this week and made the wall more than twice as fast.
+
+I also have [perfly](/projects/perfly), a tool that is supposed to tell you why something is slow. That session didn't use it. So I had another one run perfly on the version from before the fixes, write down what it said, and only then look at the answers.
+
+This should be the ideal case for it. I want to be able to say "find the problem on this web page" and have an agent go drive the page and come back with the line of code.
+
+## What it said
+
+The test loads the page, picks a picture called plum, opens the Blotting paper study and saves it. This is perfly 0.2.0:
+
+![perfly 0.2.0 on five steps in the tool. Most of the steps are thin lines near 10 ms, and one long gray bar says Blotting paper took 30 seconds](/images/posts/perfly-said-my-slow-page-was-fast/before.webp)
+
+Higher is slower, and the scale goes up by 10 each time. Picking plum shows as 3.7 ms. Without perfly that click takes about 650 ms.
+
+The gray bar at the top is opening Blotting paper. It says 30 seconds and that the reason is unknown. In the text output, the same click is 0 ms.
+
+It ran three times, and none of the three named a single function that draws a study. The first thing it told you to look at was `Style`, which is part of Chrome.
+
+## Why
+
+The tool draws in web workers, so the page doesn't freeze while it works. There are 8 of them. perfly only recorded the page itself, and the page does almost nothing. It hands out the work and waits.
+
+So the 3.7 ms was correct for the one thread it looked at. It just never said that there were 8 more.
+
+The code was fine when there was no browser. Claude also ran the same studies from a script in Node, and there perfly put the right function first in all three runs. For the whole wall it was one that made an object for every pixel in the picture and then sorted them, twice.
+
+## Fixing perfly
+
+The first fix was to follow the messages between the page and its workers. That worked for this page, but perfly was still finding out what caused what by patching browser functions one at a time. Anything it didn't patch was invisible.
+
+It turns out Chrome already keeps track of this. When you record a trace, it writes down which piece of code started which other piece, for the page and every worker. perfly now reads that. These are the same five steps on the same old version of the tool:
+
+![The new perfly on the same five steps. Four long green bars between 750 and 2,250 ms, with three worker rows below them](/images/posts/perfly-said-my-slow-page-was-fast/after.webp)
+
+| ms | Real | 0.2.0 | Now |
+| --- | --- | --- | --- |
+| Load | 786 | 164 | 958 |
+| Pick plum | 654 | 3.7 | 751 |
+| Blotting paper | 1,035 | 146 | 1,228 |
+| Save | ? | 12.6 | 2,271 |
+
+Real is without perfly, and I don't have that one for the save. Those are the middle of three runs. perfly makes the page 15 to 22% slower while it records, so use it to find the code and then time your fix without it.
+
+It also names the code now:
+
+```text
+F3  load /tools/color-studies/
+    spends 445 ms of 985 ms in
+    the function at breakdown.ts:18.
+```
+
+That's the sort. Fixing it took one drawing of those studies from about 360 to 60 ms.
+
+![Blotting paper with nine colors from a print. Each one climbs its strip and separates into several shades](/images/posts/color-studies/blotter.jpg)
+
+Blotting paper is the other big one. For every wet pixel, it worked out the same constant color again. perfly points at that loop or at something it calls in all three runs. Fixing the loop took a full-size drawing from about 1,450 to 680 ms.
+
+## What it still misses
+
+The other session found and fixed a dozen or so slow spots, and perfly didn't find any that it had missed.
+
+It nearly missed one of the best ones. Touching shapes was checking every corner against every edge over and over, and fixing that made it 5 times faster. perfly has that function at about 2% of the time, far down the list. That's accurate, because it is one study out of 30. The other session timed each study on its own, and then it was obvious.
+
+perfly also suggested some things that don't help. It said to start the longest drawings first, to save up to 169 ms. The other session had tried changing the order, and it went from 458.3 to 458.1 ms.
+
+## Not released yet
+
+The new version is on [a branch](https://github.com/byronwall/perfly/tree/claude/chrome-workers), and `npx perfly` still gives you the old one. Three bugs are left. Two of them only happen when you use the page yourself while it records. The third can put a word you typed in the name of a click.
+
+If your page uses workers, 0.2.0 will tell you it's fast. Don't believe it.
