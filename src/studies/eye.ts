@@ -1,3 +1,4 @@
+import { lanes, tracks, type Pt, type Stop } from "../transit.ts";
 import { chroma, clamp, css, dist, inkOn, lerp, mixLab, pigment, shade, toLab, toRgb, type Lab, type RGB } from "../color.ts";
 import type { Model, Swatch } from "../analyze.ts";
 import { between, noise, shuffle, smooth } from "../kit.ts";
@@ -176,27 +177,46 @@ export const matter: Study = {
   },
 };
 
+type Halt = { hub: boolean; on: { s: Swatch; wd: number; p: Pt }[] };
+/** A stop is a ring in the color of its line. Where lines meet, the widest one makes the ring and the others sit inside it. */
+function stations(c: Ctx, u: number, list: Halt[], g: RGB, edge: number) {
+  const dot = (p: Pt, r: number, col: RGB) => { c.fillStyle = css(col); c.beginPath(); c.arc(...p, r, 0, 7); c.fill(); };
+  for (const { hub, on } of list) {
+    if (!on.length) continue; const [top, ...rest] = [...on].sort((a, b) => b.wd - a.wd);
+    const pale = dist(top.s.lab, toLab(...g)) < 0.14 ? shade(top.s.rgb, edge) : g;
+    if (!hub) { if (pale !== g) dot(top.p, top.wd / 2 + 8.5 * u, pale); dot(top.p, top.wd / 2 + 5 * u, top.s.rgb); dot(top.p, top.wd / 2 - 0.5 * u, g); continue; }
+    // Long enough to cover every lane, and to hold a dot for each of the other lines.
+    let A = top.p, B = top.p, far = 0; for (const p of on) for (const q of on) { const d = Math.hypot(p.p[0] - q.p[0], p.p[1] - q.p[1]); if (d > far) { far = d; A = p.p; B = q.p; } }
+    const long = Math.max(far, (rest.length - 1) * 17 * u), [vx, vy] = far ? [(B[0] - A[0]) / far, (B[1] - A[1]) / far] : [1, 0], x = (A[0] + B[0]) / 2, y = (A[1] + B[1]) / 2, along = (t: number): Pt => [x + vx * long * t, y + vy * long * t];
+    for (const [r, col] of [[pale === g ? 24 : 23.5, pale], [20, top.s.rgb], [11.5, g]] as const) { c.strokeStyle = css(col); c.lineWidth = r * 2 * u; c.beginPath(); c.moveTo(...along(-0.5)); c.lineTo(along(0.5)[0] + 0.01, along(0.5)[1]); c.stroke(); }
+    rest.sort((a, b) => (a.p[0] - b.p[0]) * vx + (a.p[1] - b.p[1]) * vy).forEach(({ s }, i) => dot(along(rest.length > 1 ? i / (rest.length - 1) - 0.5 : 0), 7 * u, s.rgb));
+  }
+}
 export const metro: Study = {
   id: "metro", dark: true, still: true, name: "Train map", ...CARD,
-  says: "Every color is a line, thicker when there is more of it. Lines meet at a station where two colors share a long border.",
+  says: "Every color is a line, thicker when there is more of it. Where lines meet at a station, their colors touch in the picture.",
   draw(c, m, o) {
-    const { w, h } = o, u = w / 1080, g = ground(m, 0.975, 0.008), ink = inkOn(g), all = lead(m, 12), on = new Set(all.map((s) => s.i)), GX = 16, GY = 18, X = (x: number) => (110 + (x / GX) * 860) * u, Y = (y: number) => (100 + (y / GY) * 1010) * u; fill(c, g, w, h);
-    type St = { x: number; y: number; ls: Set<number> }; type Pt = [number, number]; const raw: { x: number; y: number; l: number[] }[] = [], sts: St[] = [];
+    const { w, h } = o, u = w / 1080, g = ground(m, 0.975, 0.008), edge = toLab(...g)[0] < 0.5 ? 0.22 : -0.25, all = lead(m, 12), on = new Set(all.map((s) => s.i)), GX = 16, GY = 18; fill(c, g, w, h);
+    type St = Stop; const raw: { x: number; y: number; l: number[] }[] = [], sts: St[] = [];
     // The longest borders, and for a color with none of those, its own longest. So every line meets another.
     const links = touching(m).filter((q) => on.has(q.a.i) && on.has(q.b.i)), met = links.slice(0, 10); for (const s of all) if (!met.some((q) => q.a === s || q.b === s)) { const q = links.find((q) => q.a === s || q.b === s); if (q) met.push(q); }
     for (const t of met) { let sx = 0, sy = 0, k = 0; for (let y = 1; y < m.h; y++) for (let x = 1; x < m.w; x++) { const p = m.map[y * m.w + x]; for (const q of [m.map[y * m.w + x - 1], m.map[(y - 1) * m.w + x]]) if ((p === t.a.i && q === t.b.i) || (p === t.b.i && q === t.a.i)) { sx += x; sy += y; k++; } } if (k) raw.push({ x: sx / k, y: sy / k, l: [t.a.i, t.b.i] }); }
     for (const { i } of all) m.blobs.filter((b) => b.c === i).filter((b, k) => !k || b.n > m.map.length * 0.002).slice(0, all.length > 9 && met.filter((q) => q.a.i === i || q.b.i === i).length > 1 ? 1 : 2).forEach((b) => raw.push({ x: b.x, y: b.y, l: [i] }));
-    // The map stretches to fill the page; two stations never share a place.
-    const lim = (f: (r: { x: number; y: number }) => number) => { const v = raw.map(f), a = Math.min(...v), b = Math.max(...v); return (z: number) => (b - a < 1 ? 0.5 : (z - a) / (b - a)); }, fx = lim((q) => q.x), fy = lim((q) => q.y);
-    for (const q of raw) { const gx = Math.round(fx(q.x) * GX), gy = Math.round(fy(q.y) * GY); let best: Pt | undefined, bd = 1e9; for (let y = 0; y <= GY; y++) for (let x = 0; x <= GX; x++) { const d = Math.hypot(x - gx, y - gy); if (d < bd && !sts.some((s) => Math.max(Math.abs(s.x - x), Math.abs(s.y - y)) < 2)) { bd = d; best = [x, y]; } } if (best) sts.push({ x: best[0], y: best[1], ls: new Set(q.l) }); }
+    // The map stretches to fill the page, more where it is crowded; two stations never share a place.
+    const lim = (f: (r: { x: number; y: number }) => number) => { const v = raw.map(f), a = Math.min(...v), b = Math.max(...v); return (z: number) => (b - a < 1 ? 0.5 : (0.5 * (z - a)) / (b - a) + (0.5 * v.filter((q) => q < z).length) / (v.length - 1)); }, fx = lim((q) => q.x), fy = lim((q) => q.y);
+    for (const q of raw) { const gx = Math.round(fx(q.x) * GX), gy = Math.round(fy(q.y) * GY); let best: Pt | undefined, bd = 1e9; for (const apart of [3, 2]) if (!best) for (let y = 0; y <= GY; y++) for (let x = 0; x <= GX; x++) { const d = Math.hypot(x - gx, y - gy); if (d < bd && !sts.some((s) => Math.max(Math.abs(s.x - x), Math.abs(s.y - y)) < apart)) { bd = d; best = [x, y]; } } if (best) sts.push({ x: best[0], y: best[1], ls: new Set(q.l) }); }
     // Each line takes its shortest way through all its stations.
     const len = (a: St, b: St) => Math.hypot(a.x - b.x, a.y - b.y), short = (q: St[]): St[] => { let best = q, bl = 1e9; const go = (p: St[], left: St[], l: number) => { if (l >= bl) return; if (!left.length) { bl = l; best = p; return; } for (const s of left) go([...p, s], left.filter((z) => z !== s), p.length ? l + len(p.at(-1)!, s) : 0); }; if (q.length < 9) go([], q, 0); return best; };
-    let busy = { s: m.pal[0], n: 0 }; const seg: [number, number, number][] = [], paths = all.map((s) => { const q = short(sts.filter((t) => t.ls.has(s.i)).slice(0, 8)), ch = q.filter((t) => t.ls.size > 1).length; if (ch > busy.n) busy = { s, n: ch }; return { s, q, wd: lerp(13, 26, Math.sqrt(s.share / m.pal[0].share)) * u }; }).filter((p) => p.q.length);
-    c.lineCap = c.lineJoin = "round";
-    const run = paths.map(({ q }) => { const P: { p: Pt; bend: boolean }[] = []; q.forEach((t, i) => { if (i) { const a = q[i - 1], dx = t.x - a.x, dy = t.y - a.y, d = Math.min(Math.abs(dx), Math.abs(dy)); if (d && Math.abs(dx) !== Math.abs(dy)) P.push({ bend: true, p: Math.abs(dx) > Math.abs(dy) ? [X(t.x - Math.sign(dx) * d), Y(a.y)] : [X(a.x), Y(t.y - Math.sign(dy) * d)] }); } P.push({ bend: false, p: [X(t.x), Y(t.y)] }); }); return P; });
-    paths.forEach(({ s, wd }, k) => { const P = run[k]; for (const [lw, col] of [[wd + 7 * u, dist(s.lab, toLab(...g)) < 0.14 ? css(shade(s.rgb, -0.25)) : css(g)], [wd, css(s.rgb)]] as const) { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); P.forEach(({ p, bend }, i) => { const e = P[i + 1], b = P[i - 1]; if (!i) c.moveTo(...p); else if (bend && e) c.arcTo(...p, ...e.p, Math.min(34 * u, 0.4 * Math.hypot(p[0] - b.p[0], p[1] - b.p[1]), 0.4 * Math.hypot(e.p[0] - p[0], e.p[1] - p[1])) * 2); else c.lineTo(...p); }); c.stroke(); }
-      P.forEach(({ p }, i) => { const e = P[i + 1]; if (!e) return; const N = Math.ceil(Math.hypot(e.p[0] - p[0], e.p[1] - p[1]) / (18 * u)); for (let q = 0; q <= N; q++) seg.push([lerp(p[0], e.p[0], q / N), lerp(p[1], e.p[1], q / N), k]); }); });
-    for (const t of sts) { const hub = t.ls.size > 1; c.fillStyle = "#fff"; c.strokeStyle = css(ink); c.lineWidth = (hub ? 7 : 5) * u; c.beginPath(); c.arc(X(t.x), Y(t.y), (hub ? 20 : 11) * u, 0, 7); c.fill(); c.stroke(); }
+    const cell = 53.75 * u, x0 = 110 * u, y0 = 121 * u, X = (x: number) => x0 + x * cell, Y = (y: number) => y0 + y * cell;
+    const paths = all.map((s) => ({ s, q: short(sts.filter((t) => t.ls.has(s.i)).slice(0, 8)), wd: lerp(11, 21, Math.sqrt(s.share / m.pal[0].share)) * u })).filter((p) => p.q.length), at = (t: { x: number; y: number }) => t.y * (GX + 1) + t.x;
+    const ways = tracks(GX, GY, sts, paths.map(({ s, q }) => ({ id: s.i, q }))), pairs = new Set(links.flatMap((q) => [`${q.a.i} ${q.b.i}`, `${q.b.i} ${q.a.i}`])), first = lanes(GX, ways, paths.map((p) => p.wd), 5 * u, cell, new Set(sts.map(at)));
+    // Where two lines still have to cross and their colors touch in the picture, they get a station too.
+    for (const { n, a, b } of first.cross) { const A = paths[a].s.i, B = paths[b].s.i; if (!pairs.has(`${A} ${B}`)) continue; const t = sts.find((t) => at(t) === n); if (t) t.ls.add(A).add(B); else sts.push({ x: n % (GX + 1), y: (n / (GX + 1)) | 0, ls: new Set([A, B]) }); }
+    let busy = { s: m.pal[0], n: 0 }; for (const { s } of paths) { const n = sts.filter((t) => t.ls.size > 1 && t.ls.has(s.i)).length; if (n > busy.n) busy = { s, n }; }
+    const seg: [number, number, number][] = [], run = first.lanes.map((l) => l.pts.map(([x, y]): Pt => [x0 + x, y0 + y])); c.lineCap = c.lineJoin = "round";
+    paths.forEach(({ s, wd }, k) => { const P = run[k]; for (const [lw, col] of [[wd + 7 * u, dist(s.lab, toLab(...g)) < 0.14 ? css(shade(s.rgb, edge)) : css(g)], [wd, css(s.rgb)]] as const) { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); P.forEach((p, i) => { const e = P[i + 1], b = P[i - 1]; if (!i) c.moveTo(...p); else if (!e) c.lineTo(...p); else { const l1 = Math.hypot(p[0] - b[0], p[1] - b[1]), l2 = Math.hypot(e[0] - p[0], e[1] - p[1]), cos = ((p[0] - b[0]) * (e[0] - p[0]) + (p[1] - b[1]) * (e[1] - p[1])) / (l1 * l2 || 1), half = Math.tan(Math.acos(clamp(cos, -1, 1)) / 2); c.arcTo(...p, ...e, Math.min((half > 0.6 ? 26 : 78) * u, (0.48 * Math.min(l1, l2)) / (half || 1))); } }); c.stroke(); }
+      P.forEach((p, i) => { const e = P[i + 1]; if (!e) return; const N = Math.ceil(Math.hypot(e[0] - p[0], e[1] - p[1]) / (18 * u)); for (let q = 0; q <= N; q++) seg.push([lerp(p[0], e[0], q / N), lerp(p[1], e[1], q / N), k]); }); });
+    stations(c, u, sts.map((t) => ({ hub: t.ls.size > 1, on: paths.flatMap(({ s, wd }, k) => { const p = first.lanes[k].at.get(at(t)); return p && t.ls.has(s.i) ? [{ s, wd, p: [x0 + p[0], y0 + p[1]] as Pt }] : []; }) })), g, edge);
     // One name for each line, as plain type in its own color, at whichever end has room.
     const box: number[][] = []; for (const [k, { s, q }] of paths.entries()) { const t = cap(nm(s)), z = 23 * u, dark = toLab(...g)[0] < 0.5, [sl, sa, sb] = s.lab; c.font = `500 ${z}px 'Schibsted Grotesk'`; const tw = c.measureText(t).width + 8 * u, th = 30 * u; let best = [0, 0], bs = 1e9; for (const [e, cost] of [[q[0], 0], [q.at(-1)!, 0], ...q.slice(1, -1).map((v) => [v, 12] as const)] as [St, number][]) for (const [ax, ay] of [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]]) for (const far of [32, 56]) { const x = X(e.x) + ax * (far * u + tw / 2) - (ay && ax ? ax * 14 * u : 0), y = Y(e.y) + ay * (far * u + th / 2 - (ax ? 10 * u : 0)), L = x - tw / 2, R = x + tw / 2, T = y - th / 2, B = y + th / 2, over = (L < 16 * u || R > w - 16 * u || T < 16 * u || B > h - 172 * u ? 60 : 0) + box.filter((b) => b[0] < R + 8 * u && b[1] > L - 8 * u && b[2] < B + 26 * u && b[3] > T - 26 * u).length * 40 + sts.filter((v) => X(v.x) > L - 24 * u && X(v.x) < R + 24 * u && Y(v.y) > T - 24 * u && Y(v.y) < B + 24 * u).length * 25 + seg.filter((v) => v[0] > L - 10 * u && v[0] < R + 10 * u && v[1] > T - 10 * u && v[1] < B + 10 * u).length * 3 + seg.filter((v) => v[2] !== k && v[0] > L - 34 * u && v[0] < R + 34 * u && v[1] > T - 30 * u && v[1] < B + 30 * u).length * 0.8 + cost + far / 40; if (over < bs) { bs = over; best = [x, y]; } } const [x, y] = best; box.push([x - tw / 2, x + tw / 2, y - th / 2, y + th / 2]); text(c, t, x, y + 8 * u, z, toRgb([dark ? Math.max(sl, 0.78) : Math.min(sl, 0.52), sa, sb]), { align: "center" }); }
     const line = busy.n ? `${cap(nm(busy.s))} is the busiest line, with ${busy.n} place${busy.n === 1 ? "" : "s"} to change.` : "One color, one line. Nowhere to change."; return line;
