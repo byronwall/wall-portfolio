@@ -1,11 +1,13 @@
 import { createSignal } from "solid-js";
 import { studyBy } from "./studies/index.ts";
+import { BLOG } from "./blog.ts";
+import lineup from "./lineup.json";
 import { say } from "./state.ts";
 import { texture } from "./textures.ts";
 /** The same ranking whatever picture is open. A display is a study, or a study in one texture: "blot" or "blot-riso". */
 type Ranks = { order: string[]; bad: string[] };
 export type Group = keyof Ranks;
-export const [ranks, setRanks] = createSignal<Ranks>({ order: [], bad: [] });
+export const [ranks, setRanks] = createSignal<Ranks>(BLOG ? { order: lineup.order, bad: [] } : { order: [], bad: [] });
 /** OK, best first. */
 export const order = () => ranks().order;
 /** Terrible, worst last. */
@@ -16,7 +18,7 @@ export const [saved, setSaved] = createSignal("");
 export const idOf = (study: string, tex?: string) => (tex ? `${study}-${tex}` : study);
 export const display = (id: string) => { const [s, t] = id.split("-"), study = studyBy(s); return study && { study, tex: t, name: t ? `${study.name}, ${texture(t)?.name.toLowerCase()}` : study.name }; };
 const load = async () => { const r = await fetch("/api/feedback"); if (!r.ok || !r.headers.get("content-type")?.includes("json")) throw 0; const f = await r.json(); setRanks({ order: f.order, bad: f.bad }); setNotes(f.notes); setCanRank(true); };
-if (/^https?:/.test(location.protocol)) load().catch(() => {});
+if (!BLOG && /^https?:/.test(location.protocol)) load().catch(() => {});
 let line: Promise<unknown> = Promise.resolve();
 const send = (o: object, id = "") => { line = line.then(async () => { const r = await fetch("/api/feedback", { method: "POST", body: JSON.stringify(o), keepalive: true }); if (!r.ok) throw 0; setSaved(id); setTimeout(() => setSaved((s) => (s === id ? "" : s)), 1400); }).catch(() => say("That was not saved. Is the local server running?")); };
 const put = (r: Ranks) => { const at = document.activeElement as HTMLElement | null; setRanks(r); if (at?.isConnected) at.focus({ preventScroll: true }); send(r, "order"); }; // a moved element loses focus

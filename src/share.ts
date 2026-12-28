@@ -3,7 +3,7 @@ import { look, type Brief, type Look } from "./brief.ts";
 import { css, inkOn, type RGB } from "./color.ts";
 import { rng } from "./kit.ts";
 import type { Ctx } from "./paint.ts";
-import { canvas, ctxOf, fill, FONT, ground, text, wordsLast, type Pick5, type Study } from "./study.ts";
+import { canvas, ctxOf, fill, FONT, ground, inside, picture, text, wordsLast, type Pick5, type Study } from "./study.ts";
 import { applyTexture, texture } from "./textures.ts";
 
 const SIDE = 40;
@@ -50,6 +50,15 @@ export function render({ study, m, all, turn, scale, guess, tex, grain, picks, l
   return { cv, line };
 }
 
+/** The study beside the picture it came from. */
+export function beside(m: Model, art: ReturnType<typeof canvas>) {
+  const H = art.height, d = ctxOf(art).getImageData(2, 2, 1, 1).data, g: RGB = [d[0], d[1], d[2]], pad = H * 0.036, W = Math.round(Math.max(H * 0.5, Math.min(H * 0.8, ((H - 2 * pad) * m.w) / m.h + 2 * pad))), cv = canvas(W + art.width, H), c = ctxOf(cv); fill(c, g, W + art.width, H);
+  const b = inside(m, pad, pad, W - pad * 1.4, H - 2 * pad); c.imageSmoothingQuality = "high"; c.drawImage(picture(m) as CanvasImageSource, b.x, b.y, b.w, b.h); c.drawImage(art as CanvasImageSource, W, 0); return cv;
+}
+/** A quiet credit in the lower right corner, on whatever color is there. */
+export function credit(cv: ReturnType<typeof canvas>, s: string) {
+  const c = ctxOf(cv), u = cv.height / 1350, d = c.getImageData(cv.width - 4, cv.height - Math.round(30 * u), 1, 1).data; text(c, s, cv.width - 26 * u, cv.height - 14 * u, 17 * u, inkOn([d[0], d[1], d[2]]), { a: 0.6, align: "right" });
+}
 function wrap(c: Ctx, s: string, max: number) {
   const o = [""]; for (const w of s.split(" ")) { const t = o.at(-1) ? `${o.at(-1)} ${w}` : w; if (c.measureText(t).width > max && o.at(-1)) o.push(w); else o[o.length - 1] = t; } return o;
 }

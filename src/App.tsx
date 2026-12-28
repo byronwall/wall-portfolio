@@ -1,4 +1,5 @@
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { BLOG } from "./blog.ts";
 import { Palette } from "./Palette.tsx";
 import { Stage } from "./Stage.tsx";
 import { Wall } from "./Wall.tsx";
@@ -16,10 +17,10 @@ export function App() {
   return (
     <>
       <header>
-        <h1>Color studies</h1>
+        <h1>Color studies<Show when={BLOG}> <a href="/">by Byron Wall</a></Show></h1>
         <button class="add" onClick={() => pick.click()}>Add pictures</button><span class="hint">or drop or paste them anywhere. They stay on your device.</span>
         <input ref={pick} type="file" accept="image/*" multiple hidden onChange={(e) => { void add([...e.currentTarget.files!]); e.currentTarget.value = ""; }} />
-        <div class="items"><For each={items()}>{(it) => <span class="item" classList={{ on: cur() === it }}><button aria-label={it.name} title={it.name} onClick={() => void choose(it)}><Show when={it.src} fallback={<i style={{ background: `linear-gradient(90deg, ${it.model!.pal.map((s) => s.hex).join(",")})` }} />}><img src={it.src} alt="" /></Show></button><Show when={it.own}><button class="x" aria-label={`Remove ${it.name}`} onClick={() => drop(it)}>×</button></Show></span>}</For></div>
+        <div class="items"><For each={items()}>{(it) => <span class="item" classList={{ on: cur() === it }}><button aria-label={it.name} title={it.name} onClick={() => void choose(it)}><Show when={it.src} fallback={<i style={{ background: `linear-gradient(90deg, ${it.model!.pal.map((s) => s.hex).join(",")})` }} />}><img src={it.thumb ?? it.src} alt="" /></Show></button><Show when={it.own}><button class="x" aria-label={`Remove ${it.name}`} onClick={() => drop(it)}>×</button></Show></span>}</For></div>
       </header>
       <div class="body"><Palette /><Wall /></div>
       <Show when={stage() && cur()}><Stage /></Show>

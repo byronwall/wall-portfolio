@@ -7,14 +7,16 @@ import { LAYOUTS } from "./studies/survey.ts";
 import { texture } from "./textures.ts";
 import type { Layout } from "./studies/survey.ts";
 import type { Brief } from "./brief.ts";
+import { BLOG, count } from "./blog.ts";
 import { packBrief, unpackBrief } from "./agent.ts";
 import type { Study } from "./study.ts";
 
-export type Item = { id: number; name: string; src: string; own: boolean; model?: Model };
+export type Item = { id: number; name: string; src: string; own: boolean; thumb?: string; model?: Model };
 const files = import.meta.glob<string>("../public/samples/*.jpg", { eager: true, query: "?url", import: "default" });
+const thumbs = import.meta.glob<string>("../public/thumbs/*.jpg", { eager: true, query: "?url", import: "default" });
 const order = ["harbor", "poppies", "table", "night", "reef", "fog", "dashboard", "logo"];
 let next = 1;
-const samples = Object.entries(files).map(([p, src]): Item => ({ id: next++, name: p.split("/").pop()!.replace(".jpg", ""), src, own: false })).sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+const samples = Object.entries(files).map(([p, src]): Item => ({ id: next++, name: p.split("/").pop()!.replace(".jpg", ""), src, thumb: thumbs[p.replace("samples", "thumbs")], own: false })).sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
 
 const q = new URLSearchParams(location.search), shared = q.get("c") ? decode(q.get("c")!) : undefined;
 export const [items, setItems] = createSignal<Item[]>([...(shared ? [{ id: next++, name: "Shared palette", src: "", own: true, model: shared }] : []), ...samples]);
@@ -47,7 +49,7 @@ export async function choose(it: Item) {
 export async function add(list: Iterable<File>) {
   const ok: Item[] = [], bad: string[] = [];
   for (const f of list) { const it: Item = { id: next++, name: f.name.replace(/\.\w+$/, "") || "image", src: "", own: true }; try { await load(it, f); it.src = URL.createObjectURL(f); ok.push(it); } catch { bad.push(f.name); } }
-  if (ok.length) { setItems([...ok, ...items()]); await choose(ok[0]); }
+  if (ok.length) { count("color_study_add"); setItems([...ok, ...items()]); await choose(ok[0]); }
   if (bad.length) say(`Can't read ${bad.join(", ")}. Use a JPEG, PNG, WebP or GIF.`);
 }
 export function drop(it: Item) { const l = items().filter((i) => i !== it); setItems(l); if (cur() === it) void choose(l[0]); }
@@ -60,8 +62,9 @@ export const setBrief = (b: Brief) => cur() && setBriefs({ ...briefs(), [cur()!.
 export const ask = (a: Parameters<typeof send>[0], wall?: boolean) => send(studyBy(a.study)?.theme ? { ...a, brief: briefs()[a.ids[0]] } : a, wall);
 export const model = () => cur()?.model;
 export const idsFor = (s: Study) => (cur() ? [cur()!.id, ...(s.many ? pair() : [])] : []);
+const HOME = "/tools/color-studies";
 export const open = (study: Study, t?: string, turn = 0) => setStage({ study, turn, tex: t, grain: 1, ...(study.dims ? { picks: picks().length ? picks() : undefined, layout: layout() } : {}) });
-export const link = createMemo(() => { const m = model(), s = stage(); if (!m) return ""; const p = new URLSearchParams({ c: encode(m) }); if (s) { p.set("s", s.study.id); if (s.turn) p.set("r", String(s.turn)); if (s.tex) p.set("t", s.tex); if (s.picks) p.set("x", s.picks.join(".")); if (s.layout) p.set("l", s.layout); if (s.kind) p.set("k", s.kind); const b = brief(); if (s.study.theme && b) p.set("b", packBrief(b)); } return `${location.origin}/s?${p}`; });
+export const link = createMemo(() => { const m = model(), s = stage(); if (!m) return ""; const p = new URLSearchParams({ c: encode(m) }); if (s) { p.set("s", s.study.id); if (s.turn) p.set("r", String(s.turn)); if (s.tex) p.set("t", s.tex); if (s.picks) p.set("x", s.picks.join(".")); if (s.layout) p.set("l", s.layout); if (s.kind) p.set("k", s.kind); const b = brief(); if (s.study.theme && b) p.set("b", packBrief(b)); } return `${location.origin}${BLOG ? HOME : "/s"}?${p}`; });
 export const canLink = /^https?:/.test(location.protocol) && !document.documentElement.hasAttribute("data-artifact") && self === top;
 export { STUDIES };
 void choose(items()[0]).then(() => { const b = unpackBrief(q.get("b")); if (shared && b) setBrief(b); const s = studyBy(q.get("s")); const x = q.get("x")?.split(".").filter((t) => texture(t)).slice(0, 5), l = LAYOUTS.find(([l]) => l === q.get("l")); if (x?.length) setPicks(x); if (l) setLayout(l[0]); if (shared && s) { open(s, q.get("t") ?? undefined, +(q.get("r") ?? 0) || 0); const k = q.get("k"); if (s.kinds?.some(([id]) => id === k)) setStage({ ...stage()!, kind: k! }); } });

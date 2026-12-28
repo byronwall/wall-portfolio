@@ -11,6 +11,7 @@ import type { Out } from "./pool.ts";
 import { Note } from "./Ranking.tsx";
 import { bad, byRank, canRank, display, groupOf, idOf, order } from "./ranking.ts";
 import { RankButton } from "./Wall.tsx";
+import { BLOG, count, CREDIT } from "./blog.ts";
 import { save } from "./save.ts";
 import { zip } from "./zip.ts";
 
@@ -34,7 +35,8 @@ export function Stage() {
   const ok = (s: string) => { setDid(s); setTimeout(() => setDid((d) => (d === s ? "" : d)), 1300); };
   const file = () => `${cur()!.name}-${st().study.id}${st().tex ? "-" + st().tex : ""}${st().kind ? "-" + st().kind : ""}`.replace(/[^\w-]+/g, "-").toLowerCase();
   const act = async (id: string, f: () => Promise<void | boolean>) => { try { setDid(id + "…"); if ((await f()) === false) setDid(""); else ok(id); } catch (e) { setDid(""); say(e instanceof Error && e.message ? e.message : "That did not work."); } };
-  const png = (as: "png" | "card" | "strips") => ask({ ...job(), scale: as === "card" ? 0.6 : 1, as });
+  const [mark, setMark] = createSignal(BLOG), shot = () => !!model()!.px;
+  const png = (as: "png" | "card" | "strips" | "beside") => { if (as !== "strips" || !feed()) count(`color_study_${as}`, st().study.id); return ask({ ...job(), scale: as === "card" ? 0.6 : as === "beside" && z().w > 2400 ? 0.7 : 1, as, credit: mark() ? CREDIT : undefined }); };
   const copyPng = () => act("copy", async () => { await navigator.clipboard.write([new ClipboardItem({ "image/png": png("png").then((o) => o.blobs[0]) })]); });
   const k = () => Math.min(box().w / z().w, box().h / z().h);
   const Btn = (p: { id: string; children: string; done?: string; go: () => void }) => <button class="act" disabled={did() === p.id + "…"} onClick={p.go}><span classList={{ hide: did() === p.id }}>{p.children}</span><span class="done" classList={{ show: did() === p.id }}>{p.done ?? "Saved"}</span></button>;
@@ -57,17 +59,19 @@ export function Stage() {
           <Show when={st().study.id === "memory"}><button class="act main" onClick={() => { setGuess(); setPlay(!play()); }}>{play() ? "Stop" : guess() ? "Try again" : "Start"}</button></Show>
           <Btn id="png" go={() => act("png", async () => save(`${file()}.png`, (await png("png")).blobs[0]))}>Save picture</Btn>
           <Btn id="copy" done="Copied" go={copyPng}>Copy picture</Btn>
+          <Show when={shot()}><Btn id="beside" go={() => act("beside", async () => save(`${file()}-beside.png`, (await png("beside")).blobs[0]))}>Save with original</Btn></Show>
           <Show when={n()}><Btn id="strips" go={() => act("strips", async () => { const b = (await png("strips")).blobs; return save(`${file()}-strips.zip`, await zip(b.map((blob, i) => ({ name: `${file()}-${String(i + 1).padStart(2, "0")}.png`, blob })))); })}>{`Save ${n()} strips`}</Btn><button class="act" classList={{ on: feed() }} onClick={() => setFeed(!feed())}>See as a post</button></Show>
-          <Btn id="card" go={() => act("card", async () => save(`${file()}-link-card.png`, (await png("card")).blobs[0]))}>Save link card</Btn>
-          <Show when={canLink}><Btn id="link" done="Copied" go={() => act("link", () => navigator.clipboard.writeText(link()))}>Copy link</Btn></Show>
+          <Show when={!BLOG}><Btn id="card" go={() => act("card", async () => save(`${file()}-link-card.png`, (await png("card")).blobs[0]))}>Save link card</Btn></Show>
+          <Show when={canLink}><Btn id="link" done="Copied" go={() => act("link", () => { count("color_study_link", st().study.id); return navigator.clipboard.writeText(link()); })}>Copy link</Btn></Show>
           <button class="act" onClick={() => setStage({ ...st(), turn: st().turn + 1 })}>Draw again</button>
         </div>
         <Show when={canRank()}><div class="judge"><RankButton id={idOf(st().study.id, st().tex)} /><Note id={idOf(st().study.id, st().tex)} /></div></Show>
+        <label class="mark"><input type="checkbox" checked={mark()} onChange={(e) => setMark(e.currentTarget.checked)} /> Add a small byroni.us credit</label>
         <div class="tray">
           <Show when={st().study.dims}><div class="layouts"><For each={LAYOUTS}>{([id, name]) => <button class="act" classList={{ on: (st().layout ?? "strips") === id }} onClick={() => { setLayout(id); setStage({ ...st(), layout: id }); }}>{name}</button>}</For></div></Show>
           <Show when={st().study.kinds}><h3>Pattern</h3><div class="layouts"><For each={st().study.kinds}>{([id, name], i) => <button class="act" classList={{ on: (st().kind ?? st().study.kinds![0][0]) === id }} onClick={() => setStage({ ...st(), kind: i() ? id : undefined })}>{name}</button>}</For></div></Show>
           <Show when={st().study.wears}><h3>Finished versions</h3><Picker study={st().study} list={byRank(st().study.wears!, (t) => idOf(st().study.id, t))} value={st().tex} pick={(t) => setStage({ ...st(), tex: t })} /></Show>
-          <Show when={!st().study.dims}><button class="try" onClick={() => setTrying(!trying())}>{trying() ? "Hide textures" : st().study.wears ? "Try the other textures" : "Try a texture on this"}<span class="busy" classList={{ on: busy() }}>Drawing…</span></button></Show>
+          <Show when={!BLOG && !st().study.dims}><button class="try" onClick={() => setTrying(!trying())}>{trying() ? "Hide textures" : st().study.wears ? "Try the other textures" : "Try a texture on this"}<span class="busy" classList={{ on: busy() }}>Drawing…</span></button></Show>
           <Show when={(trying() || st().tex) && !st().study.dims}><label class="grain">Texture size <input type="range" min="0.5" max="2.5" step="0.1" disabled={!st().tex} value={st().grain} onChange={(e) => setStage({ ...st(), grain: +e.currentTarget.value })} /></label></Show>
           <Show when={trying() && !st().study.dims}><Picker study={st().study} list={TEXTURES.map((t) => t.id).filter((t) => !st().study.wears?.includes(t))} value={st().tex} pick={(t) => setStage({ ...st(), tex: t })} /></Show>
         </div>

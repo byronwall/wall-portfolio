@@ -10,6 +10,7 @@ import type { Study } from "./study.ts";
 import { texture, TEXTURES } from "./textures.ts";
 import { ask, brief, setLayout, setPicks, cur, idsFor, model, open, setView, STUDIES, view, pair } from "./state.ts";
 import { THEMES } from "./brief.ts";
+import { BLOG } from "./blog.ts";
 import { dropWall } from "./pool.ts";
 
 export type Tile = { key: string; study: Study; tex?: string; name: string; group: string; picks?: string[] };
@@ -40,10 +41,10 @@ export function Wall() {
       <Show when={view() === "studies"}>
         <div class="lead"><For each={lead()}>{(f) => <button onClick={() => open(f.s)}><b classList={{ wait: !f.l }}>{f.l ?? "\u00a0"}</b><span>{f.s.name}</span></button>}</For></div>
       </Show>
-      <nav>
+      <Show when={!BLOG}><nav>
         <div class="tabs"><button classList={{ on: view() === "studies" }} onClick={() => setView("studies")}>Studies <em>{STUDIES.length}</em></button><button classList={{ on: view() === "themes" }} onClick={() => setView("themes")}>Themes <em>{THEMES.length}</em></button><button classList={{ on: view() === "textures" }} onClick={() => setView("textures")}>Textures <em>{TEXTURES.length}</em></button><Show when={canRank()}><button classList={{ on: view() === "ranking" }} onClick={() => setView("ranking")}>Your ranking <em>{order().length + terrible().length}</em></button></Show></div>
         <div class="groups"><For each={view() === "studies" ? groups() : []}>{([g, n]) => <button classList={{ on: group() === g }} onClick={() => setGroup(g)}>{g} <em>{n}</em></button>}</For></div>
-      </nav>
+      </nav></Show>
       <Show when={view() === "studies"} fallback={view() === "themes" ? <Themes w={w()} /> : view() === "ranking" ? <Ranking /> : <Survey />}><Grid tiles={tiles()} w={w()} want={w() < 700 ? 210 : 290} lines={lines()} say={(k, l) => setLines((o) => ({ ...o, [k]: l }))} /></Show>
     </main>);
 }
