@@ -1,7 +1,7 @@
 ---
 title: I really liked color studies, so I made a tool to play with them
 publishedAt: 2026-12-28
-summary: 'Drop in a picture and it draws 29 studies of the colors, like a train map, paint tubes and thrown pots. You get the hex codes too.'
+summary: 'Drop in a picture and it draws 30 studies of the colors, like a train map, paint tubes, thrown pots and gradients. You get the hex codes too.'
 image: "/images/posts/color-studies/train-map.jpg"
 type: tooling
 ---
@@ -10,52 +10,48 @@ I really liked the unique color studies I was seeing on X, mostly the ones from 
 
 The usual form is a row of swatches with hex codes. That tells you which colors are there. It does not say how much of each one there is, where it sits, or which colors touch each other. I wanted to see what happens if each study picks one of those and draws it.
 
-So I made [a tool that does that](/tools/color-studies). You drop in a picture and it draws 29 different studies of it. You can save any of them as an image.
+So I made [a tool that does that](/tools/color-studies). You drop in a picture and it draws 30 different studies of it.
 
-The train map at the top is one of them. Each color is a line, and two lines meet at a station when those colors share a long border in the picture. The picture there is a Hiroshige print from 1857, and gray is its busiest line, with 4 places to change. The caption is worked out from the picture, so a different picture gives you a different map and a different sentence.
-
-## Starting with too many
-
-I had three agents come up with ideas, 15 each. They ran one after the other, so the second and third could see what was already taken. The first version that came out of that had 36 studies and 49 textures.
-
-That was too many to give useful notes on. I asked for a quick way to rank them inside the tool: a button for OK, a button for Terrible, and a comment box. The ranking applied to the study, no matter which picture I had open. The next round of changes then worked from that list.
-
-I have marked 24 of the 53 as Terrible so far. Here are three of them.
-
-![Three studies I cut: flowers in a meadow, an underwater reef scene, and neon signs in the rain.](/images/posts/color-studies/cut.jpg)
-
-These use the right colors, and they are pictures of something. The problem is that it was too hard to tell what was being emphasized, the colors or the generated art. The textures had a similar problem. I expected them to be a big part of this and they turned out to be way less useful than that.
+The train map at the top is one of them. Each color is a line, and two lines meet at a station when those colors share a long border in the picture. The picture is a Hiroshige print from 1857, and gray is its busiest line, with 4 places to change. The caption is worked out from the picture, so a different picture gives you a different map and a different sentence.
 
 ## What stayed
 
-The ones I kept mostly do one of two things. Some take the picture apart: the colors as layers, as roots growing down out of the picture, or as sand poured into a jar. Others hand the colors to something that already has rules, like a train map, a row of houses, or a set of paint tubes.
+The first version had more studies than this. The ones I cut used the right colors, but it was hard to tell what was being emphasized, the colors or the generated art. The ones I kept mostly do one of two things.
 
-![Six studies of the Hiroshige print: an island chart, thrown pots, paint tubes, roots, touching shapes and a design system.](/images/posts/color-studies/kept.jpg)
+Some take the picture apart: the colors as layers, as roots growing down out of the picture, or as sand poured into a jar. Others hand the colors to something that already has rules, like a train map, a row of houses, or a set of paint tubes.
 
-The paint tubes work out the smallest set of tubes you could buy and still mix the rest. For this print it says four, counting white. Those mix seven of the other colors, and it tells you that the stone color can't be mixed from them.
+![Six studies of the Hiroshige print: an island chart, thrown pots, paint tubes, roots, touching shapes and a color breakdown.](/images/posts/color-studies/kept.jpg)
 
-The design system one takes a few colors from the picture and builds out scales, text pairs, a type scale, and a small app in light and dark. It checks the contrast of the text it shows.
+The paint tubes work out a small set of tubes you could buy and still mix the rest. For this print it says four, counting white. Those mix seven of the other colors, and it tells you that the stone color can't be mixed from them.
 
-My comments on these were small and specific. The ink rollers were missing the less common colors, so now all 12 are there. I expected the pots to mix colors the way the picture does, so now the glaze is taken from the picture itself.
+The one I ranked first is the blotting paper. A color in a picture is usually an average of a lot of close shades. Here each color climbs the paper and splits into the shades that were hiding inside it.
+
+![Blotting paper with ten colors from the print. Each one climbs its strip and separates into several shades.](/images/posts/color-studies/blotter.jpg)
+
+The ink rollers go the other way. There is one roller for each color, and they pick up ink from their neighbors as they turn. Two rollers only touch if those colors touch in the picture.
 
 ![Twelve ink rollers, one for each color in a painted harbor, picking up ink from their neighbors as they go down the page.](/images/posts/color-studies/rollers.jpg)
 
-## Trying it on different kinds of pictures
+Most of the studies have options, like how many tubes to buy or how many pots to throw. Most also have a dark version, which is what you get if your computer is in dark mode.
 
-I started with sample pictures that were painted by code, and those are a little too easy. So I had it run on a woodblock print, a telescope photo, a poster, a quilt, a hot spring from the air, and a page of hummingbirds.
+## Different kinds of pictures
 
-![One study run on six pictures. Each source is on the left, with its rows of pixels sorted by color on the right.](/images/posts/color-studies/six.jpg)
+The same study can look very different on a photo and on a poster. The tool has some samples to start with: a telescope photo, an 1893 poster, a hot spring from the air, a page of hummingbirds, a silk quilt, and a few that were painted by code.
 
-This study keeps each row of the picture where it was and sorts the pixels in that row by color. You can still find the horizon in the telescope photo and the edge of the hot spring. All six of these are in the tool as samples, along with a few of the painted ones.
+![Six pictures, each with a different study: sand in a jar, thrown pots, an island chart, a train map, a color breakdown and touching shapes.](/images/posts/color-studies/six.jpg)
 
-## Checking against what people post
+This is also what you get when you save one. The source picture is at the top left, its colors are under it, and the study is on the right. If the study is already wide, the picture and colors go above it so it's still readable on a phone. You can also save the study alone.
 
-Once I had a set I liked, I had an agent look through about 195 image posts of color studies on X to see what forms keep coming up. Swatches under a source picture were everywhere. So were tall blocks of one flat color, and the same artwork in several color schemes.
+## Gradients
 
-In the posts it looked at, nobody was showing where a color sits or what it touches. That is most of what this tool does.
+I saw [a post about gradients from @lutzvis](https://x.com/lutzvis/status/2137259034742850028) and clicked through to [Gradient Archive](https://gradientarchive.com). I wanted a version of that where the gradient comes out of a picture.
 
-It also turned up some gaps. I added a study that shows every shade of one color, and one that keeps the shapes and moves the hues around. Nearly every post showed the source picture too, so you can now save any study next to the original.
+![Five gradients from a painted harbor, with the color and position of every stop, and the five lines they came from drawn on the picture.](/images/posts/color-studies/gradients.jpg)
+
+Each gradient here is a line across the picture. The stops go where the color changes along that line, so they are not evenly spaced. The line, the angle and every stop are drawn next to the result, so you can see exactly how it's defined.
+
+You can open any of the five and edit it. Drag the ends of the line and the stops follow the colors under it, or move the stops yourself. Then copy it as CSS, Tailwind, SVG, JSON or canvas code, or save it as an image. CSS can't hold the folds or the grain, so the CSS version is the straight one. The canvas code draws all of it.
 
 ## Try it
 
-[Open the tool](/tools/color-studies) and drop in a picture. It all runs in your browser and the picture is not uploaded. Photos, paintings and screenshots all work. Saved images list up to 8 of the largest colors with their hex codes at the bottom. They also get a small credit line, which you can turn off.
+[Open the tool](/tools/color-studies) and drop in a picture. It all runs in your browser and the picture is not uploaded. Photos, paintings and screenshots all work. Saved images get a small credit line, which you can turn off.
