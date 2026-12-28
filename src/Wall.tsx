@@ -12,7 +12,6 @@ import { ask, brief, setLayout, setPicks, cur, idsFor, model, open, setView, STU
 import { Pick } from "./Side.tsx";
 import { THEMES } from "./brief.ts";
 import { BLOG } from "./blog.ts";
-import { dropWall } from "./pool.ts";
 
 /** What there is to change on a study, for its card. */
 const offers = (s: Study) => { const l = [...(s.wears ? [`${s.wears.length + 1} finishes`] : []), ...(s.opts ?? []).map((o) => `${o.items.length} ${o.name.toLowerCase()} options`)]; return l[0]; };
@@ -30,7 +29,6 @@ export function Wall() {
   const tiles = createMemo(() => byRank(STUDIES.map((s): Tile => ({ key: s.id, study: s, name: s.name, group: s.group })), (t) => t.key).filter((t) => kind() === "All" || t.group === kind()));
   const groups = createMemo(() => { const m = new Map<string, number>([["All", STUDIES.length]]); STUDIES.forEach((t) => m.set(t.group, (m.get(t.group) ?? 0) + 1)); return [...m]; });
   createEffect(on(view, () => setKind("All")));
-  createEffect(on(cur, () => { dropWall(); }));
   return (
     <main ref={box}>
       <nav>
