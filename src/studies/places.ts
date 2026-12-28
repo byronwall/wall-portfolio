@@ -50,13 +50,14 @@ export const islands: Study = {
     pixels(c, w, h, (x, y) => {
       const X = x / u, Y = y / u, pg = paper(X, Y, 3);
       let p: RGB = [base[0] + pg, base[1] + pg, base[2] + pg], near = 0, two = 0, who = -1;
-      const wx = (fbm(X * 0.012, Y * 0.012, 5, 4) - 0.5) * 0.5, wy = (fbm(X * 0.012, Y * 0.012, 9, 4) - 0.5) * 0.5, gr = noise(X * 0.55, Y * 0.55, 6), pool = fbm(X * 0.007, Y * 0.007, 12, 3);
-      is.forEach((q, i) => {
-        const a = (x - q.x) / q.R, b = (y - q.y) / q.R; if (Math.abs(a) > 1.35 || Math.abs(b) > 1.35) return;
+      let wx = 9, wy = 0; const pool = fbm(X * 0.007, Y * 0.007, 12, 3);
+      for (let i = 0; i < is.length; i++) {
+        const q = is[i], a = (x - q.x) / q.R, b = (y - q.y) / q.R; if (Math.abs(a) > 1.35 || Math.abs(b) > 1.35) continue;
+        if (wx === 9) { wx = (fbm(X * 0.012, Y * 0.012, 5, 4) - 0.5) * 0.5; wy = (fbm(X * 0.012, Y * 0.012, 9, 4) - 0.5) * 0.5; }
         const v = q.f.at(a + wx * 0.45, b + wy * 0.45); if (v > near) { two = near; near = v; who = i; } else two = Math.max(two, v);
-      });
+      }
       // One color to a place: where two islands meet, a channel stays open between them.
-      if (who >= 0) { const e = near + (noise(X * 0.09, Y * 0.09, 2) - 0.5) * 0.09, cov = smooth(0.24, 0.34, e) * (two > 0.12 ? smooth(0.05, 0.14, near - two) : 1); if (cov > 0) { const rim = Math.exp(-(((e - 0.35) / 0.055) ** 2)); p = lay(p, is[who].s.rgb, cov * clamp(0.62 + pool * 0.38 + rim * 0.3 + (gr - 0.5) * 0.2 + near * 0.12, 0, 1.08)); if (cov > 0.6 && !(x % 4) && !(y % 4)) own[(y / 4) * CW + x / 4] = who; } }
+      if (who >= 0) { const e = near + (noise(X * 0.09, Y * 0.09, 2) - 0.5) * 0.09, cov = smooth(0.24, 0.34, e) * (two > 0.12 ? smooth(0.05, 0.14, near - two) : 1); if (cov > 0) { const rim = Math.exp(-(((e - 0.35) / 0.055) ** 2)); p = lay(p, is[who].s.rgb, cov * clamp(0.62 + pool * 0.38 + rim * 0.3 + (noise(X * 0.55, Y * 0.55, 6) - 0.5) * 0.2 + near * 0.12, 0, 1.08)); if (cov > 0.6 && !(x % 4) && !(y % 4)) own[(y / 4) * CW + x / 4] = who; } }
       const shore = smooth(0.0, 0.2, near) * (1 - smooth(0.24, 0.32, near));
       if (near < 0.33) p = lay(p, sea, clamp((0.28 + shore * 0.95) * (0.7 + pool * 0.6)));
       return p;
