@@ -4,11 +4,13 @@ import * as breakdown from "./breakdown.ts";
 import * as apart from "./apart.ts";
 import * as places from "./places.ts";
 import * as eye from "./eye.ts";
+import { rug } from "./rug.ts";
+import { job } from "./system.ts";
 import { survey } from "./survey.ts";
 import * as themes from "./themes.ts";
-const all = [...Object.values(breakdown), ...Object.values(apart), ...Object.values(evidence), ...Object.values(places), ...Object.values(eye), ...Object.values(themes), survey].filter((v): v is Study => typeof v === "object" && "draw" in v);
+const all = [...Object.values(breakdown), ...Object.values(apart), ...Object.values(evidence), ...Object.values(places), ...Object.values(eye), ...Object.values(themes), rug, job, survey].filter((v): v is Study => typeof v === "object" && "draw" in v);
 // Strongest first; anything not named here follows.
-const ORDER = "breakdown comb tracks kit fan shadesin pass stack race palette blot survey signs matter reefwall islands oneplant orbits contact pair loud cores same lamps weave across meadow plate sea jar roots metro takeaway press houses blur zoom tubes pots handshakes stare terrain front rug flags floor one job guess memory domino common".split(" ");
+const ORDER = "shadesin stack fan comb tracks kit pass race rug job handshakes orbits terrain palette blot survey signs matter reefwall islands oneplant contact pair loud cores same lamps weave across meadow plate sea jar roots metro takeaway press houses blur zoom tubes pots stare front flags floor one guess memory domino common".split(" ");
 const rank = (s: Study) => (ORDER.indexOf(s.id) + 100) % 100;
 export const STUDIES: Study[] = all.sort((a, b) => rank(a) - rank(b));
 /** The image itself, so a texture can go straight on it. */

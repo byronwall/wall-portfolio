@@ -2,8 +2,9 @@ import type { Blob, Model, Swatch } from "../analyze.ts";
 import { clamp, css, dist, inkOn, lch, lerp, mixLab, shade, toLab, toRgb, type Lab, type RGB } from "../color.ts";
 import { between, fbm, noise } from "../kit.ts";
 import type { Ctx } from "../paint.ts";
-import { canvas, cap, CARD, chain, ctxOf, fill, foot, ground, nm, pct, SQUARE, STRIP, text, touching, type Study } from "../study.ts";
+import { canvas, cap, CARD, chain, ctxOf, fill, foot, ground, nm, pct, STRIP, text, touching, type Study } from "../study.ts";
 import { pulls } from "./evidence.ts";
+import { shades } from "./breakdown.ts";
 
 type Pt = [number, number];
 /** The edge of one region as a closed, smoothed path in map cells. */
@@ -174,29 +175,23 @@ export const reefwall: Study = {
 };
 
 export const orbits: Study = {
-  id: "orbits", name: "Orbits", group: "Themes", theme: "space", ...SQUARE,
-  says: "The largest color is the sun. A planet's distance is how different its color is, and its moons are its other patches.",
-  draw(c, m, o) {
-    const { w, h, r } = o, u = w / 1080, L = o.look!, sun = m.pal[0], dk = [...m.pal].sort((a, b) => a.L - b.L)[0], g = L.time === "day" && L.light === "flat" ? ground(m, 0.95) : hush(dk, 0.17, 0.035), light = toLab(...g)[0] > 0.5, ink = inkOn(g), cx = w / 2, cy = h / 2 - 34 * u; fill(c, g, w, h);
-    for (let i = 0; i < [40, 70, 110, 160, 220][L.busy - 1]; i++) { c.fillStyle = css(ink, between(r, 0.08, 0.4)); c.beginPath(); c.arc(r() * w, r() * h, between(r, 0.6, 1.5) * u, 0, 7); c.fill(); }
-    const Rs = clamp(Math.sqrt(sun.share) * 0.25 * w, 60 * u, 200 * u), ps = m.pal.slice(1).map((s) => ({ s, d: dist(s.lab, sun.lab), R: clamp(Math.sqrt(s.share) * 0.17 * w, 9 * u, 74 * u), a: 0, o: 0, x: 0, y: 0, n: patches(m, s.i) })).sort((a, b) => a.d - b.d), dmax = ps.at(-1)?.d || 1, far = Math.min(cx, cy) - 46 * u;
-    ps.forEach((p) => { p.o = Math.min(far - p.R * 0.4, Rs + p.R + 26 * u + (p.d / dmax) * (far - Rs - p.R - 40 * u)); p.a = Math.atan2(p.s.y - sun.y, p.s.x - sun.x); });
-    // Orbits closer than a hair apart are eased out; planets that collide slide along their own.
-    for (let i = 1; i < ps.length; i++) if (ps[i].o - ps[i - 1].o < 13 * u) ps[i].o = Math.min(far, ps[i - 1].o + 13 * u);
-    const put = (p: (typeof ps)[0]) => { p.x = cx + Math.cos(p.a) * p.o; p.y = cy + Math.sin(p.a) * p.o; }; ps.forEach(put);
-    for (let t = 0; t < 300; t++) for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) { const a = ps[i], b = ps[j], need = a.R + b.R + 40 * u; if (Math.hypot(a.x - b.x, a.y - b.y) >= need) continue; const dir = Math.sin(a.a - b.a) >= 0 ? 1 : -1, k = a.R / (a.R + b.R); a.a += dir * 0.02 * (1 - k); b.a -= dir * 0.02 * k; put(a); put(b); }
-    c.lineWidth = 1.3 * u; for (const p of ps) { c.strokeStyle = css(ink, 0.2); c.beginPath(); c.arc(cx, cy, p.o, 0, 7); c.stroke(); }
-    const at = new Map(ps.map((p) => [p.s.i, p]));
-    touching(m).filter((t) => at.has(t.a.i) && at.has(t.b.i)).slice(0, 6).forEach((t, i, l) => { const a = at.get(t.a.i)!, b = at.get(t.b.i)!, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, k = 0.22; c.strokeStyle = css(ink, 0.62); c.lineWidth = lerp(1.4, 5, t.v / l[0].v) * u; c.setLineDash([2 * u, 9 * u]); c.lineCap = "round"; c.beginPath(); c.moveTo(a.x, a.y); c.quadraticCurveTo(mx + (mx - cx) * k, my + (my - cy) * k, b.x, b.y); c.stroke(); c.setLineDash([]); });
-    if (!light) { const G = c.createRadialGradient(cx, cy, Rs * 0.7, cx, cy, Rs * 2.5), gl = shade(sun.rgb, 0.12); G.addColorStop(0, css(gl, 0.42)); G.addColorStop(0.35, css(gl, 0.13)); G.addColorStop(1, css(gl, 0)); c.fillStyle = G; c.fillRect(0, 0, w, h); }
-    const ball = (x: number, y: number, R: number, s: Swatch, shadeIt: boolean) => { c.save(); c.beginPath(); c.arc(x, y, R, 0, 7); c.fillStyle = css(s.rgb); c.fill(); c.clip(); if (shadeIt) { const a = Math.atan2(y - cy, x - cx); c.fillStyle = css(light ? shade(s.rgb, -0.12) : [lerp(s.rgb[0], g[0] * 0.5, 0.6), lerp(s.rgb[1], g[1] * 0.5, 0.6), lerp(s.rgb[2], g[2] * 0.6, 0.6)]); c.fillRect(x - R, y - R, R * 2, R * 2); c.fillStyle = css(s.rgb); c.beginPath(); c.arc(x - Math.cos(a) * R * 0.62, y - Math.sin(a) * R * 0.62, R * 1.12, 0, 7); c.fill(); } c.restore(); const near = Math.abs(s.L - toLab(...g)[0]) < 0.17; if (near) { c.strokeStyle = css(shade(s.rgb, light ? -0.2 : 0.25)); c.lineWidth = 2 * u; c.beginPath(); c.arc(x, y, R, 0, 7); c.stroke(); } };
-    ball(cx, cy, Rs, sun, false);
-    const boxes: number[][] = [[cx - Rs, cy - Rs, cx + Rs, cy + Rs], ...ps.map((p) => [p.x - p.R, p.y - p.R, p.x + p.R, p.y + p.R])], K = new Set(L.keep.map((k) => k.i));
-    for (const p of ps) { ball(p.x, p.y, p.R, p.s, true); const mo = Math.min(12, p.n - 1); for (let i = 0; i < mo; i++) { const ring = i < 5 ? 0 : 1, a = (i / (ring ? 7 : 5)) * 6.2832 + p.a + ring, d = p.R + (11 + ring * 10) * u; c.fillStyle = css(shade(p.s.rgb, light ? -0.04 : 0.09)); c.beginPath(); c.arc(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 2.9 * u, 0, 7); c.fill(); } }
-    text(c, cap(nm(sun)), cx, cy + 9 * u, clamp(Rs * 0.24, 18 * u, 32 * u), inkOn(sun.rgb), { bold: true, align: "center", max: Rs * 1.7 });
-    for (const p of [...ps].sort((a, b) => +K.has(b.s.i) - +K.has(a.s.i) || b.R - a.R)) { const s = cap(nm(p.s)), z = (K.has(p.s.i) ? 25 : 20) * u; c.font = `700 ${z}px sans-serif`; const tw = c.measureText(s).width * 0.98, off = p.R + (p.n > 6 ? 30 : p.n > 1 ? 20 : 9) * u, spots: Pt[] = [[p.x + off, p.y + z * 0.35], [p.x - off - tw, p.y + z * 0.35], [p.x - tw / 2, p.y + off + z], [p.x - tw / 2, p.y - off]]; const ok = spots.find(([x, y]) => x > 8 * u && x + tw < w - 8 * u && y - z > 0 && y < h - 120 * u && !boxes.some((b) => x < b[2] + 4 * u && x + tw > b[0] - 4 * u && y - z < b[3] && y > b[1])); if (!ok) continue; boxes.push([ok[0], ok[1] - z, ok[0] + tw, ok[1]]); text(c, s, ok[0], ok[1], z, ink, { bold: true, a: K.has(p.s.i) ? 1 : 0.8 }); }
-    const last = ps.at(-1), first = ps[0], line = !last ? "One color, and nothing in orbit." : ps.length === 1 ? `${cap(nm(last.s))} is alone, far from ${nm(sun)}.` : `${cap(nm(first.s))} stays closest to ${nm(sun)}. ${cap(nm(last.s))} is the farthest out.`;
-    foot(c, o, "Orbits", line, g); return line;
+  id: "orbits", name: "Circles of shades", group: "Evidence", ...CARD,
+  says: "Every circle is one color, as large as its amount. Its rings are its real shades in equal parts, and it lies near its place in the picture.",
+  draw(c, m, { w, h }) {
+    const u = w / 1080, g = ground(m, 0.965, 0.006), sh = shades(m, 9), W = w - 80 * u, H = h - 200 * u, one = Math.sqrt((W * H * 0.68) / Math.PI), P = m.pal.map((s) => ({ s, R: Math.max(20 * u, Math.min(W / 2, one * Math.sqrt(s.share))), x: 0, y: 0 })); fill(c, g, w, h);
+    for (const p of P) { p.x = 40 * u + p.s.x * W; p.y = 40 * u + p.s.y * H; }
+    const tie = touching(m).slice(0, P.length), gap = 7 * u;
+    // If they do not all fit, every circle shrinks by the same part and settles again.
+    for (let go = 0; go < 14; go++) { for (let t = 0; t < 700; t++) {
+      const pull = 0.02 * (1 - t / 700); for (const p of P) { p.x += (40 * u + p.s.x * W - p.x) * pull; p.y += (40 * u + p.s.y * H - p.y) * pull; }
+      for (const { a, b } of tie) { const p = P[a.i], q = P[b.i], dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1, k = (Math.max(0, d - p.R - q.R - gap) / d) * pull; p.x += dx * k; p.y += dy * k; q.x -= dx * k; q.y -= dy * k; }
+      for (let i = 0; i < P.length; i++) for (let j = 0; j < i; j++) { const p = P[i], q = P[j], dx = q.x - p.x || 0.1, dy = q.y - p.y || 0.1, d = Math.hypot(dx, dy), need = p.R + q.R + gap; if (d < need) { const k = (need - d) / d / (p.R + q.R); p.x -= dx * k * q.R; p.y -= dy * k * q.R; q.x += dx * k * p.R; q.y += dy * k * p.R; } }
+      for (const p of P) { p.x = clamp(p.x, 40 * u + p.R, w - 40 * u - p.R); p.y = clamp(p.y, 40 * u + p.R, Math.max(40 * u + p.R, 40 * u + H - p.R)); }
+    } if (!P.some((p, i) => P.some((q, j) => j < i && Math.hypot(p.x - q.x, p.y - q.y) < p.R + q.R - 1))) break; for (const p of P) p.R *= 0.95; }
+    let best = 0, who = m.pal[0];
+    for (const { s, x, y, R } of P) { const l = [...sh[s.i]].reverse(), d = toLab(...l.at(-1)!)[0] - toLab(...l[0])[0]; if (d > best && s.share > 0.05) { best = d; who = s; } l.forEach((q, i) => { c.fillStyle = css(q); c.beginPath(); c.arc(x, y, R * Math.sqrt(1 - i / l.length), 0, 7); c.fill(); }); if (toLab(...g)[0] - s.L < 0.08) { c.strokeStyle = css(shade(s.rgb, -0.15)); c.lineWidth = 2 * u; c.beginPath(); c.arc(x, y, R, 0, 7); c.stroke(); } const mid = l.at(-1)!; if (R > 64 * u) text(c, cap(nm(s)), x, y + 9 * u, clamp(R * 0.2, 20 * u, 34 * u), inkOn(mid), { bold: true, align: "center", max: R * 1.5 }); else if (R > 34 * u) text(c, cap(nm(s)), x, y + 6 * u, 17 * u, inkOn(mid), { bold: true, align: "center", max: R * 1.75 }); }
+    const a = m.pal[0], line = `${cap(nm(a))} is the largest at ${pct(a.share)}. ${best < 0.03 ? "Every color here is flat." : `${cap(nm(who))} has the widest range of shades.`}`;
+    foot(c, { w, h } as never, "Circles of shades", line, g); return line;
   },
 };
 

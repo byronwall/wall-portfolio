@@ -14,7 +14,7 @@ import { dropWall } from "./pool.ts";
 
 export type Tile = { key: string; study: Study; tex?: string; name: string; group: string; picks?: string[] };
 export const found = new Map<string, string>(); // findings by image and study
-const LEAD = ["loud", "same", "across", "tubes", "plate", "handshakes", "matter", "metro"];
+const LEAD = ["shadesin", "tubes", "metro", "handshakes", "houses", "roots", "jar", "race"];
 const dull = /^(No strong|Nothing here|Every color here is perfectly|This picture holds up)/;
 
 export function justify(ts: Tile[], m: Model, w: number, want: number) {
@@ -34,7 +34,7 @@ export function Wall() {
   const groups = createMemo(() => { const m = new Map<string, number>([["All", STUDIES.length]]); STUDIES.forEach((t) => m.set(t.group, (m.get(t.group) ?? 0) + 1)); return [...m]; });
   createEffect(on(view, () => setGroup("All")));
   createEffect(on([cur, pair], () => { dropWall(); setLines({}); }));
-  const lead = createMemo(() => LEAD.map((id) => ({ s: STUDIES.find((s) => s.id === id)!, l: lines()[id] })).filter((f) => !f.l || !dull.test(f.l)).slice(0, 4));
+  const lead = createMemo(() => LEAD.map((id) => ({ s: STUDIES.find((s) => s.id === id)!, l: lines()[id] })).filter((f) => groupOf(f.s.id) !== "bad" && (!f.l || !dull.test(f.l))).slice(0, 4));
   return (
     <main ref={box}>
       <Show when={view() === "studies"}>

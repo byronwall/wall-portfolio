@@ -22,7 +22,7 @@ export const [cur, setCur] = createSignal<Item>();
 export const [pair, setPair] = createSignal<number[]>([]); // others used by the studies that take several images
 export const [view, setView] = createSignal<"studies" | "themes" | "textures" | "ranking">("studies");
 export const [note, setNote] = createSignal("");
-export const [stage, setStage] = createSignal<{ study: Study; turn: number; tex?: string; grain: number; picks?: string[]; layout?: Layout }>();
+export const [stage, setStage] = createSignal<{ study: Study; turn: number; tex?: string; grain: number; picks?: string[]; layout?: Layout; kind?: string }>();
 export const [picks, setPicks] = createSignal<string[]>([]);
 export const [layout, setLayout] = createSignal<Layout>("strips");
 let timer = 0;
@@ -61,7 +61,7 @@ export const ask = (a: Parameters<typeof send>[0], wall?: boolean) => send(study
 export const model = () => cur()?.model;
 export const idsFor = (s: Study) => (cur() ? [cur()!.id, ...(s.many ? pair() : [])] : []);
 export const open = (study: Study, t?: string, turn = 0) => setStage({ study, turn, tex: t, grain: 1, ...(study.dims ? { picks: picks().length ? picks() : undefined, layout: layout() } : {}) });
-export const link = createMemo(() => { const m = model(), s = stage(); if (!m) return ""; const p = new URLSearchParams({ c: encode(m) }); if (s) { p.set("s", s.study.id); if (s.turn) p.set("r", String(s.turn)); if (s.tex) p.set("t", s.tex); if (s.picks) p.set("x", s.picks.join(".")); if (s.layout) p.set("l", s.layout); const b = brief(); if (s.study.theme && b) p.set("b", packBrief(b)); } return `${location.origin}/s?${p}`; });
+export const link = createMemo(() => { const m = model(), s = stage(); if (!m) return ""; const p = new URLSearchParams({ c: encode(m) }); if (s) { p.set("s", s.study.id); if (s.turn) p.set("r", String(s.turn)); if (s.tex) p.set("t", s.tex); if (s.picks) p.set("x", s.picks.join(".")); if (s.layout) p.set("l", s.layout); if (s.kind) p.set("k", s.kind); const b = brief(); if (s.study.theme && b) p.set("b", packBrief(b)); } return `${location.origin}/s?${p}`; });
 export const canLink = /^https?:/.test(location.protocol) && !document.documentElement.hasAttribute("data-artifact") && self === top;
 export { STUDIES };
-void choose(items()[0]).then(() => { const b = unpackBrief(q.get("b")); if (shared && b) setBrief(b); const s = studyBy(q.get("s")); const x = q.get("x")?.split(".").filter((t) => texture(t)).slice(0, 5), l = LAYOUTS.find(([l]) => l === q.get("l")); if (x?.length) setPicks(x); if (l) setLayout(l[0]); if (shared && s) open(s, q.get("t") ?? undefined, +(q.get("r") ?? 0) || 0); });
+void choose(items()[0]).then(() => { const b = unpackBrief(q.get("b")); if (shared && b) setBrief(b); const s = studyBy(q.get("s")); const x = q.get("x")?.split(".").filter((t) => texture(t)).slice(0, 5), l = LAYOUTS.find(([l]) => l === q.get("l")); if (x?.length) setPicks(x); if (l) setLayout(l[0]); if (shared && s) { open(s, q.get("t") ?? undefined, +(q.get("r") ?? 0) || 0); const k = q.get("k"); if (s.kinds?.some(([id]) => id === k)) setStage({ ...stage()!, kind: k! }); } });

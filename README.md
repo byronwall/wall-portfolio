@@ -1,6 +1,6 @@
 # Color studies
 
-Drop in a picture and see what its colors are doing, not only which ones are there. 52 studies, 58 textures, 6 themes, and a texture survey puts up to five on one surface.
+Drop in a picture and see what its colors are doing, not only which ones are there. 51 studies, 58 textures, 6 themes, and a texture survey puts up to five on one surface.
 
 ```bash
 pnpm install
@@ -15,7 +15,7 @@ pnpm check:draw     # draws everything on every sample and on awkward inputs
 - **Two pictures of one place** at different hours. Common ground shows which colors stayed.
 - **A picture with one small bright thing.** Loud for its size and Take one away show how much work it does.
 - **A gray or foggy picture.** Blotting paper and Take one away find the color inside it.
-- **A screenshot or a logo.** Fewest tubes and Give it a day job are the useful ones.
+- **A screenshot or a logo.** Fewest tubes and Design system are the useful ones.
 - **Something ugly.** A receipt, a parking lot, a cluttered desk. If a study looks good on that, it is a good study.
 
 ## Rank and comment

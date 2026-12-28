@@ -131,40 +131,26 @@ function walk(m: Model, n: number) {
 
 export const handshakes: Study = {
   id: "handshakes", name: "Handshakes", group: "Evidence", ...STRIP,
-  says: "The colors between colors. Each strip is a real border from the image, stretched tall.",
+  says: "What happens where two colors meet. The steps between them are the real in-between colors on that border. A tall set of steps is a soft border, a thin one is hard.",
   strips: (m) => clamp(walk(m, 10).length, 1, 10),
   draw(c, m, { w, h, r }) {
-    const ws = walk(m, 10), n = Math.max(1, ws.length), sw = w / n, u = h / 2048;
+    const ws = walk(m, 10), n = Math.max(1, ws.length), sw = w / n, u = h / 2048, K = 7;
     if (!ws.length) { fill(c, m.pal[0].rgb, w, h); return "No two colors here differ enough to have a border."; }
-    let soft = { v: -1, t: "" }, hard = { v: 99, t: "" };
-    ws.forEach(([a, b], k) => {
-      // Keep the cleanest crossings: A on one side, B on the other. Blend between them across the strip.
-      const A = m.pal[a].lab, B = m.pal[b].lab, off2 = (p: Prof) => [2, 6, 10].reduce((t, i) => t + dist(toLab(...p.px[i]), A) + dist(toLab(...p.px[47 - i]), B), 0);
-      const all = borders(m, a, b, 260, r), clean = all.map((p) => ({ p, q: off2(p) })).sort((p, q) => p.q - q.q).slice(0, 26).map((z) => z.p), ps = clean.sort((p, q) => p.mid - q.mid), flip = k % 2 === 1;
-      const fade = all.map((p) => p.fade).sort((p, q) => p - q)[all.length >> 1] / 48 * 0.08;
-      const nmz = `${nm(m.pal[a])} into ${nm(m.pal[b])}`;
-      if (fade > soft.v) soft = { v: fade, t: nmz };
-      if (fade < hard.v) hard = { v: fade, t: nmz };
-      const W = Math.ceil(sw), x0 = Math.round(k * sw);
-      const cols = Array.from({ length: W }, (_, x) => {
-        const g = (x0 + x) / h; // one ragged line runs through the whole rail
-        const s = clamp(0.5 + (fbm(g * 9, 3, 2, 3) - 0.5) * 1.7) * (ps.length - 1), i = s | 0;
-        return { p: ps[i], q: ps[Math.min(ps.length - 1, i + 1)], t: s - i, off: Math.sin(g * 6.1 + 1) * 0.16 + (fbm(g * 60, 8, 3, 3) - 0.5) * 0.1 };
-      });
-      pixels(c, W, h, (x, y) => {
-        const { p, q, t: z, off } = cols[x];
-        let v = y / h + (flip ? -off : off) * Math.sin((y / h) * Math.PI);
-        if (flip) v = 1 - v;
-        // Stretch the middle, where the change is
-        const e = clamp(0.5 + Math.sign(v - 0.5) * Math.abs((v - 0.5) * 2) ** 1.7 * 0.5) * 47, i = e | 0, t = e - i, A = mix3(p.px[i], q.px[i], z), B = mix3(p.px[Math.min(47, i + 1)], q.px[Math.min(47, i + 1)], z);
-        return [lerp(A[0], B[0], t), lerp(A[1], B[1], t), lerp(A[2], B[2], t)];
-      }, x0, 0);
-      const top = flip ? b : a, bot = flip ? a : b, it = inkOn(m.pal[top].rgb), ib = inkOn(m.pal[bot].rgb);
-      text(c, cap(nm(m.pal[top])), x0 + 24 * u, 58 * u, 34 * u, it, { bold: true, max: sw - 40 * u });
-      text(c, cap(nm(m.pal[bot])), x0 + 24 * u, h - 62 * u, 34 * u, ib, { bold: true, max: sw - 40 * u });
-      text(c, `Fades over ${(fade * 100).toFixed(1)}% of the width`, x0 + 24 * u, h - 30 * u, 19 * u, ib, { a: 0.75, max: sw - 40 * u });
+    const meet = ws.map(([a, b]) => {
+      const A = m.pal[a].lab, B = m.pal[b].lab, ab = dist(A, B) ** 2, all = borders(m, a, b, 260, r), got = Array.from({ length: K }, () => [0, 0, 0, 0]);
+      // Colors that lie between the two are sorted by how far across they are, then averaged.
+      for (const p of all) for (const q of p.px) { const l = toLab(...q), t = ((l[0] - A[0]) * (B[0] - A[0]) + (l[1] - A[1]) * (B[1] - A[1]) + (l[2] - A[2]) * (B[2] - A[2])) / ab, off = dist(l, mixLab(A, B, clamp(t))); if (t < 0.08 || t > 0.92 || off > Math.sqrt(ab) * 0.45) continue; const g = got[Math.min(K - 1, (((t - 0.08) / 0.84) * K) | 0)]; l.forEach((v, i) => (g[i] += v)); g[3]++; }
+      const fades = all.map((p) => p.fade).sort((p, q) => p - q);
+      return { a, b, fade: ((fades[all.length >> 1] ?? 0) / 48) * 0.08, steps: got.map((g, i) => (g[3] > 3 ? toRgb([g[0] / g[3], g[1] / g[3], g[2] / g[3]]) : toRgb(mixLab(A, B, (i + 1) / (K + 1))))) };
+    }), top = Math.max(...meet.map((q) => q.fade)) || 1, low = Math.min(...meet.map((q) => q.fade));
+    meet.forEach(({ a, b, fade, steps }, k) => {
+      // Every second strip is upside down, so a color runs on into the next strip.
+      const flip = k % 2 === 1, A = m.pal[flip ? b : a], B = m.pal[flip ? a : b], st = flip ? [...steps].reverse() : steps, tall = h * lerp(0.05, 0.56, top - low < 0.002 ? 0.5 : (fade - low) / (top - low)), y0 = lerp(0.12 * h, h * 0.86 - tall, clamp(A.share / (A.share + B.share))), x0 = Math.round(k * sw), W = Math.round((k + 1) * sw) - x0;
+      c.fillStyle = css(A.rgb); c.fillRect(x0, 0, W, h); c.fillStyle = css(B.rgb); c.fillRect(x0, y0 + tall, W, h); st.forEach((q, i) => { const y = Math.round(y0 + (i * tall) / K); c.fillStyle = css(q); c.fillRect(x0, y, W, Math.round(y0 + ((i + 1) * tall) / K) - y); });
+      text(c, cap(nm(A)), x0 + 24 * u, 62 * u, 36 * u, inkOn(A.rgb), { bold: true, max: sw - 40 * u }); text(c, cap(nm(B)), x0 + 24 * u, h - 40 * u, 36 * u, inkOn(B.rgb), { bold: true, max: sw - 40 * u });
     });
-    return n > 1 ? `Softest meeting: ${soft.t}. Hardest: ${hard.t}.` : `${cap(soft.t)}, one border.`;
+    const say = (q: (typeof meet)[0]) => `${nm(m.pal[q.a])} into ${nm(m.pal[q.b])}`, o = [...meet].sort((p, q) => q.fade - p.fade);
+    return n > 1 ? `Softest meeting: ${say(o[0])}. Hardest: ${say(o.at(-1)!)}.` : `${cap(say(o[0]))}, one border.`;
   },
 };
 
@@ -268,29 +254,23 @@ export const loud: Study = {
 };
 
 export const terrain: Study = {
-  id: "terrain", name: "Light as height", group: "Places", ...CARD,
-  says: "Bright areas are plateaus, dark areas are valleys. Unlike hues on one level have no light contrast at all.",
+  id: "terrain", name: "Stacked paper", group: "Made things", ...CARD,
+  says: "The largest color is the bottom sheet. Every rarer color is cut out and laid one sheet higher, so the rarest sits on top.",
   draw(c, m, { w, h }) {
-    const u = w / 1080, G = clamp(Math.round((480 * m.w) / m.h), 16, 250), gh = Math.max(4, Math.round((G * m.h) / m.w)), sky = ground(m, 0.93, 0.02), H = new Float32Array(G * gh), T = 11;
-    fill(c, sky, w, h);
-    let lo = 1, hi = 0;
-    for (const s of m.pal) if (s.share > 0.004) { lo = Math.min(lo, s.L); hi = Math.max(hi, s.L); }
-    const src = Float32Array.from({ length: G * gh }, (_, i) => toLab(...uv(m, ((i % G) + 0.5) / G, ((i / G | 0) + 0.5) / gh))[0]);
-    const lbl = Uint8Array.from({ length: G * gh }, (_, i) => label(m, ((i % G) + 0.5) / G, ((i / G | 0) + 0.5) / gh));
-    for (let y = 0; y < gh; y++) for (let x = 0; x < G; x++) { let s = 0, n = 0; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const X = x + i, Y = y + j; if (X >= 0 && Y >= 0 && X < G && Y < gh) { s += src[Y * G + X]; n++; } } H[y * G + x] = Math.round(clamp((s / n - lo) / (hi - lo || 1)) * T) / T; }
-    const mx = 60 * u, cw = (w - 2 * mx) / G, dy = Math.min((h * 0.62) / gh, cw * 1.05), Z = 210 * u, top = Math.max(Z + 40 * u, (h - 150 * u + Z * 0.6 - gh * dy) / 2);
+    const u = w / 1080, G = clamp(Math.round((480 * m.w) / m.h), 16, 270), gh = Math.max(4, Math.round((G * m.h) / m.w)), bg = ground(m, 0.93, 0.02), n = m.pal.length; fill(c, bg, w, h);
+    // Each place takes the commonest color around it, so the sheets have clean edges.
+    let lbl = Uint8Array.from({ length: G * gh }, (_, i) => label(m, ((i % G) + 0.5) / G, ((i / G | 0) + 0.5) / gh));
+    for (let t = 0; t < 2; t++) { const q = lbl; lbl = q.map((_, i) => { const x = i % G, y = (i / G) | 0, v = new Uint8Array(n); let b = q[i]; for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) { const X = x + k, Y = y + j; if (X < 0 || Y < 0 || X >= G || Y >= gh) continue; const e = q[Y * G + X]; if (++v[e] > v[b]) b = e; } return b; }); }
+    const Z = Math.min(140, 12 * n) * u, H = Float32Array.from(lbl, (v) => (v + 1) / n), mx = 56 * u, cw = (w - 2 * mx) / G, dy = Math.min((h - 190 * u - Z) / gh, cw), top = Z + 30 * u + (h - 190 * u - Z - gh * dy) / 2, lift = Z / n / cw;
     for (let y = 0; y < gh; y++) for (let x = 0; x < G; x++) {
-      const i = y * G + x, z = H[i], sx = mx + x * cw, sy = top + y * dy - z * Z;
-      let sh = 0;
-      for (let k = 1; k < 26; k++) { const X = x - k, Y = Math.round(y - k * 0.45); if (X < 0 || Y < 0) break; if (H[Y * G + X] > z + k * 0.017) { sh = 1; break; } }
-      const rgb = m.pal[lbl[i]].rgb, zf = y + 1 < gh ? H[i + G] : -0.18;
-      c.fillStyle = css(shade(rgb, sh ? -0.1 : 0.015)); c.fillRect(sx, sy, cw + 0.7, dy + 0.9);
-      if (zf < z) { c.fillStyle = css(shade(rgb, -0.17, 0.9)); c.fillRect(sx, sy + dy, cw + 0.7, (z - zf) * Z + 1); c.fillStyle = css(shade(rgb, 0.1), 0.8); c.fillRect(sx, sy + dy - 1.2 * u, cw + 0.7, 1.6 * u); }
+      const i = y * G + x, z = H[i], sx = mx + x * cw, sy = top + y * dy - z * Z, rgb = m.pal[lbl[i]].rgb, zf = y + 1 < gh ? H[i + G] : 0; let sh = 0;
+      // Light comes from the upper left; a sheet darkens what lies just below and right of its edge.
+      for (let k = 1; k < 22 && !sh; k++) { const X = x - k, Y = Math.round(y - k * 0.6); if (X < 0 || Y < 0) break; const up = (H[Y * G + X] - z) * n * lift; if (up > k * 0.9) sh = 1 - k / (up / 0.9 + 1); }
+      c.fillStyle = css(sh ? shade(rgb, -0.03 - 0.09 * sh) : rgb); c.fillRect(sx, sy, cw + 0.7, dy + 0.9);
+      if (zf < z) { const d = (z - zf) * Z; c.fillStyle = css(shade(rgb, -0.13)); c.fillRect(sx, sy + dy, cw + 0.7, d + 1); c.fillStyle = css(shade(rgb, 0.09)); c.fillRect(sx, sy + dy - 0.8 * u, cw + 0.7, 1.8 * u); }
     }
-    const t = touching(m).filter(({ a, b }) => Math.abs(a.L - b.L) < 0.05 && dist(a.lab, b.lab) > 0.09)[0];
-    const line = t ? `${cap(nm(t.a))} and ${nm(t.b)} stand at the same height. In gray they would merge.` : "Every pair of neighbors here also differs in light.";
-    foot(c, { w, h } as never, "Light as height", line, sky);
-    return line;
+    const a = m.pal[0], z = m.pal[n - 1], line = n < 2 ? "One color, one sheet." : `${n} sheets. ${cap(nm(a))} is at the bottom with ${pct(a.share)}, ${nm(z)} on top with ${pct(z.share)}.`;
+    foot(c, { w, h } as never, "Stacked paper", line, bg); return line;
   },
 };
 

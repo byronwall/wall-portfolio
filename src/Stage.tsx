@@ -19,7 +19,7 @@ export function Stage() {
   let cv!: HTMLCanvasElement, area!: HTMLDivElement;
   const st = () => stage()!, z = createMemo(() => size(st().study, model()!, st()));
   onMount(() => { const ro = new ResizeObserver(() => setBox({ w: area.clientWidth - 48, h: area.clientHeight - 48 })); ro.observe(area); const k = (e: KeyboardEvent) => { if ((e.target as HTMLElement).matches("input,select,textarea")) return; if (e.key === "Escape") play() ? setPlay(false) : setStage(); if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1); }; addEventListener("keydown", k); document.body.style.overflow = "hidden"; onCleanup(() => { ro.disconnect(); removeEventListener("keydown", k); document.body.style.overflow = ""; }); });
-  const job = () => ({ study: st().study.id, ids: idsFor(st().study), turn: st().turn, tex: st().tex, grain: st().grain, picks: st().picks, layout: st().layout, guess: guess() });
+  const job = () => ({ study: st().study.id, ids: idsFor(st().study), turn: st().turn, tex: st().tex, grain: st().grain, picks: st().picks, layout: st().layout, kind: st().kind, guess: guess() });
   createEffect(on(() => st().study, () => { setGuess(); setPlay(false); setFeed(false); setTrying(false); }));
   createEffect(on([stage, guess, cur], () => {
     let live = true; onCleanup(() => (live = false)); setErr(""); setBusy(true); const big = z().w > 1400 ? 0.75 : 1;
@@ -32,7 +32,7 @@ export function Stage() {
   const step = (d: number) => { const l = [...order().flatMap((id) => display(id) ?? []), ...STUDIES.filter((s) => !groupOf(s.id)).map((study) => ({ study, tex: undefined as string | undefined })), ...bad().flatMap((id) => display(id) ?? [])], i = Math.max(l.findIndex((x) => x.study === st().study && x.tex === st().tex), l.findIndex((x) => x.study === st().study && !x.tex && !l.some((y) => y.study === x.study && y.tex === st().tex))), n = l[(i + d + l.length) % l.length]; open(n.study, n.tex); };
   const n = () => stripsOf(st().study, model()!, st());
   const ok = (s: string) => { setDid(s); setTimeout(() => setDid((d) => (d === s ? "" : d)), 1300); };
-  const file = () => `${cur()!.name}-${st().study.id}${st().tex ? "-" + st().tex : ""}`.replace(/[^\w-]+/g, "-").toLowerCase();
+  const file = () => `${cur()!.name}-${st().study.id}${st().tex ? "-" + st().tex : ""}${st().kind ? "-" + st().kind : ""}`.replace(/[^\w-]+/g, "-").toLowerCase();
   const act = async (id: string, f: () => Promise<void | boolean>) => { try { setDid(id + "…"); if ((await f()) === false) setDid(""); else ok(id); } catch (e) { setDid(""); say(e instanceof Error && e.message ? e.message : "That did not work."); } };
   const png = (as: "png" | "card" | "strips") => ask({ ...job(), scale: as === "card" ? 0.6 : 1, as });
   const copyPng = () => act("copy", async () => { await navigator.clipboard.write([new ClipboardItem({ "image/png": png("png").then((o) => o.blobs[0]) })]); });
@@ -65,6 +65,7 @@ export function Stage() {
         <Show when={canRank()}><div class="judge"><RankButton id={idOf(st().study.id, st().tex)} /><Note id={idOf(st().study.id, st().tex)} /></div></Show>
         <div class="tray">
           <Show when={st().study.dims}><div class="layouts"><For each={LAYOUTS}>{([id, name]) => <button class="act" classList={{ on: (st().layout ?? "strips") === id }} onClick={() => { setLayout(id); setStage({ ...st(), layout: id }); }}>{name}</button>}</For></div></Show>
+          <Show when={st().study.kinds}><h3>Pattern</h3><div class="layouts"><For each={st().study.kinds}>{([id, name], i) => <button class="act" classList={{ on: (st().kind ?? st().study.kinds![0][0]) === id }} onClick={() => setStage({ ...st(), kind: i() ? id : undefined })}>{name}</button>}</For></div></Show>
           <Show when={st().study.wears}><h3>Finished versions</h3><Picker study={st().study} list={byRank(st().study.wears!, (t) => idOf(st().study.id, t))} value={st().tex} pick={(t) => setStage({ ...st(), tex: t })} /></Show>
           <Show when={!st().study.dims}><button class="try" onClick={() => setTrying(!trying())}>{trying() ? "Hide textures" : st().study.wears ? "Try the other textures" : "Try a texture on this"}<span class="busy" classList={{ on: busy() }}>Drawing…</span></button></Show>
           <Show when={(trying() || st().tex) && !st().study.dims}><label class="grain">Texture size <input type="range" min="0.5" max="2.5" step="0.1" disabled={!st().tex} value={st().grain} onChange={(e) => setStage({ ...st(), grain: +e.currentTarget.value })} /></label></Show>

@@ -6,7 +6,7 @@ import type { Ctx } from "./paint.ts";
 
 export type Opts = { w: number; h: number; r: Rng; seed: number; all: Model[]; guess?: Lab[]; look?: Look } & Pick5;
 /** The texture survey's own choices. */
-export type Pick5 = { picks?: string[]; layout?: "strips" | "bands" | "chart" | "blots" | "patch"; grain?: number };
+export type Pick5 = { picks?: string[]; layout?: "strips" | "bands" | "chart" | "blots" | "patch"; grain?: number; kind?: string };
 export type Study = {
   dims?: (m: Model, o: Pick5) => { w: number; h: number };
   id: string; name: string;
@@ -17,6 +17,7 @@ export type Study = {
   strips?: (m: Model) => number; // a rail of this many tall strips, drawn as one wide picture
   fit?: boolean; // takes the shape of the image
   wears?: string[]; // textures that make this study better, offered as finished versions
+  kinds?: [string, string][]; // other ways to draw the same study, the default first
   many?: boolean; // needs two or more images
   draw: (c: Ctx, m: Model, o: Opts) => string | void; // returns a one-line finding, for the caption and post text
 };

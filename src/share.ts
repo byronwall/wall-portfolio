@@ -42,10 +42,10 @@ export const size = (s: Study, m: Model, o: Pick5 = {}) => { if (s.dims) return 
 /** How many tall strips a study can be cut into, or 0. */
 export const stripsOf = (s: Study, m: Model, o: Pick5 = {}) => (s.dims ? ((o.layout ?? "strips") !== "bands" && o.layout !== "chart" && o.layout !== "patch" ? Math.round(s.dims(m, o).w / 372) : 0) : s.strips?.(m) ?? 0);
 /** Draws one study. The same call serves the wall, the stage, exports and the link preview. */
-export function render({ study, m, all, turn, scale, guess, tex, grain, picks, layout, brief }: Job) {
+export function render({ study, m, all, turn, scale, guess, tex, grain, picks, layout, kind, brief }: Job) {
   let seen: Look | undefined; if (study.theme) { const l = look(m, brief, study.theme); m = l.m; seen = l.look; turn += brief?.seed ?? 0; }
   const z = size(study, m, { picks, layout }), w = Math.round(z.w * scale), h = Math.round(z.h * scale), cv = canvas(w, h), seed = m.seed + turn * 7919;
-  let line = ""; const draw = () => { line = study.draw(ctxOf(cv), m, { w, h, r: rng(seed), seed, all, guess, picks, layout, grain, look: seen }) || study.says; }, t = texture(tex);
+  let line = ""; const draw = () => { line = study.draw(ctxOf(cv), m, { w, h, r: rng(seed), seed, all, guess, picks, layout, kind, grain, look: seen }) || study.says; }, t = texture(tex);
   if (t) wordsLast(draw, () => applyTexture(cv, m, t, scale, grain)); else draw();
   return { cv, line };
 }

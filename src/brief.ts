@@ -18,8 +18,8 @@ export type Kept = { what: string; rgb: RGB; share: number; patches: number; i: 
 export const THEMES: { id: string; name: string; for: string; studies: string[]; survey: string[] }[] = [
   { id: "city", name: "City", for: "Bright spots in the dark", studies: ["signs", "houses", "metro", "lamps"], survey: ["led", "tube", "halftone", "ribbed", "riso"] },
   { id: "garden", name: "Garden", for: "Many small patches on a plain field", studies: ["oneplant", "meadow", "roots", "pots"], survey: ["granulate", "pencil", "satin", "linocut", "riso"] },
-  { id: "underwater", name: "Underwater", for: "Colors pressed together", studies: ["reefwall", "sea", "islands", "terrain"], survey: ["ribbed", "scales", "granulate", "riso", "beads"] },
-  { id: "space", name: "Space", for: "Bright things that float", studies: ["orbits", "roots", "plate", "metro"], survey: ["stipple", "riso", "tube", "dither", "grain"] },
+  { id: "underwater", name: "Underwater", for: "Colors pressed together", studies: ["reefwall", "sea", "islands"], survey: ["ribbed", "scales", "granulate", "riso", "beads"] },
+  { id: "space", name: "Space", for: "Bright things that float", studies: ["roots", "plate", "metro"], survey: ["stipple", "riso", "tube", "dither", "grain"] },
   { id: "modern", name: "Modern", for: "Screens, charts and posters", studies: ["contact", "loud", "flags", "job"], survey: ["riso", "cutpaper", "halftone", "dither", "facet"] },
   { id: "minimal", name: "Minimal", for: "One or two shapes, much empty space", studies: ["pair", "across", "same", "one"], survey: ["linen", "grain", "riso", "brushed", "crumple"] },
 ];
