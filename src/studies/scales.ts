@@ -15,7 +15,7 @@ function main(m: Model, n: number): Swatch[] {
 const LEFT = 182, TOP = 72, EDGE = 48, GAP = 9, CELL = (CARD.w - EDGE - LEFT) / STEPS.length - 2;
 const rows = (m: Model, o: Pick5) => { const n = chose(o, "n", "8"); return main(m, n === "all" ? 99 : +n); };
 export const scales: Study = {
-  id: "scales", dark: true, name: "Color scales", group: "Use", ...CARD, still: true,
+  id: "scales", dark: true, name: "Color scales", ...CARD, still: true,
   says: "Every main color of the picture as a full scale, light to dark, with a code for each step. The dot marks the step that is the picture's own color.",
   // The swatches are square, so the picture is as tall as its rows need.
   dims: (m, o) => ({ w: CARD.w, h: Math.round(TOP + rows(m, o).length * (CELL + GAP) - GAP + EDGE) }),
@@ -37,7 +37,7 @@ export const scales: Study = {
 /** Rows and columns for a number of pictures. */
 const grid = (n: number) => { const cols = n < 4 ? n : n === 4 ? 2 : 3; return { cols, rows: Math.ceil(n / cols) }; };
 export const spill: Study = {
-  id: "spill", dark: true, name: "Spilled out", group: "Together", w: 1350, h: 1270, many: true, own: true, still: true,
+  id: "spill", shows: true, dark: true, name: "Spilled out", w: 1350, h: 1270, many: true, own: true, still: true,
   says: "A slice of each picture, with all of its colors running out to the right. Every row keeps its height, so you can see where in the picture each color comes from.",
   opts: [{ id: "cut", name: "Slice", items: [["narrow", "Narrow"], ["half", "Half"]] }],
   draw(c, _, o: { w: number; h: number; all: Model[] } & Pick5) {

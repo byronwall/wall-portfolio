@@ -8,14 +8,14 @@ import { slide } from "./slide.ts";
 import { Themes } from "./Themes.tsx";
 import type { Study } from "./study.ts";
 import { TEXTURES } from "./textures.ts";
-import { ask, brief, setLayout, setPicks, cur, idsFor, model, open, setView, STUDIES, view, group, night, setNight, kept, big, setBig, kind, setKind } from "./state.ts";
-import { Pick } from "./Side.tsx";
+import { ask, brief, setLayout, setPicks, cur, idsFor, model, open, setView, STUDIES, view, group, night, setNight, kept, big, setBig } from "./state.ts";
+import { Pick } from "./Controls.tsx";
 import { THEMES } from "./brief.ts";
 import { BLOG } from "./blog.ts";
 
 /** Whether a study has something to change. Its card shows the sliders for that. */
 const tunes = (s: Study) => !!(s.own || s.wears || s.opts?.length);
-export type Tile = { key: string; study: Study; tex?: string; name: string; group: string; picks?: string[] };
+export type Tile = { key: string; study: Study; tex?: string; name: string; picks?: string[] };
 export function justify(ts: Tile[], m: Model, w: number, want: number) {
   const gap = 14, out: { h: number; ts: { t: Tile; w: number }[] }[] = []; let row: { t: Tile; a: number }[] = [], a = 0;
   const flush = (last: boolean) => { const h = Math.min((w - gap * (row.length - 1)) / a, last ? want : want * 1.52); out.push({ h, ts: row.map((r) => ({ t: r.t, w: Math.floor(r.a * h * 10) / 10 })) }); row = []; a = 0; };
@@ -26,15 +26,12 @@ export function Wall() {
   const [w, setW] = createSignal(1000);
   let box!: HTMLDivElement;
   onMount(() => { const ro = new ResizeObserver(() => setW(box.clientWidth)); ro.observe(box); onCleanup(() => ro.disconnect()); });
-  const tiles = createMemo(() => inOrder().map((s): Tile => ({ key: s.id, study: s, name: s.name, group: s.group })).filter((t) => kind() === "All" || t.group === kind()));
-  const groups = createMemo(() => { const m = new Map<string, number>([["All", STUDIES.length]]); STUDIES.forEach((t) => m.set(t.group, (m.get(t.group) ?? 0) + 1)); return [...m]; });
-  createEffect(on(view, () => setKind("All"), { defer: true }));
+  const tiles = createMemo(() => inOrder().map((s): Tile => ({ key: s.id, study: s, name: s.name })));
   return (
     <main ref={box}>
       <nav>
         <Show when={!BLOG}><div class="tabs"><button classList={{ on: view() === "studies" }} onClick={() => setView("studies")}>Studies <em>{STUDIES.length}</em></button><button classList={{ on: view() === "themes" }} onClick={() => setView("themes")}>Themes <em>{THEMES.length}</em></button><button classList={{ on: view() === "textures" }} onClick={() => setView("textures")}>Textures <em>{TEXTURES.length}</em></button><Show when={canRank()}><button classList={{ on: view() === "ranking" }} onClick={() => setView("ranking")}>Your ranking <em>{order().length + terrible().length}</em></button></Show></div></Show>
-        <div class="groups"><For each={view() === "studies" ? groups() : []}>{([g, n]) => <button classList={{ on: kind() === g }} onClick={() => setKind(g)}>{g} <em>{n}</em></button>}</For></div>
-        <Show when={view() === "studies"}><div class="looks"><Pick name="Size" value={big()} items={[["S", "S"], ["M", "M"], ["L", "L"]]} set={(v) => setBig(v as "S")} /><Show when={STUDIES.some((s) => s.dark)}><Pick name="Background" value={night() ? "dark" : "light"} items={[["light", "Light"], ["dark", "Dark"]]} set={(v) => setNight(v === "dark")} /></Show></div></Show>
+        <Show when={view() === "studies"}><div class="looks"><Pick quiet name="Size" value={big()} items={[["S", "S"], ["M", "M"], ["L", "L"]]} set={(v) => setBig(v as "S")} /><Show when={STUDIES.some((s) => s.dark)}><Pick quiet name="Background" value={night() ? "dark" : "light"} items={[["light", "Light"], ["dark", "Dark"]]} set={(v) => setNight(v === "dark")} /></Show></div></Show>
       </nav>
       <Show when={view() === "studies"} fallback={view() === "themes" ? <Themes w={w()} /> : view() === "ranking" ? <Ranking /> : <Survey />}><Grid tiles={tiles()} w={w()} want={(w() < 700 ? { S: 180, M: 230, L: 320 } : { S: 200, M: 290, L: 440 })[big()]} /></Show>
     </main>);

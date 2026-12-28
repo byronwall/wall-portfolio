@@ -4,6 +4,7 @@ import { angleOf, bent, CODE, colorAt, cssOf, gradOf, hexRgb, packLine, packStop
 import { count } from "./blog.ts";
 import { cur, model, say, stage } from "./state.ts";
 import { save } from "./save.ts";
+import { Pick } from "./Controls.tsx";
 
 type Set = Record<string, string>;
 const SIZES: [string, string, number, number][] = [["wide", "Wide 2560 × 1440", 2560, 1440], ["square", "Square 2048 × 2048", 2048, 2048], ["tall", "Tall 1440 × 2560", 1440, 2560], ["post", "Post 1600 × 900", 1600, 900]];
@@ -43,10 +44,10 @@ export function GradientEditor(p: { begin: () => void; put: (s: Set | undefined)
       <Show when={stage()!.set?.stops}><button class="act wide" onClick={() => { p.begin(); put({ stops: undefined }); }}>Take the stops from the line again</button></Show></div>
     <div class="choice"><h3>Look</h3><Show when={g().shape !== "round"}>{slide("a", "Angle", () => g().angle, 359, "°")}</Show><Show when={bent(g())}>{slide("bend", "Bend", () => g().bend, 100, "%")}</Show>{slide("grain", "Grain", () => g().grain, 100, "%")}
       <Show when={stage()!.set?.a && +stage()!.set!.a !== angleOf(model()!, g().line)}><button class="act wide" onClick={() => { p.begin(); put({ a: undefined }); }}>Use the angle of the line, {angleOf(model()!, g().line)}°</button></Show></div>
-    <div class="choice"><h3>Take it with you</h3><div class="seg"><For each={CODE}>{(c) => <button class="act" classList={{ on: form() === c.id }} aria-pressed={form() === c.id} onClick={() => setForm(c.id)}>{c.name}</button>}</For></div>
+    <div class="choice"><Pick name="Code" value={form()} items={CODE.map((c) => [c.id, c.name] as const)} set={setForm} />
       <pre tabindex="0">{code().of(g())}</pre>
       <Show when={code().flat && (bent(g()) || g().grain)}><p class="hint">{code().name} can't hold {[bent(g()) && "the bend", g().grain && "the grain"].filter(Boolean).join(" or ")}. This is the {g().shape === "round" ? "smooth" : "straight, smooth"} version. Canvas and the image keep everything.</p></Show>
-      <div class="pair"><button class="act main" onClick={copy}>{done() === "code" ? "Copied" : `Copy ${code().name}`}</button><button class="act" onClick={async () => { if ((await save(`${p.file}.svg`, new Blob([svgOf(g())], { type: "image/svg+xml" }))) !== false) flash("svg"); }}>{done() === "svg" ? "Saved" : "Save SVG"}</button></div>
+      <div class="pair"><button class="act" onClick={copy}>{done() === "code" ? "Copied" : `Copy ${code().name}`}</button><button class="act" onClick={async () => { if ((await save(`${p.file}.svg`, new Blob([svgOf(g())], { type: "image/svg+xml" }))) !== false) flash("svg"); }}>{done() === "svg" ? "Saved" : "Save SVG"}</button></div>
       <div class="pair"><select aria-label="Image size" value={size()} onChange={(e) => setSize(e.currentTarget.value)}><For each={SIZES}>{([id, name]) => <option value={id}>{name}</option>}</For></select><button class="act" onClick={plain}>{done() === "png" ? "Saved" : "Save image only"}</button></div></div>
   </div>;
 }

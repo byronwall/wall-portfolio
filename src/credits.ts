@@ -1,5 +1,7 @@
 /** Who made each sample picture, and the page it came from. The rest were painted by code (tools/samples.ts). */
 export type Credit = { title: string; by?: string; from: string; url: string };
+/** One line for the foot of a saved picture. No sample name means someone brought their own. */
+export const creditLine = (sample?: string) => { if (!sample) return "Image supplied by user"; const c = CREDITS[sample]; return c ? `Image: ${[c.title, c.by, c.from].filter(Boolean).join(", ")}` : "Image made for this tool"; };
 const wiki = (f: string) => `https://commons.wikimedia.org/wiki/File:${f}`;
 export const CREDITS: Record<string, Credit> = {
   plum: { title: "Plum Park in Kameido", by: "Utagawa Hiroshige, 1857", from: "Rijksmuseum", url: wiki("De_pruimenboomgaard_te_Kameido-Rijksmuseum_RP-P-1956-743.jpeg") },

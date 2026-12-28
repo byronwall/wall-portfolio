@@ -1,3 +1,4 @@
+import { Pick } from "./Controls.tsx";
 import { createEffect, createMemo, createSignal, For, on, onCleanup } from "solid-js";
 import { autoPicks, LAYOUTS, MOST, survey } from "./studies/survey.ts";
 import { texture, TEXTURES } from "./textures.ts";
@@ -18,7 +19,7 @@ export function Survey() {
       <div class="mix">
         <button class="surface" aria-label={line()} onClick={() => { if (!picks().length) setPicks(shown()); open(survey); }}><canvas ref={cv} /></button>
         <aside>
-          <div class="layouts"><For each={LAYOUTS}>{([id, name]) => <button class="act" classList={{ on: layout() === id }} onClick={() => setLayout(id)}>{name}</button>}</For></div>
+          <Pick quiet name="Layout" value={layout()} items={LAYOUTS} set={(id) => setLayout(id as "strips")} />
           <For each={Array.from({ length: MOST }, (_, i) => i)}>{(i) => { const id = () => picks()[i]; return <button class="slot" classList={{ empty: !id() }} disabled={!id()} onClick={() => flip(id())}>{id() ? texture(id())!.name : picks().length ? "Pick another below" : `${texture(shown()[i])?.name ?? ""}, suggested`}{id() ? <em>Remove</em> : ""}</button>; }}</For>
           <div class="two"><button class="act" onClick={() => { setPicks([]); setMix(mix() + 1); }}>Suggest five</button><button class="act" disabled={!picks().length} onClick={() => setPicks([])}>Clear</button></div>
           <button class="act main" onClick={() => { if (!picks().length) setPicks(shown()); open(survey); }}>Open and save</button>

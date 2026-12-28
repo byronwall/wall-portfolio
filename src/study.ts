@@ -15,7 +15,6 @@ export type Study = {
   dims?: (m: Model, o: Pick5) => { w: number; h: number };
   id: string; name: string;
   says: string; // what this shows that a swatch list cannot
-  group: "Paint" | "Evidence" | "Places" | "Made things" | "Your eye" | "Together" | "Use" | "Themes";
   theme?: string; // drawn to a brief; its drawing gets a `look`
   w: number; h: number; // one frame, in export pixels
   strips?: (m: Model, o: Pick5) => number; // a rail of this many tall strips, drawn as one wide picture
@@ -23,6 +22,7 @@ export type Study = {
   wears?: string[]; // textures that make this study better, offered as finished versions
   opts?: Opt[]; // choices the person can make
   free?: Record<string, RegExp>; // settings with no list of choices, and what each may hold
+  shows?: boolean; // the picture itself can be seen in it, so a saved copy names who made the picture
   own?: boolean; // already lists its colors with hex codes, so it gets no color row below
   still?: boolean; // the same every time, so there is nothing to draw again
   dark?: boolean; // also works on a dark ground

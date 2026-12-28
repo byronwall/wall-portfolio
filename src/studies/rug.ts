@@ -45,7 +45,7 @@ const RUN: ((s: number, t: number, k: number) => number)[] = [
   (s, t, k) => { const P = k * 2, q = mod(s, P) / P; return t < 0.26 || (q < 0.18 && t < 0.8) || (t > 0.54 && t < 0.8 && q < 0.6) || (q > 0.42 && q < 0.6 && t > 0.34) ? 1 : 0; }, // key
 ];
 export const rug: Study = {
-  id: "rug", dark: true, name: "Rug", group: "Made things", ...CARD, opts: [{ id: "pattern", name: "Pattern", items: RUGS }],
+  id: "rug", dark: true, name: "Rug", ...CARD, opts: [{ id: "pattern", name: "Pattern", items: RUGS }],
   says: "Auto picks the pattern that suits the picture. Every part takes its colors from its own place.",
   draw(c, m, o) {
     const { w, h, r } = o, kind = chose(o, "pattern", "auto"), u = w / 1080, g = ground(m, 0.9, 0.014), K = new Uint8Array(X * Y), type = kind === "auto" ? suits(m) : kind; fill(c, g, w, h);

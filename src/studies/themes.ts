@@ -46,7 +46,7 @@ const many = (n: number, one: string, more = one + "s") => `${n.toLocaleString("
 const keptFirst = (m: Model, o: { look?: { keep: { i: number }[] } }) => new Set((o.look?.keep ?? []).map((k) => k.i));
 
 export const signs: Study = {
-  id: "signs", name: "Signs in the rain", group: "Themes", theme: "city", ...CARD,
+  id: "signs", name: "Signs in the rain", theme: "city", ...CARD,
   says: "Each loud patch is a neon sign bent into its own outline. It glows as hard as it pulls the eye, and the wet road mixes neighbors.",
   draw(c, m, o) {
     const { w, h, r } = o, u = w / 1080, L = o.look!, P = pulls(m), N = m.map.length, K = keptFirst(m, o), dusk = L.time === "dusk" || L.time === "day", road = clamp(L.horizon ?? 0.74, 0.56, 0.8) * h, wet = L.air !== "haze";
@@ -91,7 +91,7 @@ function tree(m: Model): Node {
   return nodes[0];
 }
 export const oneplant: Study = {
-  id: "oneplant", dark: true, name: "One plant", group: "Themes", theme: "garden", ...CARD,
+  id: "oneplant", dark: true, name: "One plant", theme: "garden", ...CARD,
   says: "The whole picture as one plant. Each color grows from the color it touches most, with one leaf for each patch.",
   draw(c, m, o) {
     const { w, h, r } = o, u = w / 1080, L = o.look!, P = pulls(m), K = L.keep, night = L.time === "night", g = night ? hush([...m.pal].sort((a, b) => a.L - b.L)[0], 0.2, 0.04) : L.time === "dusk" ? hush([...m.pal].sort((a, b) => b.C - a.C)[0], 0.86, 0.06) : ground(m, 0.955, 0.016), soil = h - 250 * u, T = tree(m), lean = L.air === "wind" ? 0.17 : 0;
@@ -128,7 +128,7 @@ export const oneplant: Study = {
 };
 
 export const reefwall: Study = {
-  id: "reefwall", name: "Reef wall", group: "Themes", theme: "underwater", ...STRIP,
+  id: "reefwall", name: "Reef wall", theme: "underwater", ...STRIP,
   says: "Each color is one coral. Corals grow into each other only where the colors touch in the picture; the rest leave open sand.",
   strips: () => 5,
   draw(c, m, o) {
@@ -175,7 +175,7 @@ export const reefwall: Study = {
 };
 
 export const orbits: Study = {
-  id: "orbits", dark: true, still: true, name: "Circles of shades", group: "Evidence", ...CARD,
+  id: "orbits", dark: true, still: true, name: "Circles of shades", ...CARD,
   says: "Every circle is one color, as large as its amount. Its rings are its real shades in equal parts, and it lies near its place in the picture.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g = ground(m, 0.965, 0.006), sh = shades(m, 9), W = w - 80 * u, H = h - 200 * u, one = Math.sqrt((W * H * 0.68) / Math.PI), P = m.pal.map((s) => ({ s, R: Math.max(20 * u, Math.min(W / 2, one * Math.sqrt(s.share))), x: 0, y: 0 })); fill(c, g, w, h);
@@ -210,7 +210,7 @@ function over(a: Pt[], x: number, y: number, b: Pt[], min: number) {
 }
 const arc = (n: number, a0: number, a1: number, R = 1): Pt[] => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [Math.cos(a) * R, Math.sin(a) * R]; });
 export const contact: Study = {
-  id: "contact", name: "Touching shapes", group: "Themes", theme: "modern", ...CARD,
+  id: "contact", name: "Touching shapes", theme: "modern", ...CARD,
   says: "One shape for every color, sized by its share; under 1% counts as 1%. Two shapes touch only where their colors share an edge. The ground is the largest color.",
   draw(c, m, o) {
     const { w, h } = o, u = w / 1080, L = o.look!, P = pulls(m), K = new Set(L.keep.map((k) => k.i)), bg = m.pal[0], FH = h - 150 * u; fill(c, bg.rgb, w, h);
@@ -256,7 +256,7 @@ export const contact: Study = {
 };
 
 export const pair: Study = {
-  id: "pair", still: true, name: "Only two", group: "Themes", theme: "minimal", ...CARD,
+  id: "pair", still: true, name: "Only two", theme: "minimal", ...CARD,
   says: "The two colors that hold the picture together, in their real ratio, and one dot of the loudest other color.",
   draw(c, m, o) {
     const { w, h } = o, u = w / 1080, L = o.look!, P = pulls(m), K = new Set(L.keep.map((k) => k.i)), t = touching(m).map((q) => ({ ...q, z: q.v * dist(q.a.lab, q.b.lab) * (K.has(q.a.i) || K.has(q.b.i) ? 1.5 : 1) })).sort((a, b) => b.z - a.z)[0];

@@ -12,7 +12,7 @@ export const reversed = (m: Model) => {
   return { cv: small, k };
 };
 export const stare: Study = {
-  id: "stare", still: true, name: "Stare, then look", group: "Your eye", ...CARD,
+  id: "stare", still: true, name: "Stare, then look", ...CARD,
   says: "Your eye tires of one color and adds its opposite. The lower picture has no color in it at all.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g: RGB = [128, 128, 128]; fill(c, g, w, h);
@@ -27,7 +27,7 @@ export const stare: Study = {
 };
 
 export const blur: Study = {
-  id: "blur", dark: true, still: true, name: "Color is a blur", group: "Your eye", ...CARD,
+  id: "blur", dark: true, still: true, name: "Color is a blur", ...CARD,
   says: "Sharp gray plus a rough smear of color makes a picture that looks perfect. The eye reads detail from light.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g = ground(m, 0.13, 0.012); fill(c, g, w, h);
@@ -64,7 +64,7 @@ function tube(c: Ctx, x: number, y: number, z: number, H: number, rgb: RGB, u: n
   c.fillStyle = metal(z * 0.3); c.fillRect(x - z * 0.3, y + H * 0.91, z * 0.6, H * 0.13); c.fillStyle = "rgba(0,0,0,.28)"; for (let i = 0; i < 3; i++) c.fillRect(x - z * 0.3, y + H * (0.94 + i * 0.03), z * 0.6, 1.6 * u);
 }
 export const recipe: Study = {
-  id: "tubes", dark: true, name: "Fewest tubes", group: "Paint", ...CARD,
+  id: "tubes", dark: true, name: "Fewest tubes", ...CARD,
   says: "A small set of paints, and the recipe in dabs for every color they can mix. A color they miss is listed last, beside the closest they get.",
   opts: [{ id: "n", name: "Tubes, with white", items: [["auto", "Fewest"], ...["3", "4", "5", "6", "8", "10"].map((n): [string, string] => [n, n])] }, { id: "see", name: "Show", items: [["tubes", "Tubes"], ["dabs", "Dabs only"]] }],
   draw(c, m, { w, h, r, ...o }) {
@@ -85,7 +85,7 @@ export const recipe: Study = {
 };
 
 export const zoom: Study = {
-  id: "zoom", name: "All the way in", group: "Your eye", ...STRIP,
+  id: "zoom", name: "All the way in", ...STRIP,
   says: "Read down and the picture zooms, until the last rows are the red, green and blue lamps of a single pixel.",
   strips: (m) => clamp(m.pal.length, 2, 8),
   draw(c, m, { w, h, r }) {
@@ -118,7 +118,7 @@ export function route(m: Model, a: [number, number], b: [number, number]) {
 export const farPair = (m: Model): [Swatch, Swatch] => { let b: [Swatch, Swatch] = [m.pal[0], m.pal[1] ?? m.pal[0]], v = 0; for (const p of m.pal) for (const q of m.pal) if (p.i < q.i && p.share > 0.006 && q.share > 0.006) { const d = dist(p.lab, q.lab); if (d > v) { v = d; b = [p, q]; } } return b; };
 const seat = (m: Model, s: Swatch): [number, number] => { const b = m.blobs.find((q) => q.c === s.i)!; let o: [number, number] = [b.x / m.w, b.y / m.h], d = 9; for (let i = 0; i < 4000; i++) { const x = (i * 0.618034) % 1, y = (i * 0.7548777) % 1; if (label(m, x, y) === s.i) { const q = Math.hypot(x - b.x / m.w, y - b.y / m.h); if (q < d) { d = q; o = [x, y]; } } } return o; };
 export const across: Study = {
-  id: "across", dark: true, still: true, name: "Smoothest way across", group: "Evidence", ...CARD,
+  id: "across", shows: true, dark: true, still: true, name: "Smoothest way across", ...CARD,
   says: "The gentlest route between the two most unlike colors, pulled straight below. The ring marks the jump no route avoids.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g = ground(m, 0.13, 0.014), [A, B] = farPair(m), R = route(m, seat(m, A), seat(m, B)), b = inside(m, 0, 0, w, h * 0.66); b.y = 0; fill(c, g, w, h); c.drawImage(picture(m) as CanvasImageSource, b.x, b.y, b.w, b.h);
@@ -136,7 +136,7 @@ export const across: Study = {
 const CVD: [string, number[]][] = [["Red-weak eye", [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998]], ["Green-weak eye", [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.01182, 0.04294, 0.968881]], ["Blue-weak eye", [1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.3039]]];
 const see = (c: RGB, k: number): RGB => { const l = c.map((v) => (v / 255) ** 2.2), M = CVD[k][1]; return [0, 1, 2].map((i) => 255 * clamp(M[i * 3] * l[0] + M[i * 3 + 1] * l[1] + M[i * 3 + 2] * l[2]) ** (1 / 2.2)) as RGB; };
 export const plate: Study = {
-  id: "plate", dark: true, name: "Who can't tell", group: "Your eye", ...CARD,
+  id: "plate", dark: true, name: "Who can't tell", ...CARD,
   says: "Two colors from your picture that some eyes cannot separate. The shape is there, then it is gone.",
   draw(c, m, { w, h, r }) {
     const u = w / 1080, g = ground(m, 0.955), hue1 = (l: Lab, q: Lab) => Math.hypot(l[1] - q[1], l[2] - q[2]); fill(c, g, w, h); let best = { a: m.pal[0], b: m.pal[1] ?? m.pal[0], k: 1, s: -9 };
@@ -163,7 +163,7 @@ function patch(m: Model, k: number) {
 /** How many parts fit in a row, and how large each is. */
 const tiles = (m: Model, o: Pick5) => { const n = m.pal.length, cols = Math.min(n, { S: 4, M: 3, L: 2 }[chose(o, "size", "M") as "M"]), z = (984 - 24 * (cols - 1)) / cols; return { cols, rows: Math.ceil(n / cols), z, zh: z * (cols === 1 ? 1 : 0.86) }; };
 export const matter: Study = {
-  id: "matter", dark: true, name: "Up close", group: "Evidence", ...CARD, still: true,
+  id: "matter", shows: true, dark: true, name: "Up close", ...CARD, still: true,
   says: "Every color where it is at its purest, all magnified by the same amount. The texture is the picture's own, so a smooth sky and a rough field do not look alike.",
   opts: [{ id: "by", name: "Zoom", items: [["4", "4x"], ["2", "2x"], ["8", "8x"]] }, { id: "size", name: "Parts", items: [["M", "Medium"], ["S", "Small"], ["L", "Large"]] }],
   dims: (m, o) => { const { rows, zh } = tiles(m, o); return { w: 1080, h: Math.round(48 + rows * (zh + 52) + 40) }; },
@@ -177,7 +177,7 @@ export const matter: Study = {
 };
 
 export const metro: Study = {
-  id: "metro", dark: true, still: true, name: "Train map", group: "Places", ...CARD,
+  id: "metro", dark: true, still: true, name: "Train map", ...CARD,
   says: "Every color is a line, thicker when there is more of it. Lines meet at a station where two colors share a long border.",
   draw(c, m, o) {
     const { w, h } = o, u = w / 1080, g = ground(m, 0.975, 0.008), ink = inkOn(g), all = lead(m, 12), on = new Set(all.map((s) => s.i)), GX = 16, GY = 18, X = (x: number) => (110 + (x / GX) * 860) * u, Y = (y: number) => (100 + (y / GY) * 1010) * u; fill(c, g, w, h);
@@ -208,7 +208,7 @@ export function targets(m: Model): Swatch[] {
   const o: Swatch[] = []; for (const s of [...m.pal].sort((a, b) => b.share ** 0.5 * (1 + 4 * b.C) - a.share ** 0.5 * (1 + 4 * a.C))) if (o.length < 5 && o.every((q) => dist(q.lab, s.lab) > 0.09)) o.push(s); return o;
 }
 export const memory: Study = {
-  id: "memory", dark: true, still: true, name: "From memory", group: "Your eye", ...CARD,
+  id: "memory", dark: true, still: true, name: "From memory", ...CARD,
   says: "Look for eight seconds, then set the colors from memory. Most people remember them brighter than they were.",
   draw(c, m, { w, h, guess }) {
     const u = w / 1080, T = targets(m), g = ground(m, 0.955), ink = inkOn(g); fill(c, g, w, h);

@@ -8,21 +8,24 @@ import { LAYOUTS } from "./studies/survey.ts";
 import { texture } from "./textures.ts";
 import type { Layout } from "./studies/survey.ts";
 import type { Brief } from "./brief.ts";
+import { creditLine } from "./credits.ts";
 import { BLOG, count } from "./blog.ts";
 import { packBrief, unpackBrief } from "./agent.ts";
 import { picture, type Study } from "./study.ts";
 
-export type Item = { id: number; name: string; src: string; own: boolean; thumb?: string; model?: Model };
+export type Item = { id: number; name: string; src: string; own: boolean; of?: string; thumb?: string; model?: Model };
 const files = import.meta.glob<string>("../public/samples/*.jpg", { eager: true, query: "?url", import: "default" });
 const thumbs = import.meta.glob<string>("../public/thumbs/*.jpg", { eager: true, query: "?url", import: "default" });
 const order = ["plum", "dance", "cliffs", "market", "violet", "robe", "neon", "poster", "tunnel", "reef", "fans", "river", "doors", "lunch", "spring", "orange", "flowers", "tokyo", "birds", "panels", "mural", "harbor", "night", "table", "poppies", "dashboard", "fog"];
 let next = 1;
-const samples = Object.entries(files).map(([p, src]): Item => ({ id: next++, name: p.split("/").pop()!.replace(".jpg", ""), src, thumb: thumbs[p.replace("samples", "thumbs")], own: false })).sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+const samples = Object.entries(files).map(([p, src]): Item => ({ id: next++, name: p.split("/").pop()!.replace(".jpg", ""), src, thumb: thumbs[p.replace("samples", "thumbs")], own: false })).map((i) => ({ ...i, of: i.name })).sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
 
 const q = new URLSearchParams(location.search), shared = q.get("c") ? decode(q.get("c")!) : undefined;
+// A link can say which sample its colors came from, so the picture keeps its credit.
+const from = shared && samples.find((s) => s.name === q.get("p"))?.name; if (shared) shared.by = creditLine(from);
 /** A link holds a color map, not a picture, so its thumbnail is that map. */
 function asUrl(m: Model) { const p = picture(m), c = document.createElement("canvas"); c.width = p.width; c.height = p.height; c.getContext("2d")!.drawImage(p as CanvasImageSource, 0, 0); return c.toDataURL(); }
-export const [items, setItems] = createSignal<Item[]>([...(shared ? [{ id: next++, name: "From a link", src: asUrl(shared), own: true, model: shared }] : []), ...samples]);
+export const [items, setItems] = createSignal<Item[]>([...(shared ? [{ id: next++, name: "From a link", src: asUrl(shared), own: true, of: from, model: shared }] : []), ...samples]);
 export const [cur, setCur] = createSignal<Item>();
 const [chosen, setChosen] = createSignal<number[]>();
 export const MOST = 9;
@@ -36,7 +39,8 @@ export const night = () => asked() ?? system();
 export const setNight = (v: boolean) => { setAsked(v); };
 export const [shut, setShut] = createSignal(innerWidth < 1500);
 export const [big, setBig] = createSignal<"S" | "M" | "L">("S");
-export const [kind, setKind] = createSignal("All");
+/** Shows and saves a study as an art page: with the picture, its colors and their codes. */
+export const [page, setPage] = createSignal(false);
 export const [view, setView] = createSignal<"studies" | "themes" | "textures" | "ranking">("studies");
 export const [note, setNote] = createSignal("");
 type Tune = { turn: number; tex?: string; grain: number; set?: Record<string, string> };
@@ -56,7 +60,7 @@ async function pixelsOf(src: Blob | string) {
 }
 async function load(it: Item, src: Blob | string = it.src) {
   if (it.model) { know(it.id, it.model); return it; }
-  const p = await pixelsOf(src), m = analyze(p.small, it.name); m.px = p.px; it.model = m; know(it.id, m); return it;
+  const p = await pixelsOf(src), m = analyze(p.small, it.name); m.px = p.px; m.by = creditLine(it.of); it.model = m; know(it.id, m); return it;
 }
 let want = 0;
 export async function choose(it: Item) {
@@ -83,7 +87,8 @@ export const model = () => cur()?.model;
 export const idsFor = (s: Study) => (s.many ? group() : cur() ? [cur()!.id] : []);
 const HOME = "/tools/color-studies";
 export const open = (study: Study, t?: string, turn = 0) => setStage({ study, turn, grain: 1, ...(kept()[study.id] as Tune | undefined ?? {}), ...(t ? { tex: t } : {}), ...(study.id === "survey" ? { picks: picks().length ? picks() : undefined, layout: layout() } : {}) });
-export const link = createMemo(() => { const m = model(), s = stage(); if (!m) return ""; const p = new URLSearchParams({ c: encode(m) }); if (s) { p.set("s", s.study.id); if (s.turn) p.set("r", String(s.turn)); if (s.tex) p.set("t", s.tex); if (s.picks) p.set("x", s.picks.join(".")); if (s.layout) p.set("l", s.layout); // A link holds no picture, so a gradient carries the stops it found.
+export const link = createMemo(() => { const m = model(), s = stage(); if (!m) return ""; const p = new URLSearchParams({ c: encode(m) }); if (cur()!.of) p.set("p", cur()!.of!); // so the credit travels with it
+  if (s) { p.set("s", s.study.id); if (s.turn) p.set("r", String(s.turn)); if (s.tex) p.set("t", s.tex); if (s.picks) p.set("x", s.picks.join(".")); if (s.layout) p.set("l", s.layout); // A link holds no picture, so a gradient carries the stops it found.
   const set = s.study.id === "gradient" ? (() => { const g = gradOf(m, s.set, m.seed + s.turn * 7919); return { ...s.set, line: packLine(g.line), stops: packStops(g.stops), a: String(g.angle), ph: String(Math.round(g.phase * 100)) }; })() : s.set; if (set) p.set("k", Object.entries(set).map((e) => e.join(".")).join("_")); const b = brief(); if (s.study.theme && b) p.set("b", packBrief(b)); } return `${location.origin}${BLOG ? HOME : "/s"}?${p}`; });
 export const canLink = /^https?:/.test(location.protocol) && !document.documentElement.hasAttribute("data-artifact") && self === top;
 export { STUDIES };
@@ -93,13 +98,13 @@ const enter = (q: URLSearchParams) => { const s = studyBy(q.get("s")), x = q.get
 const [ready, setReady] = createSignal(false); let leaving = false;
 function sync() {
   const s = stage(), it = cur()!, p = new URLSearchParams(), had = new URLSearchParams(location.search).has("s");
-  if (it.model && it.model === shared) p.set("c", q.get("c")!); else if (!it.own && it !== samples[0]) p.set("p", it.name);
+  if (it.model && it.model === shared) { p.set("c", q.get("c")!); if (it.of) p.set("p", it.of); } else if (!it.own && it !== samples[0]) p.set("p", it.name);
   if (s) { p.set("s", s.study.id); if (s.turn) p.set("r", String(s.turn)); if (s.tex) p.set("t", s.tex); if (s.picks) p.set("x", s.picks.join(".")); if (s.layout) p.set("l", s.layout); const set = Object.entries(s.set ?? {}); if (set.length) p.set("k", set.map((e) => e.join(".")).join("_")); }
-  if (big() !== "S") p.set("z", big()); if (asked() !== undefined) p.set("d", asked() ? "1" : "0"); if (kind() !== "All") p.set("g", kind());
+  if (big() !== "S") p.set("z", big()); if (asked() !== undefined) p.set("d", asked() ? "1" : "0"); if (page()) p.set("f", "1");
   const to = location.pathname + (p.size ? `?${p}` : "") + location.hash;
   // Opening a study adds a step, so Back closes it. Closing one takes that step back.
   if (!s && had && history.state?.over) { leaving = true; history.back(); } else if (s && !had) history.pushState({ over: true }, "", to); else if (to !== location.pathname + location.search + location.hash) history.replaceState(history.state, "", to);
 }
-export const track = () => { if (!/^https?:/.test(location.protocol) || self !== top) return; createEffect(on([ready, cur, stage, big, asked, kind], () => { if (ready() && cur()) sync(); })); addEventListener("popstate", () => { if (!leaving) enter(new URLSearchParams(location.search)); leaving = false; sync(); }); };
-{ const z = q.get("z"), g = q.get("g"), d = q.get("d"); if (z === "M" || z === "L") setBig(z); if (g && STUDIES.some((s) => s.group === g)) setKind(g); if (d) setAsked(d === "1"); }
+export const track = () => { if (!/^https?:/.test(location.protocol) || self !== top) return; createEffect(on([ready, cur, stage, big, asked, page], () => { if (ready() && cur()) sync(); })); addEventListener("popstate", () => { if (!leaving) enter(new URLSearchParams(location.search)); leaving = false; sync(); }); };
+{ const z = q.get("z"), d = q.get("d"); if (z === "M" || z === "L") setBig(z); if (q.get("f") === "1") setPage(true); if (d) setAsked(d === "1"); }
 void choose((!shared && samples.find((s) => s.name === q.get("p"))) || items()[0]).then(() => { const b = unpackBrief(q.get("b")); if (shared && b) setBrief(b); batch(() => { enter(q); setReady(true); }); });

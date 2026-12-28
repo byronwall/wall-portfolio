@@ -21,7 +21,7 @@ pnpm check:draw     # draws everything on every sample and on awkward inputs
 
 ## Rank and comment
 
-Press OK or Terrible on any display, then move it inside its group with − and +. The wall shows OK first, then everything unranked, then Terrible. Your ranking lists both groups with a comment box each. There is one ranking for all pictures. The local server saves it in `feedback/ranking.json`; a page with no server does not show ranking.
+Press OK or Terrible on any display, then move it inside its group with − and +. The ranking orders the finishes of a study and puts Terrible studies last. `ORDER` in `src/studies/index.ts` sets the order of the wall, and Previous and Next follow it. Your ranking lists both groups with a comment box each. There is one ranking for all pictures. The local server saves it in `feedback/ranking.json`; a page with no server does not show ranking.
 
 ## Let an agent choose the theme
 
@@ -46,7 +46,7 @@ Spilled out, which draws several pictures at once, is set aside in `src/studies/
 
 Seven of the sample pictures in `public/samples` were painted by `tools/samples.ts`. The other twenty are public-domain, CC0 or Unsplash License pictures from Wikimedia Commons, the Cleveland Museum of Art, StockSnap, rawpixel and Unsplash, credited in `src/credits.ts`. `public/thumbs` holds a 180-pixel copy of each.
 
-Every saved or copied picture is a page like a plate in an art book, `frame` in `src/share.ts`: the study with wide margins, then the source picture with separate swatches beside it, in one row or two. A study on a plain quiet ground lends it to the page. The codes are set in Newsreader, which is used nowhere else. A study gets `framed` when its colors are on the page, and leaves out its own list of colors. No picture carries a title or a caption. Studies that show the source themselves (`own`) are saved as they are.
+With **Art page** on, the stage shows a page like a plate in an art book, and Save and Copy write that page. With it off, they write the study alone. The page is `frame` in `src/share.ts`: the study with wide margins, then the source picture with separate swatches beside it, in one row or two. A study on a plain quiet ground lends it to the page. The codes are set in Newsreader, which is used nowhere else. The address holds the sample, the open study with its settings, Art page, the size and the background, so a refresh changes nothing; your own picture never goes in it. A saved image that shows the picture names who made it at the bottom left: every Art page, and each study marked `shows`. `creditLine` in `src/credits.ts` writes that line, and a copied link keeps the name of its sample. `src/Controls.tsx` has the shared controls: a Pick chooses one of a few, a Switch turns one thing on or off, and a filled button is the one main action. A study gets `framed` when its colors are on the page, and leaves out its own list of colors. No picture carries a title or a caption. Studies that show the source themselves (`own`) are saved as they are.
 
 ## The version on the blog
 

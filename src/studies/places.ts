@@ -35,7 +35,7 @@ function sail(own: Int8Array, CW: number, CH: number, low: number, a: number, b:
 }
 
 export const islands: Study = {
-  id: "islands", dark: true, name: "Island chart", group: "Places", ...CARD,
+  id: "islands", dark: true, name: "Island chart", ...CARD,
   says: "Each color is an island with the outline of its real shape in the image. Ferries run between colors that touch, round the other islands.",
   draw(c, m, { w, h, r }) {
     const u = w / 1080, base = ground(m, 0.965, 0.008), n = Math.min(12, m.pal.length), H = h - 130 * u;
@@ -115,7 +115,7 @@ export const thrown = (p: [number, number][], t: number) => { let i = 0; while (
 /** Where a drop of glaze gathers its color from, and how much. */
 const BLOT: [number, number, number][] = [[0, 0, 3], [0.012, -0.02, 1], [-0.012, -0.03, 1], [0.006, -0.05, 0.8], [-0.006, 0.03, 0.6]];
 export const pots: Study = {
-  id: "pots", dark: true, name: "Thrown pots", group: "Made things", ...CARD,
+  id: "pots", dark: true, name: "Thrown pots", ...CARD,
   says: "Pots shared out by how much of each color there is. Each stands near its place in the picture, and the higher its color sits there, the higher the pot is widest. The glaze is the part of the picture around it.",
   opts: [{ id: "n", name: "Pots", items: [["9", "Nine"], ["16", "Sixteen"]] }],
   draw(c, m, { w, h, r, ...o }) {
@@ -156,7 +156,7 @@ export const pots: Study = {
 };
 
 export const weave: Study = {
-  id: "weave", still: true, name: "One color per thread", group: "Made things", ...SQUARE,
+  id: "weave", still: true, name: "One color per thread", ...SQUARE,
   says: "Every thread is a single color from end to end. The picture only appears where threads cross.",
   draw(c, m, { w, h }) {
     const u = w / 1080, nx = 180, ny = 180, tgt: Lab[] = [], P = m.pal.map((s) => s.lab), k = P.length, asp = m.w / m.h;
@@ -183,7 +183,7 @@ export const weave: Study = {
 
 /** One flag for each part of the picture, laid out as that part is laid out. */
 export const flags: Study = {
-  id: "flags", dark: true, name: "Flags for every part", group: "Made things", w: 1080, h: 1200, still: true,
+  id: "flags", dark: true, name: "Flags for every part", w: 1080, h: 1200, still: true,
   says: "The picture cut into twelve parts, and a flag for each. The part decides the design: bands where its colors lie in layers, stripes where they stand side by side, a disc where one color sits in the middle.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g = ground(m, 0.965), ink = inkOn(g), cols = 3, rows = 4, pad = 54 * u, gp = 32 * u, fw = (w - pad * 2 - gp * (cols - 1)) / cols, fh = (fw * 2) / 3, top = pad, gy = (h - 160 * u - pad - rows * fh) / (rows - 1); fill(c, g, w, h);
@@ -209,7 +209,7 @@ export const flags: Study = {
 };
 
 export const front: Study = {
-  id: "front", dark: true, name: "Warm front", group: "Places", ...CARD,
+  id: "front", dark: true, name: "Warm front", ...CARD,
   says: "The line where warm color meets cool color, drawn as weather. The more vivid side is pushing.",
   draw(c, m, { w, h, r }) {
     const u = w / 1080, G = 60, gh = Math.max(8, Math.round((G * m.h) / m.w)), g = ground(m, 0.965), mapH = Math.min(h - 170 * u, (w * gh) / G * 1.35);
@@ -261,7 +261,7 @@ function patches(m: Model) {
   return out.sort((a, b) => b.n - a.n);
 }
 export const houses: Study = {
-  id: "houses", name: "Narrow houses", group: "Places", ...STRIP,
+  id: "houses", name: "Narrow houses", ...STRIP,
   says: "One house per color. Neighbors on the street are neighbors in the picture, and every window is one patch, in the color that patch touches most.",
   strips: (m) => clamp(m.pal.length, 2, 12),
   draw(c, m, { w, h, r }) {
@@ -304,7 +304,7 @@ export const houses: Study = {
 };
 
 export const meadow: Study = {
-  id: "meadow", dark: true, name: "Things inside things", group: "Places", ...STRIP,
+  id: "meadow", dark: true, name: "Things inside things", ...STRIP,
   says: "Every flower is a real case of one color surrounded by another: the eye is inside, the petals are around it.",
   strips: () => 6,
   draw(c, m, { w, h, r }) {
@@ -344,7 +344,7 @@ export const meadow: Study = {
 };
 
 export const sea: Study = {
-  id: "sea", name: "One sea", group: "Places", ...STRIP,
+  id: "sea", name: "One sea", ...STRIP,
   says: "Each patch of color is an animal of that size. The same 5% can be one whale or 300 small fish.",
   strips: () => 6,
   draw(c, m, { w, h, r }) {
@@ -395,7 +395,7 @@ function within(m: Model, s: Swatch, r: () => number) {
   return [];
 }
 export const blot: Study = {
-  id: "blot", dark: true, name: "Blotting paper", group: "Paint", ...STRIP, wears: ["riso", "aquatint", "wiped", "ikat", "woodblock", "stone", "bloom", "tied", "wax", "dabs", "halftone", "dither", "herringbone", "ribbed", "spray", "felt", "pencil", "crayon"],
+  id: "blot", dark: true, name: "Blotting paper", ...STRIP, wears: ["riso", "aquatint", "wiped", "ikat", "woodblock", "stone", "bloom", "tied", "wax", "dabs", "halftone", "dither", "herringbone", "ribbed", "spray", "felt", "pencil", "crayon"],
   says: "One color climbs the paper and splits into the shades hiding inside it. A gray may be holding violet and rust.",
   strips: (m) => clamp(m.pal.length, 1, 12),
   draw(c, m, { w, h, r }) {
@@ -418,7 +418,7 @@ export const blot: Study = {
 };
 
 export const press: Study = {
-  id: "press", name: "Ink rollers", group: "Paint", w: STRIP.w, h: 1400, still: true,
+  id: "press", name: "Ink rollers", w: STRIP.w, h: 1400, still: true,
   says: "One roller for every color. They touch only where colors touch in the image, and trade ink as they turn and slide; a common color gives more than a rare one. The top is pure ink.",
   strips: (m) => Math.min(12, m.pal.length),
   draw(c, m, { w, h, r }) {
@@ -444,7 +444,7 @@ export const press: Study = {
 };
 
 export const floor: Study = {
-  id: "floor", name: "Same rules, no picture", group: "Made things", ...SQUARE,
+  id: "floor", name: "Same rules, no picture", ...SQUARE,
   says: "The tiles keep the picture's amounts and who sits beside whom. The subject is gone and the mood stays.",
   draw(c, m, { w, h, r }) {
     const u = w / 1080, N = 36, k = m.pal.length, T = new Uint8Array(N * N), side = (dx: number, dy: number) => { const t = new Float32Array(k * k), sx = Math.max(1, Math.round(m.w / N)), sy = Math.max(1, Math.round(m.h / N)); let n = 0; for (let y = 0; y + dy * sy < m.h; y += 2) for (let x = 0; x + dx * sx < m.w; x += 2) { t[m.map[y * m.w + x] * k + m.map[(y + dy * sy) * m.w + x + dx * sx]]++; n++; } return t.map((v) => Math.log((v / n + 2e-5) )); }, R = side(1, 0), D = side(0, 1);

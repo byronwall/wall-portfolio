@@ -47,7 +47,7 @@ function map(c: Ctx, m: Model, x: number, y: number, W: number, H: number, u: nu
 const shapes = (...l: number[]) => ({ id: "shape", name: "Shape", items: l.map((i) => SHAPES[i]) });
 
 export const gradient: Study = {
-  id: "gradient", name: "Gradient", group: "Use", ...CARD, own: true, dark: true, free: FREE,
+  id: "gradient", shows: true, name: "Gradient", ...CARD, own: true, dark: true, free: FREE,
   says: "One line across the picture, turned into a gradient. A stop goes wherever the color along the line changes most, at the place where it changes.",
   opts: [shapes(3, 2, 0, 1), { id: "n", name: "Most stops", plain: true, or: "5", items: [["2", "2"], ["3", "3"], ["5", "5"], ["8", "8"]] }],
   draw(c, m, o) {
@@ -63,7 +63,7 @@ export const gradient: Study = {
 };
 
 export const gradients: Study = {
-  id: "gradients", name: "Five gradients", group: "Use", ...CARD, own: true, dark: true,
+  id: "gradients", shows: true, name: "Five gradients", ...CARD, own: true, dark: true,
   says: "Five lines across the picture, each a gradient. The bars put every stop where the color really changes, not at even steps.",
   opts: [shapes(2, 3, 0, 1)],
   draw(c, m, o) {

@@ -20,7 +20,7 @@ function pick(m: Model): Swatch[] {
 type Say = { bold?: boolean; align?: CanvasTextAlign; max?: number };
 const TYPE: [string, number, string][] = [["Display", 76, "Low tide"], ["Title", 46, "Boats out today"], ["Heading", 30, "Two seats, one paddle"], ["Body", 21, "Pick a time and a boat. We hold it for ten minutes."], ["Small", 17, "Life vests are included with every booking."]];
 export const job: Study = {
-  id: "job", dark: true, name: "Design system", group: "Use", ...CARD, own: true,
+  id: "job", shows: true, dark: true, name: "Design system", ...CARD, own: true,
   says: "A whole interface from one picture: color scales, text and ground pairs, a type scale, and one screen in light and dark. The ringed step in each scale is the picture's own color.",
   draw(cx, m, { w, h, r }) {
     const c = cx as Ctx, gr = toLab(...ground(m, 0.6, 0.02)), hues = pick(m), N = ramp("Neutral", toRgb(lch(0.57, Math.min(0.022, 0.004 + Math.hypot(gr[1], gr[2])), hue(gr))), false), R = hues.map((s) => ramp(cap(nm(s)), s.rgb)), A = R[0], S = (i: number) => R[i % R.length], white: RGB = [255, 255, 255], page = N.c[isNight() ? 10 : 0], ink = N.c[isNight() ? 0 : 10];

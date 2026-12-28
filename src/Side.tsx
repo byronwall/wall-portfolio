@@ -10,7 +10,7 @@ const many = () => !!stage()?.study.many;
 export function Side() {
   let pop!: HTMLDivElement;
   createEffect(() => document.documentElement.classList.toggle("shut", shut()));
-  const credit = () => (cur()?.own ? undefined : CREDITS[cur()?.name ?? ""]), used = () => items().filter((i) => group().includes(i.id));
+  const credit = () => CREDITS[cur()?.of ?? ""], used = () => items().filter((i) => group().includes(i.id));
   return (
     <aside class="side" aria-label="Picture">
       <div class="top"><h1>Color studies<Show when={BLOG}> <a href="/">by Byron Wall</a></Show></h1><button class="icon" aria-label={shut() ? "Show all pictures" : "Hide the other pictures"} aria-expanded={!shut()} onClick={() => setShut(!shut())}>{shut() ? "»" : "«"}</button></div>
@@ -35,10 +35,6 @@ function Shelf(p: { done?: () => void }) {
       return <span class="item" classList={{ on: lit() }}><button aria-label={it.name} aria-pressed={lit()} onClick={() => { if (many()) return toggle(it); void choose(it); p.done?.(); }}><img src={it.thumb ?? it.src} alt="" /></button><Show when={it.own}><button class="x" aria-label={`Remove ${it.name}`} onClick={() => drop(it)}>×</button></Show></span>;
     }}</For></div>
   </div>;
-}
-/** A row of choices, one of them on. */
-export function Pick(p: { name: string; row?: boolean; value: string; items: [string, string][]; set: (v: string) => void }) {
-  return <div class="choice" classList={{ row: p.row }} role="group" aria-label={p.name}><h3>{p.name}</h3><div class="seg"><For each={p.items}>{([id, name]) => <button class="act" aria-pressed={p.value === id} classList={{ on: p.value === id }} onClick={() => p.set(id)}>{name}</button>}</For></div></div>;
 }
 /** Every color of the picture. A click copies one. */
 function Colors() {

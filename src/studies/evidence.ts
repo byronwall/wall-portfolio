@@ -7,7 +7,7 @@ import { hueOrder } from "./apart.ts";
 import { thrown } from "./places.ts";
 
 export const palette: Study = {
-  id: "palette", dark: true, name: "Mixing palette", group: "Paint", ...CARD,
+  id: "palette", dark: true, name: "Mixing palette", ...CARD,
   says: "Paints are dragged together only where those colors touch in the image. A bigger pile is more of the picture.",
   draw(c, m, { w, h, r }) {
     const u = w / 1080, p = new Paint(w, h), order = chain(m).slice(0, 12), n = order.length, tone = r() * 99;
@@ -53,7 +53,7 @@ export const palette: Study = {
 };
 
 export const roots: Study = {
-  id: "roots", dark: true, name: "Roots", group: "Evidence", ...CARD, own: true,
+  id: "roots", shows: true, dark: true, name: "Roots", ...CARD, own: true,
   opts: [{ id: "dots", name: "Roots", items: [["few", "Few"], ["some", "Some"], ["many", "Many"]] }],
   says: "Colors grouped by family and sized by share, each tied to the places where it sits.",
   draw(c, m, { w, h, r, ...o }) {
@@ -136,7 +136,7 @@ function walk(m: Model, n: number) {
 }
 
 export const handshakes: Study = {
-  id: "handshakes", name: "Handshakes", group: "Evidence", ...STRIP,
+  id: "handshakes", name: "Handshakes", ...STRIP,
   says: "What happens where two colors meet. The steps between them are the real in-between colors on that border. A tall set of steps is a soft border, a thin one is hard.",
   opts: [{ id: "n", name: "Strips", items: [["6", "6"], ["4", "4"], ["8", "8"], ["10", "10"]] }],
   strips: (m, o) => clamp(walk(m, +chose(o, "n", "6")).length, 1, 10),
@@ -193,7 +193,7 @@ export function twins(m: Model) {
 }
 
 export const same: Study = {
-  id: "same", dark: true, still: true, name: "Same color, two places", group: "Evidence", ...CARD,
+  id: "same", shows: true, dark: true, still: true, name: "Same color, two places", ...CARD,
   says: "Two spots in your picture that look different and are the same. The bar proves it.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g = ground(m, 0.955), t = twins(m);
@@ -233,7 +233,7 @@ export function pulls(m: Model) {
 }
 
 export const loud: Study = {
-  id: "loud", dark: true, still: true, name: "Loud for its size", group: "Evidence", ...CARD,
+  id: "loud", dark: true, still: true, name: "Loud for its size", ...CARD,
   says: "Left: how much of the picture each color covers. Right: how hard it pulls against its surroundings.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g = ground(m, 0.965), P = pulls(m), o = [...m.pal].sort((a, b) => b.L - a.L), y0 = 110 * u, H = h - 270 * u, xl = 48 * u, xr = w - 48 * u, cw = 150 * u;
@@ -261,7 +261,7 @@ export const loud: Study = {
 };
 
 export const terrain: Study = {
-  id: "terrain", dark: true, still: true, name: "Stacked paper", group: "Made things", ...CARD,
+  id: "terrain", dark: true, still: true, name: "Stacked paper", ...CARD,
   says: "The largest color is the bottom sheet. Every rarer color is cut out and laid one sheet higher, so the rarest sits on top.",
   draw(c, m, { w, h }) {
     const u = w / 1080, G = clamp(Math.round((480 * m.w) / m.h), 16, 270), gh = Math.max(4, Math.round((G * m.h) / m.w)), bg = ground(m, 0.93, 0.02), n = m.pal.length; fill(c, bg, w, h);
@@ -283,7 +283,7 @@ export const terrain: Study = {
 };
 
 export const cores: Study = {
-  id: "cores", dark: true, name: "Drill cores", group: "Places", ...STRIP,
+  id: "cores", dark: true, name: "Drill cores", ...STRIP,
   says: "Straight down through the picture at eight points: what lies over what, and how thick.",
   strips: () => 8,
   draw(c, m, { w, h, r }) {
@@ -333,7 +333,7 @@ const LAMPS: Lamp[] = [
 const lit = (p: RGB, l: Lamp): RGB => { const y = 0.3 * p[0] + 0.59 * p[1] + 0.11 * p[2]; return [0, 1, 2].map((i) => Math.min(255, lerp(p[i], y, l.narrow) * l.rgb[i] * l.dim)) as RGB; };
 
 export const lamps: Study = {
-  id: "lamps", still: true, name: "Eight lamps", group: "Your eye", ...STRIP,
+  id: "lamps", still: true, name: "Eight lamps", ...STRIP,
   says: "One picture under eight lights. Under some, several of its colors become one.",
   strips: () => 8,
   draw(c, m, { w, h }) {
@@ -363,7 +363,7 @@ export const lamps: Study = {
 
 type Node = { rgb: RGB; lab: Lab; s: number; kids?: [Node, Node]; cost: number; x: number; y: number };
 export const oneColor: Study = {
-  id: "one", dark: true, still: true, name: "Down to one color", group: "Paint", ...CARD,
+  id: "one", dark: true, still: true, name: "Down to one color", ...CARD,
   says: "The closest colors join first. The last join is the color that never fit in.",
   draw(c, m, { w, h }) {
     const u = w / 760, g = ground(m, 0.955);
@@ -396,7 +396,7 @@ export const oneColor: Study = {
 };
 
 export const takeaway: Study = {
-  id: "takeaway", still: true, name: "Take one away", group: "Evidence", ...STRIP,
+  id: "takeaway", still: true, name: "Take one away", ...STRIP,
   says: "Each strip loses one color and its neighbors grow into the gap. You see what that color was doing.",
   strips: (m) => clamp(m.pal.length, 1, 10),
   draw(c, m, { w, h }) {
@@ -442,7 +442,7 @@ const GLASS: Record<string, [number, number][]> = {
   bowl: [[0, 1.04], [0.35, 0.98], [0.7, 0.76], [0.93, 0.42], [1, 0.34]],
 };
 export const jar: Study = {
-  id: "jar", dark: true, name: "Poured out", group: "Made things", ...SQUARE,
+  id: "jar", dark: true, name: "Poured out", ...SQUARE,
   says: "Every pixel as sand, poured from the bottom of the picture up. Each layer holds as much sand as there is of that color at that height.",
   opts: [{ id: "by", name: "Poured", items: [["lie", "As it lies"], ["color", "By color"], ["light", "Dark to light"], ["size", "By amount"]] }, { id: "in", name: "Into", items: [["jar", "Jar"], ["bottle", "Bottle"], ["vase", "Vase"], ["tumbler", "Tumbler"], ["bowl", "Bowl"]] }],
   draw(c, m, o) {
@@ -465,7 +465,7 @@ export const jar: Study = {
 };
 
 export const domino: Study = {
-  id: "domino", still: true, name: "Domino rail", group: "Together", many: true, ...STRIP,
+  id: "domino", still: true, name: "Domino rail", many: true, ...STRIP,
   says: "Slices of your images, ordered so the right edge of one flows into the left edge of the next.",
   strips: (_m) => 10,
   draw(c, m, { w, h, all }) {
@@ -492,7 +492,7 @@ export const domino: Study = {
 };
 
 export const common: Study = {
-  id: "common", dark: true, still: true, name: "Common ground", group: "Together", many: true, ...CARD,
+  id: "common", shows: true, dark: true, still: true, name: "Common ground", many: true, ...CARD,
   says: "Two images in gray. Only the colors they share stay lit.",
   draw(c, m, { w, h, all }) {
     const u = w / 1080, a = m, b = all.find((q) => q !== m) ?? m, g = ground(m, 0.965);
@@ -516,7 +516,7 @@ export const common: Study = {
 };
 
 export const guess: Study = {
-  id: "guess", dark: true, still: true, name: "Guess the picture", group: "Together", ...CARD, own: true,
+  id: "guess", dark: true, still: true, name: "Guess the picture", ...CARD, own: true,
   says: "How few blocks of color it takes before you know what this is.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g = ground(m, 0.13, 0.015), cols = 7, rows = Math.max(3, Math.round((cols * m.h) / m.w)), pad = 48 * u, W = w - pad * 2, cw = W / cols, ch = Math.min(cw, (h - 300 * u) / rows), y0 = (h - 190 * u - ch * rows) / 2 + 10 * u;

@@ -71,13 +71,16 @@ export function frame(all: Model[], art: ReturnType<typeof canvas>, credit?: str
   // Separate swatches as tall as the picture, in one row when each has room for its code and share, else in two.
   const n = m.pal.length, x0 = M + R + 34 * u, W = M + w - x0, gap = 14 * u, sr = (W + gap) / n - gap < 94 * u ? 2 : 1, per = Math.ceil(n / sr), bw = Math.min(200 * u, (W + gap) / per - gap), T = Math.max(B, 190 * u), rg = 18 * u, rh = (T + rg) / sr - rg, f = Math.min(19 * u, bw / 5.6);
   m.pal.forEach((s, i) => { const X = x0 + (i % per) * (bw + gap), Y = y + ((i / per) | 0) * (rh + rg), bh = rh - 27 * u; c.fillStyle = css(s.rgb); c.fillRect(X, Y, bw, bh); if (dist(s.lab, toLab(...g)) < 0.05) { c.strokeStyle = css(ink, 0.25); c.lineWidth = u; c.strokeRect(X + u / 2, Y + u / 2, bw - u, bh - u); } const tw = put(s.hex.slice(1), X, Y + rh - 2 * u, f, 0.9); put(pct(s.share), X + tw + f * 0.38, Y + rh - 2 * u, f, 0.5); });
-  if (credit) put(credit, M + w, z.h - M * 0.42, 17 * u, 0.55, true);
+  // Who made the picture at the left, the tool at the right. A long name gets smaller before it touches the other.
+  const fy = z.h - M * 0.42, cr = credit ? put(credit, M + w, fy, 17 * u, 0.55, true) + 40 * u : 0, by = [...new Set(all.flatMap((q) => q.by ?? []))].join("; ");
+  if (by) { c.font = `400 ${17 * u}px ${SERIF}`; put(by, M, fy, 17 * u * Math.min(1, (w - cr) / c.measureText(by).width), 0.55); }
   return cv;
 }
-/** Only the credit, for a study saved without the frame. */
-export function signed(m: Model, art: ReturnType<typeof canvas>, credit?: string) {
-  if (!credit) return art; const w = art.width, h = art.height, u = Math.min(w / 1080, (1.45 * h) / 1350), cv = canvas(w, Math.round(h + 52 * u)), c = ctxOf(cv), d = ctxOf(art).getImageData(2, h - 3, 1, 1).data, e = ctxOf(art).getImageData(w >> 1, h - 3, 1, 1).data, g: RGB = dist(toLab(d[0], d[1], d[2]), toLab(e[0], e[1], e[2])) < 0.03 ? [d[0], d[1], d[2]] : ground(m, 0.965, 0.006);
-  fill(c, g, w, cv.height); c.drawImage(art as CanvasImageSource, 0, 0); text(c, credit, w - 48 * u, cv.height - 16 * u, 16 * u, inkOn(g), { a: 0.6, align: "right" }); return cv;
+/** Only the credits, for a study saved without the frame. `by` is for a study that shows the picture. */
+export function signed(m: Model, art: ReturnType<typeof canvas>, credit?: string, by?: string) {
+  if (!credit && !by) return art; const w = art.width, h = art.height, u = Math.min(w / 1080, (1.45 * h) / 1350), cv = canvas(w, Math.round(h + 52 * u)), c = ctxOf(cv), d = ctxOf(art).getImageData(2, h - 3, 1, 1).data, e = ctxOf(art).getImageData(w >> 1, h - 3, 1, 1).data, g: RGB = dist(toLab(d[0], d[1], d[2]), toLab(e[0], e[1], e[2])) < 0.03 ? [d[0], d[1], d[2]] : ground(m, 0.965, 0.006);
+  fill(c, g, w, cv.height); c.drawImage(art as CanvasImageSource, 0, 0); const o = { a: 0.6 } as const, cr = credit ? 300 * u : 0;
+  if (credit) text(c, credit, w - 48 * u, cv.height - 16 * u, 16 * u, inkOn(g), { ...o, align: "right" }); if (by) text(c, by, 48 * u, cv.height - 16 * u, 16 * u, inkOn(g), { ...o, max: w - 96 * u - cr }); return cv;
 }
 /** 1200 x 630 for links: the study, and its colors as blocks. */
 export function shareCard(c: Ctx, m: Model, art: { cv: ReturnType<typeof canvas> }) {

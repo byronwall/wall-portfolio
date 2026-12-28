@@ -9,6 +9,7 @@ export type Swatch = {
 };
 export type Blob = { c: number; n: number; x: number; y: number; x0: number; y0: number; x1: number; y1: number };
 export type Model = {
+  by?: string; // who made the picture, as one line for saved copies
   name: string; seed: number;
   w: number; h: number; map: Uint8Array; // cell -> swatch index
   pal: Swatch[]; // by share, largest first
