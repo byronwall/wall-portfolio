@@ -17,14 +17,14 @@ export function tracks(gx: number, gy: number, stops: Stop[], lines: { id: numbe
   const mark = (p: number[], by: number) => p.forEach((n, i) => { onNode[n] += by; if (i) onEdge[edge(p[i - 1], dirOf(p[i - 1], n))] += by; });
   const dist = new Int32Array(N * 8), from = new Int32Array(N * 8);
   /** The cheapest way from one stop to the next. `came` is the direction the line arrives in. */
-  const leg = (a: number, b: number, came: number, line: number, mine: Set<number>): { p: number[]; d: number; cost: number } => {
+  const leg = (a: number, b: number, came: number, line: number, mine: Set<number>, own: Set<number>): { p: number[]; d: number; cost: number } => {
     dist.fill(1 << 30); const todo: number[][] = []; let left = 0; const put = (s: number, c: number, f: number) => { if (c < dist[s]) { dist[s] = c; from[s] = f; (todo[c] ??= []).push(s); left++; } };
     const tryStep = (n: number, d: number, was: number, c: number, f: number) => {
       const x = (n % W) + DX[d], y = ((n / W) | 0) + DY[d]; if (x < 0 || y < 0 || x >= W || y >= H) return; const v = y * W + x, e = edge(n, d), sh = onEdge[e], halt = stop.get(v), here = stop.get(n);
       let k = d % 2 ? 14 : 10; if (was >= 0) k += (here ? HALT : FREE)[Math.abs(bend(was, d))];
-      k += sh === 0 ? 0 : sh === 1 ? 3 : sh === 2 ? 45 : 400; if (halt && !halt.ls.has(line)) k += 500; else if (halt && v !== b) k += 60;
-      if (!sh) { if (!halt && onNode[v]) k += 60; if (!here && onNode[n]) k += 60; } if (mine.has(v) && v !== b) k += 150;
-      if (d % 2) { const o = d === 1 || d === 5 ? edge(d === 1 ? n + 1 : n - 1, d === 1 ? 3 : 7) : edge(d === 3 ? n - 1 : n + 1, d === 3 ? 1 : 5); if (onEdge[o]) k += 160; }
+      k += sh === 0 ? 0 : sh === 1 ? 3 : sh === 2 ? 45 : 400; if (halt && !halt.ls.has(line)) k += 500; else if (halt && v !== b) k += 500;
+      if (!sh) { if (!halt && onNode[v]) k += 60; if (!here && onNode[n]) k += 60; } if (mine.has(v)) k += 900;
+      if (d % 2) { const o = d === 1 || d === 5 ? edge(d === 1 ? n + 1 : n - 1, d === 1 ? 3 : 7) : edge(d === 3 ? n - 1 : n + 1, d === 3 ? 1 : 5); if (onEdge[o]) k += 160; if (own.has(o)) k += 900; }
       put(v * 8 + d, c + k, f);
     };
     for (let d = 0; d < 8; d++) tryStep(a, d, came, 0, -1);
@@ -36,7 +36,7 @@ export function tracks(gx: number, gy: number, stops: Stop[], lines: { id: numbe
   for (let pass = 0; pass < 6; pass++) {
     lines.forEach(({ id: l, q }, k) => {
       mark(out[k], -1); let win: number[] = [id(q[0])], wc = 1e9;
-      for (const Q of q.length > 1 ? [q, [...q].reverse()] : [q]) { const p = [id(Q[0])], mine = new Set(p); let d = -1, sum = 0; for (let i = 1; i < Q.length; i++) { const r = leg(id(Q[i - 1]), id(Q[i]), d, l, mine); p.push(...r.p); r.p.forEach((n) => mine.add(n)); d = r.d; sum += r.cost; } if (sum < wc) { wc = sum; win = p; } }
+      for (const Q of q.length > 1 ? [q, [...q].reverse()] : [q]) { const p = [id(Q[0])], mine = new Set(p), own = new Set<number>(); let d = -1, sum = 0; for (let i = 1; i < Q.length; i++) { const r = leg(id(Q[i - 1]), id(Q[i]), d, l, mine, own); r.p.forEach((n) => { own.add(edge(p.at(-1)!, dirOf(p.at(-1)!, n))); mine.add(n); p.push(n); }); d = r.d; sum += r.cost; } if (sum < wc) { wc = sum; win = p; } }
       out[k] = win; cost[k] = q.length > 1 ? wc : 0; mark(win, 1);
     });
     const sum = cost.reduce((a, b) => a + b, 0); if (pass && sum < low) { low = sum; best = [...out]; } else if (pass > 2) break;
