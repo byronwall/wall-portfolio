@@ -175,7 +175,7 @@ export const reefwall: Study = {
 };
 
 export const orbits: Study = {
-  id: "orbits", still: true, name: "Circles of shades", group: "Evidence", ...CARD,
+  id: "orbits", dark: true, still: true, name: "Circles of shades", group: "Evidence", ...CARD,
   says: "Every circle is one color, as large as its amount. Its rings are its real shades in equal parts, and it lies near its place in the picture.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g = ground(m, 0.965, 0.006), sh = shades(m, 9), W = w - 80 * u, H = h - 200 * u, one = Math.sqrt((W * H * 0.68) / Math.PI), P = m.pal.map((s) => ({ s, R: Math.max(20 * u, Math.min(W / 2, one * Math.sqrt(s.share))), x: 0, y: 0 })); fill(c, g, w, h);

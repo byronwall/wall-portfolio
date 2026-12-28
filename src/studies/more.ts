@@ -2,7 +2,7 @@ import { css, hue, inkOn, lch, toRgb, type RGB } from "../color.ts";
 import { canvas, cap, CARD, ctxOf, fill, foot, ground, inside, nm, text, type Study } from "../study.ts";
 
 export const deal: Study = {
-  id: "deal", still: true, name: "Dealt again", group: "Evidence", ...CARD,
+  id: "deal", dark: true, still: true, name: "Dealt again", group: "Evidence", ...CARD,
   says: "The same shapes with the hues passed round. The first is the picture as it was. In the rest, every color hands its hue to the next, while light stays light and dark stays dark.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g = ground(m, 0.965, 0.006), ink = inkOn(g), wide = m.w >= m.h, cols = wide ? 2 : 3, rows = 6 / cols, M = 48 * u, gp = 28 * u, cw = (w - 2 * M - gp * (cols - 1)) / cols, ch = (h - 150 * u - M) / rows; fill(c, g, w, h);

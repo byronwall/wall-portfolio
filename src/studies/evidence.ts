@@ -7,7 +7,7 @@ import { hueOrder } from "./apart.ts";
 import { thrown } from "./places.ts";
 
 export const palette: Study = {
-  id: "palette", name: "Mixing palette", group: "Paint", ...CARD,
+  id: "palette", dark: true, name: "Mixing palette", group: "Paint", ...CARD,
   says: "Paints are dragged together only where those colors touch in the image. A bigger pile is more of the picture.",
   draw(c, m, { w, h, r }) {
     const u = w / 1080, p = new Paint(w, h), order = chain(m).slice(0, 12), n = order.length, tone = r() * 99;
@@ -440,7 +440,7 @@ const GLASS: Record<string, [number, number][]> = {
   bowl: [[0, 1.04], [0.35, 0.98], [0.7, 0.76], [0.93, 0.42], [1, 0.34]],
 };
 export const jar: Study = {
-  id: "jar", name: "Poured out", group: "Made things", ...SQUARE,
+  id: "jar", dark: true, name: "Poured out", group: "Made things", ...SQUARE,
   says: "Every pixel as sand, poured from the bottom of the picture up. Each layer holds as much sand as there is of that color at that height.",
   opts: [{ id: "by", name: "Poured", items: [["lie", "As it lies"], ["color", "By color"], ["light", "Dark to light"], ["size", "By amount"]] }, { id: "in", name: "Into", items: [["jar", "Jar"], ["bottle", "Bottle"], ["vase", "Vase"], ["tumbler", "Tumbler"], ["bowl", "Bowl"]] }],
   draw(c, m, o) {

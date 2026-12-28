@@ -126,7 +126,7 @@ const pas: D = (c, m) => {
   for (const { s, x, y, r } of P) if (r <= 62) text(c, cap(nm(s)), x, y + r + 27, 21, ink, { bold: true, align: "center", halo: true });
   const k = deg.indexOf(Math.max(...deg)), line = E.length ? `${cap(nm(list[k]))} holds it together, with ${deg[k]} bond${deg[k] === 1 ? "" : "s"}. More bonds mean a longer shared border.` : "One color, so nothing to bond with."; foot(c, o, "Molecule", line, g); return line;
 };
-const page = (id: string, name: string, group: Study["group"], says: string, d: D, more: Partial<Study> = {}): Study => ({ id, name, group, ...CARD, still: true, says, ...more, draw(c, m, o) { c.save(); c.scale(o.w / W, o.h / (more.h ?? H)); const line = d(c, m, o); c.restore(); return line; } });
+const page = (id: string, name: string, group: Study["group"], says: string, d: D, more: Partial<Study> = {}): Study => ({ id, name, group, ...CARD, still: true, dark: true, says, ...more, draw(c, m, o) { c.save(); c.scale(o.w / W, o.h / (more.h ?? H)); const line = d(c, m, o); c.restore(); return line; } });
 export const combStudy = page("comb", "Combed straight", "Evidence", "Every row of the picture keeps its place, but its pixels are put in order by color.", comb, { opts: [{ id: "rows", name: "Rows", items: [["smooth", "Smooth"], ["each", "Each on its own"]] }] });
 export const tracksStudy = page("tracks", "Multitrack", "Places", "Every color is a track, in order from the top of the picture to the bottom. Clips show where it is, the waveform shows how much, and the knob shows left or right.", tracks);
 export const kitStudy = page("kit", "Model kit", "Made things", "Every color in its own frame. Each frame is the picture, and the parts are its real shapes in their real places.", kit);

@@ -113,7 +113,7 @@ export const thrown = (p: [number, number][], t: number) => { let i = 0; while (
 /** Where a drop of glaze gathers its color from, and how much. */
 const BLOT: [number, number, number][] = [[0, 0, 3], [0.012, -0.02, 1], [-0.012, -0.03, 1], [0.006, -0.05, 0.8], [-0.006, 0.03, 0.6]];
 export const pots: Study = {
-  id: "pots", name: "Thrown pots", group: "Made things", ...CARD,
+  id: "pots", dark: true, name: "Thrown pots", group: "Made things", ...CARD,
   says: "Pots shared out by how much of each color there is. Each stands near its place in the picture, and the higher its color sits there, the higher the pot is widest. The glaze is the part of the picture around it.",
   opts: [{ id: "n", name: "Pots", items: [["9", "Nine"], ["16", "Sixteen"]] }],
   draw(c, m, { w, h, r, ...o }) {
@@ -181,7 +181,7 @@ export const weave: Study = {
 
 /** One flag for each part of the picture, laid out as that part is laid out. */
 export const flags: Study = {
-  id: "flags", name: "Flags for every part", group: "Made things", w: 1080, h: 1200, still: true,
+  id: "flags", dark: true, name: "Flags for every part", group: "Made things", w: 1080, h: 1200, still: true,
   says: "The picture cut into twelve parts, and a flag for each. The part decides the design: bands where its colors lie in layers, stripes where they stand side by side, a disc where one color sits in the middle.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g = ground(m, 0.965), ink = inkOn(g), cols = 3, rows = 4, pad = 54 * u, gp = 32 * u, fw = (w - pad * 2 - gp * (cols - 1)) / cols, fh = (fw * 2) / 3, top = pad, gy = (h - 160 * u - pad - rows * fh) / (rows - 1); fill(c, g, w, h);
@@ -294,7 +294,8 @@ export const houses: Study = {
     c.fillStyle = css(deep); c.fillRect(0, q, w, h - q);
     for (let y = 0; y < h - q; y += 3 * u) { const t = y / (h - q), o = Math.sin(y * 0.09 / u + noise(y * 0.05 / u, 1) * 6) * (3 + t * 22) * u; c.globalAlpha = 0.72 - t * 0.35; c.drawImage(cv as CanvasImageSource, 0, clamp(h - q - y - 3 * u, 0, h - q - 1), w, Math.max(1, 3 * u), o, q + y, w, 3 * u + 1); }
     // The houses stand in the water: a soft wet edge, no quay.
-    c.globalAlpha = 1; { const e = c.createLinearGradient(0, q - 26 * u, 0, q + 40 * u); e.addColorStop(0, css(deep, 0)); e.addColorStop(0.4, css(deep, 0.75)); e.addColorStop(1, css(deep, 0)); c.fillStyle = e; c.fillRect(0, q - 26 * u, w, 66 * u); }
+    c.globalAlpha = 1; { const e = c.createLinearGradient(0, q - 10 * u, 0, q + 150 * u); e.addColorStop(0, css(deep, 0)); e.addColorStop(0.07, css(deep, 0.3)); e.addColorStop(1, css(deep, 0)); c.fillStyle = e; c.fillRect(0, q - 10 * u, w, 160 * u); }
+    const glint = shade(m.pal.reduce((a, b) => (b.L > a.L ? b : a)).rgb, 0.08); for (let i = 0; i < 90; i++) { const t = noise(i * 7.3, 5) ** 1.6, x = noise(i * 3.7, 11) * 1.3 * w - 0.15 * w, L = (18 + 90 * noise(i * 5.1, 3)) * u; c.fillStyle = css(glint, 0.4 * (1 - t)); c.beginPath(); c.roundRect(x, q + 3 * u + t * (h - q) * 0.75, L, 3.2 * u, 2 * u); c.fill(); }
     list.forEach((s, k) => { const t = cap(nm(s)); const N = pt.filter((p) => p.c === s.i).length; text(c, t, k * sw + 24 * u, h - 66 * u, 32 * u, [250, 250, 246], { bold: true, max: sw - 40 * u }); text(c, N > MAX ? `${MAX} of ${N} patches` : `${N} patch${N === 1 ? "" : "es"}`, k * sw + 24 * u, h - 30 * u, 25 * u, [250, 250, 246], { a: 0.8, max: sw - 40 * u }); });
     return `${cap(nm(max.s))} is the most scattered: it turns up in ${max.n} separate patch${max.n === 1 ? "" : "es"}.`;
   },

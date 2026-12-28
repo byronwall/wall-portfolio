@@ -64,7 +64,7 @@ function tube(c: Ctx, x: number, y: number, z: number, H: number, rgb: RGB, u: n
   c.fillStyle = metal(z * 0.3); c.fillRect(x - z * 0.3, y + H * 0.91, z * 0.6, H * 0.13); c.fillStyle = "rgba(0,0,0,.28)"; for (let i = 0; i < 3; i++) c.fillRect(x - z * 0.3, y + H * (0.94 + i * 0.03), z * 0.6, 1.6 * u);
 }
 export const recipe: Study = {
-  id: "tubes", name: "Fewest tubes", group: "Paint", ...CARD,
+  id: "tubes", dark: true, name: "Fewest tubes", group: "Paint", ...CARD,
   says: "A small set of paints, and the recipe in dabs for every color they can mix. A color they miss is listed last, beside the closest they get.",
   opts: [{ id: "n", name: "Tubes, with white", items: [["auto", "Fewest"], ...["3", "4", "5", "6", "8", "10"].map((n): [string, string] => [n, n])] }, { id: "see", name: "Show", items: [["tubes", "Tubes"], ["dabs", "Dabs only"]] }],
   draw(c, m, { w, h, r, ...o }) {
@@ -163,7 +163,7 @@ function patch(m: Model, k: number) {
 /** How many parts fit in a row, and how large each is. */
 const tiles = (m: Model, o: Pick5) => { const n = m.pal.length, cols = Math.min(n, { S: 4, M: 3, L: 2 }[chose(o, "size", "M") as "M"]), z = (984 - 24 * (cols - 1)) / cols; return { cols, rows: Math.ceil(n / cols), z, zh: z * (cols === 1 ? 1 : 0.86) }; };
 export const matter: Study = {
-  id: "matter", name: "Up close", group: "Evidence", ...CARD, still: true,
+  id: "matter", dark: true, name: "Up close", group: "Evidence", ...CARD, still: true,
   says: "Every color where it is at its purest, all magnified by the same amount. The texture is the picture's own, so a smooth sky and a rough field do not look alike.",
   opts: [{ id: "by", name: "Zoom", items: [["4", "4x"], ["2", "2x"], ["8", "8x"]] }, { id: "size", name: "Parts", items: [["M", "Medium"], ["S", "Small"], ["L", "Large"]] }],
   dims: (m, o) => { const { rows, zh } = tiles(m, o); return { w: 1080, h: Math.round(48 + rows * (zh + 52) + 128) }; },
@@ -177,7 +177,7 @@ export const matter: Study = {
 };
 
 export const metro: Study = {
-  id: "metro", still: true, name: "Train map", group: "Places", ...CARD,
+  id: "metro", dark: true, still: true, name: "Train map", group: "Places", ...CARD,
   says: "Every color is a line, thicker when there is more of it. Lines meet at a station where two colors share a long border.",
   draw(c, m, o) {
     const { w, h } = o, u = w / 1080, g = ground(m, 0.975, 0.008), ink = inkOn(g), n = Math.min(8, m.pal.length), GX = 16, GY = 18, X = (x: number) => (110 + (x / GX) * 860) * u, Y = (y: number) => (100 + (y / GY) * 1010) * u; fill(c, g, w, h);

@@ -13,7 +13,7 @@ function main(m: Model, n: number): Swatch[] {
   return hueOrder(o);
 }
 export const scales: Study = {
-  id: "scales", name: "Color scales", group: "Use", ...CARD, own: true, still: true,
+  id: "scales", dark: true, name: "Color scales", group: "Use", ...CARD, own: true, still: true,
   says: "Every main color of the picture as a full scale, light to dark, with a code for each step. The dot marks the step that is the picture's own color.",
   opts: [{ id: "n", name: "Colors", items: [["8", "Eight"], ["5", "Five"], ["all", "All"]] }, { id: "from", name: "Steps", items: [["built", "Even steps"], ["real", "Real shades only"]] }],
   draw(c, m, o) {
@@ -32,7 +32,7 @@ export const scales: Study = {
 /** Rows and columns for a number of pictures. */
 const grid = (n: number) => { const cols = n < 4 ? n : n === 4 ? 2 : 3; return { cols, rows: Math.ceil(n / cols) }; };
 export const spill: Study = {
-  id: "spill", name: "Spilled out", group: "Together", w: 1350, h: 1270, many: true, own: true, still: true,
+  id: "spill", dark: true, name: "Spilled out", group: "Together", w: 1350, h: 1270, many: true, own: true, still: true,
   says: "A slice of each picture, with all of its colors running out to the right. Every row keeps its height, so you can see where in the picture each color comes from.",
   opts: [{ id: "cut", name: "Slice", items: [["narrow", "Narrow"], ["half", "Half"]] }],
   draw(c, _, o: { w: number; h: number; all: Model[] } & Pick5) {
