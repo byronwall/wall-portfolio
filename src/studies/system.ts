@@ -4,10 +4,10 @@ import type { Ctx } from "../paint.ts";
 import { cap, CARD, cover, fill, foot, ground, nm, pct, text, type Study } from "../study.ts";
 import { contrast } from "./places.ts";
 
-const STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950], LIGHT = [0.975, 0.945, 0.89, 0.82, 0.74, 0.655, 0.57, 0.485, 0.4, 0.315, 0.23];
+export const STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950], LIGHT = [0.975, 0.945, 0.89, 0.82, 0.74, 0.655, 0.57, 0.485, 0.4, 0.315, 0.23];
 type Ramp = { name: string; c: RGB[]; at: number };
 /** Eleven steps of one hue. The picture's own color keeps its exact value at the step nearest to it. */
-function ramp(name: string, rgb: RGB, exact = true): Ramp {
+export function ramp(name: string, rgb: RGB, exact = true): Ramp {
   const [L0, a, b] = toLab(...rgb), C = Math.hypot(a, b), H = hue([L0, a, b]), at = LIGHT.reduce((q, L, i) => (Math.abs(L - L0) < Math.abs(LIGHT[q] - L0) ? i : q), 0);
   return { name, at: exact ? at : -1, c: LIGHT.map((L, i) => { if (exact && i === at) return rgb; const far = L > L0 ? (L - L0) / Math.max(0.05, 1 - L0) : (L0 - L) / Math.max(0.05, L0); return toRgb(lch(L, C * clamp(1 - far ** 1.5 * (L > L0 ? 0.95 : 0.75), 0.04, 1), H)); }) };
 }
@@ -20,7 +20,7 @@ function pick(m: Model): Swatch[] {
 type Say = { bold?: boolean; align?: CanvasTextAlign; max?: number };
 const TYPE: [string, number, string][] = [["Display", 76, "Low tide"], ["Title", 46, "Boats out today"], ["Heading", 30, "Two seats, one paddle"], ["Body", 21, "Pick a time and a boat. We hold it for ten minutes."], ["Small", 17, "Life vests are included with every booking."]];
 export const job: Study = {
-  id: "job", name: "Design system", group: "Use", ...CARD,
+  id: "job", name: "Design system", group: "Use", ...CARD, own: true,
   says: "A whole interface from one picture: color scales, text and ground pairs, a type scale, and one screen in light and dark. The ringed step in each scale is the picture's own color.",
   draw(cx, m, { w, h, r }) {
     const c = cx as Ctx, gr = toLab(...ground(m, 0.6, 0.02)), hues = pick(m), N = ramp("Neutral", toRgb(lch(0.57, Math.min(0.022, 0.004 + Math.hypot(gr[1], gr[2])), hue(gr))), false), R = hues.map((s) => ramp(cap(nm(s)), s.rgb)), A = R[0], S = (i: number) => R[i % R.length], white: RGB = [255, 255, 255], page = N.c[0], ink = N.c[10];

@@ -1,6 +1,6 @@
 import type { Blob, Model, Swatch } from "../analyze.ts";
 import { clamp, css, dist, inkOn, lch, lerp, mixLab, shade, toLab, toRgb, type Lab, type RGB } from "../color.ts";
-import { between, fbm, noise } from "../kit.ts";
+import { between, fbm, noise, rng } from "../kit.ts";
 import type { Ctx } from "../paint.ts";
 import { canvas, cap, CARD, chain, ctxOf, fill, foot, ground, nm, pct, STRIP, text, touching, type Study } from "../study.ts";
 import { pulls } from "./evidence.ts";
@@ -175,7 +175,7 @@ export const reefwall: Study = {
 };
 
 export const orbits: Study = {
-  id: "orbits", name: "Circles of shades", group: "Evidence", ...CARD,
+  id: "orbits", still: true, name: "Circles of shades", group: "Evidence", ...CARD,
   says: "Every circle is one color, as large as its amount. Its rings are its real shades in equal parts, and it lies near its place in the picture.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g = ground(m, 0.965, 0.006), sh = shades(m, 9), W = w - 80 * u, H = h - 200 * u, one = Math.sqrt((W * H * 0.68) / Math.PI), P = m.pal.map((s) => ({ s, R: Math.max(20 * u, Math.min(W / 2, one * Math.sqrt(s.share))), x: 0, y: 0 })); fill(c, g, w, h);
@@ -211,12 +211,12 @@ function over(a: Pt[], x: number, y: number, b: Pt[], min: number) {
 const arc = (n: number, a0: number, a1: number, R = 1): Pt[] => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [Math.cos(a) * R, Math.sin(a) * R]; });
 export const contact: Study = {
   id: "contact", name: "Touching shapes", group: "Themes", theme: "modern", ...CARD,
-  says: "One shape for every color with at least 1% of the picture, sized by its share. Two shapes touch only where their colors share an edge. The ground is the largest color.",
+  says: "One shape for every color, sized by its share; under 1% counts as 1%. Two shapes touch only where their colors share an edge. The ground is the largest color.",
   draw(c, m, o) {
     const { w, h } = o, u = w / 1080, L = o.look!, P = pulls(m), K = new Set(L.keep.map((k) => k.i)), bg = m.pal[0], FH = h - 150 * u; fill(c, bg.rgb, w, h);
-    const rest = m.pal.slice(1).filter((s) => s.share >= 0.01 || K.has(s.i)), n = [5, 8, 12, 12, 12][L.busy - 1], pickd = [...new Set([...rest.filter((s) => K.has(s.i)), ...[...rest].sort((a, b) => P[b.i] / b.share - P[a.i] / a.share).slice(0, 2), ...rest])].slice(0, Math.max(n, K.size)), sum = pickd.reduce((t, s) => t + s.share, 0) || 1, tot = Math.min(0.56, Math.max(0.3, sum * 1.15));
+    const rest = m.pal.slice(1), part = (s: Swatch) => Math.max(0.01, s.share), T = Math.round((o.seed - m.seed) / 7919), pickd = [...new Set([...rest.filter((s) => K.has(s.i)), ...[...rest].sort((a, b) => P[b.i] / b.share - P[a.i] / a.share).slice(0, 2), ...rest])], sum = pickd.reduce((t, s) => t + part(s), 0) || 1, tot = Math.min(0.56, Math.max(0.3, sum * 1.15));
     const S = pickd.map((s) => {
-      const b = biggest(m, s.i), bw = b.x1 - b.x0 + 1, bh = b.y1 - b.y0 + 1, f = b.n / (bw * bh), as = bw / bh, edge = [b.x0 <= 1, b.x1 >= m.w - 2, b.y0 <= 1, b.y1 >= m.h - 2].filter(Boolean).length, A = Math.max((s.share / sum) * tot, 0.0016) * w * FH; let p: Pt[];
+      const b = biggest(m, s.i), bw = b.x1 - b.x0 + 1, bh = b.y1 - b.y0 + 1, f = b.n / (bw * bh), as = bw / bh, edge = [b.x0 <= 1, b.x1 >= m.w - 2, b.y0 <= 1, b.y1 >= m.h - 2].filter(Boolean).length, A = (part(s) / sum) * tot * w * FH; let p: Pt[];
       if (f > 0.86) { const a = clamp(as, 0.14, 7); p = [[-a, -1], [a, -1], [a, 1], [-a, 1]]; }
       else if (Math.max(as, 1 / as) > 2.6) { const a = clamp(Math.max(as, 1 / as), 2.6, 4.6), t = as > 1 ? -0.14 : Math.PI / 2 - 0.14; p = ([[-a, -1], [a, -1], [a, 1], [-a, 1]] as Pt[]).map(([x, y]) => [x * Math.cos(t) - y * Math.sin(t), x * Math.sin(t) + y * Math.cos(t)]); }
       else if (edge >= 2) { const q = s.x < 0.5 ? (s.y < 0.5 ? 0 : 3) : s.y < 0.5 ? 1 : 2; p = [[0, 0], ...arc(22, (q * Math.PI) / 2, ((q + 1) * Math.PI) / 2)]; }
@@ -225,7 +225,7 @@ export const contact: Study = {
       else p = [[-1, 0.8], [0.1, -1], [1, 0.8]];
       if (p.length === 4) { const e = Math.sqrt(A / Math.abs(area(p))), xs = p.map((q) => q[0]), wide = (Math.max(...xs) - Math.min(...xs)) * e, lim = w * 0.86; if (wide > lim) { const f = lim / wide; p = p.map(([x, y]) => [x * f, y / f]); } }
       const [mx, my] = middle(p), k = Math.sqrt(A / Math.abs(area(p))); if (area(p) < 0) p.reverse(); p = p.map(([x, y]) => [(x - mx) * k, (y - my) * k]);
-      return { s, p, A, x: lerp(0.16, 0.84, s.x) * w, y: lerp(0.14, 0.86, s.y) * FH, hx: s.x * w, hy: s.y * FH, k: K.has(s.i) };
+      return { s, p, A, x: lerp(0.16, 0.84, s.x) * w, y: lerp(0.14, 0.86, s.y) * FH, hx: s.x * w + (T ? (o.r() - 0.5) * w * 0.7 : 0), hy: s.y * FH + (T ? (o.r() - 0.5) * FH * 0.7 : 0), k: K.has(s.i) };
     }), world = (s: (typeof S)[0]) => s.p.map(([x, y]): Pt => [x + s.x, y + s.y]);
     // The strongest borders that make no loop become contacts; everything else keeps its distance.
     const root = S.map((_, i) => i), idx = new Map(S.map((s, i) => [s.s.i, i])), pairs = touching(m).filter((t) => idx.has(t.a.i) && idx.has(t.b.i)).map((t) => [idx.get(t.a.i)!, idx.get(t.b.i)!].sort((a, b) => a - b)).filter(([i, j]) => { const a = root[i], b = root[j]; if (a === b) return false; root.forEach((v, k) => { if (v === b) root[k] = a; }); return true; }), air = 22 * u, M = 40 * u, fits = (s: (typeof S)[0]) => s.p.every(([x, y]) => x + s.x >= M && x + s.x <= w - M && y + s.y >= M && y + s.y <= FH);
@@ -233,10 +233,10 @@ export const contact: Study = {
     const reach = (s: (typeof S)[0]) => Math.max(...s.p.map(([x, y]) => Math.hypot(x, y)));
     // Placed one at a time, each against the color it touches most, so every contact is real. If one has no room, all shrink and it starts again.
     const lay = (go: number) => {
-      const put: number[] = [], left = new Set(S.map((_, i) => i)), R0 = S.map(reach), W = new Map<number, Pt[]>();
+      const luck = rng(T * 1009 + go + 7), put: number[] = [], left = new Set(S.map((_, i) => i)), R0 = S.map(reach), W = new Map<number, Pt[]>();
       while (left.size) {
         const link = pairs.find(([i, j]) => put.includes(i) !== put.includes(j)), at = link && put.includes(link[0]) ? link[0] : link?.[1], i = link ? (at === link[0] ? link[1] : link[0]) : pairs.find(([i]) => left.has(i))?.[0] ?? [...left][0], a = S[i]; let best: Pt | undefined, bs = 1e9;
-        const clear = () => fits(a) && put.every((j) => { if (Math.hypot(a.x - S[j].x, a.y - S[j].y) - R0[i] - R0[j] > air) return true; return over(a.p, a.x, a.y, W.get(j)!, j === at ? -0.6 * u : air); }), tryAt = (x: number, y: number) => { a.x = x; a.y = y; const v = Math.hypot(x - a.hx, y - a.hy) * (1 + 0.9 * (go % 16 ? Math.abs(Math.sin((x * 1.7 + y * 2.3 + go * 91.7) / u)) : 0)); if (v < bs && clear()) { bs = v; best = [x, y]; } };
+        const clear = () => fits(a) && put.every((j) => { if (Math.hypot(a.x - S[j].x, a.y - S[j].y) - R0[i] - R0[j] > air) return true; return over(a.p, a.x, a.y, W.get(j)!, j === at ? -0.6 * u : air); }), tryAt = (x: number, y: number) => { a.x = x; a.y = y; const v = Math.hypot(x - a.hx, y - a.hy) * (1 + (T ? 1.6 : 0.9) * (go % 16 || T ? luck() : 0)); if (v < bs && clear()) { bs = v; best = [x, y]; } };
         if (at === undefined) for (let q = 0; q < 260; q++) { const t = q * 2.4, R = Math.sqrt(q / 260) * w * 0.8; tryAt(a.hx + Math.cos(t) * R, a.hy + Math.sin(t) * R); }
         else for (let q = 0; q < 72; q++) { const t = (q / 72) * 6.2832, b = S[at]; let lo = 0, hi = w * 1.6; for (let z = 0; z < 16; z++) { const d = (lo + hi) / 2; a.x = b.x + Math.cos(t) * d; a.y = b.y + Math.sin(t) * d; if (d > R0[i] + R0[at] || over(a.p, a.x, a.y, W.get(at)!, 0)) hi = d; else lo = d; } tryAt(b.x + Math.cos(t) * hi, b.y + Math.sin(t) * hi); }
         if (!best) return false; [a.x, a.y] = best; W.set(i, world(a)); put.push(i); left.delete(i);
@@ -256,7 +256,7 @@ export const contact: Study = {
 };
 
 export const pair: Study = {
-  id: "pair", name: "Only two", group: "Themes", theme: "minimal", ...CARD,
+  id: "pair", still: true, name: "Only two", group: "Themes", theme: "minimal", ...CARD,
   says: "The two colors that hold the picture together, in their real ratio, and one dot of the loudest other color.",
   draw(c, m, o) {
     const { w, h } = o, u = w / 1080, L = o.look!, P = pulls(m), K = new Set(L.keep.map((k) => k.i)), t = touching(m).map((q) => ({ ...q, z: q.v * dist(q.a.lab, q.b.lab) * (K.has(q.a.i) || K.has(q.b.i) ? 1.5 : 1) })).sort((a, b) => b.z - a.z)[0];

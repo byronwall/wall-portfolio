@@ -40,7 +40,7 @@ export function decode(s: string): Model | undefined {
 export type Job = { study: Study; m: Model; all: Model[]; turn: number; scale: number; guess?: [number, number, number][]; tex?: string; brief?: Partial<Brief> } & Pick5;
 export const size = (s: Study, m: Model, o: Pick5 = {}) => { if (s.dims) return s.dims(m, o); const k = Math.min(1080 / m.w, 1350 / m.h); return s.fit ? { w: m.w * k, h: m.h * k } : { w: s.w * (s.strips?.(m, o) ?? 1), h: s.h }; };
 /** How many tall strips a study can be cut into, or 0. */
-export const stripsOf = (s: Study, m: Model, o: Pick5 = {}) => (s.dims ? ((o.layout ?? "strips") !== "bands" && o.layout !== "chart" && o.layout !== "patch" ? Math.round(s.dims(m, o).w / 372) : 0) : s.strips?.(m, o) ?? 0);
+export const stripsOf = (s: Study, m: Model, o: Pick5 = {}) => (s.id === "survey" ? ((o.layout ?? "strips") !== "bands" && o.layout !== "chart" && o.layout !== "patch" ? Math.round(s.dims!(m, o).w / 372) : 0) : s.strips?.(m, o) ?? 0);
 /** Draws one study. The same call serves the wall, the stage, exports and the link preview. */
 export function render({ study, m, all, turn, scale, guess, tex, grain, picks, layout, set, night, brief }: Job) {
   setNight(!!night && !!study.dark);

@@ -2,7 +2,9 @@ import { clamp, css, dist, inkOn, lerp, mixLab, pigment, shade, toLab, toRgb, ty
 import { families, type Model } from "../analyze.ts";
 import { between, fbm, noise, smooth } from "../kit.ts";
 import { Paint, vary } from "../paint.ts";
-import { at, canvas, cap, CARD, chain, cover, ctxOf, fill, foot, ground, inside, label, nm, pct, picture, pixels, STRIP, SQUARE, text, touching, uv, type Study } from "../study.ts";
+import { chose, at, canvas, cap, CARD, chain, cover, ctxOf, fill, foot, ground, inside, label, nm, pct, picture, pixels, STRIP, SQUARE, text, touching, uv, type Study } from "../study.ts";
+import { hueOrder } from "./apart.ts";
+import { thrown } from "./places.ts";
 
 export const palette: Study = {
   id: "palette", name: "Mixing palette", group: "Paint", ...CARD,
@@ -51,24 +53,26 @@ export const palette: Study = {
 };
 
 export const roots: Study = {
-  id: "roots", name: "Roots", group: "Evidence", ...CARD,
+  id: "roots", name: "Roots", group: "Evidence", ...CARD, own: true,
+  opts: [{ id: "dots", name: "Roots", items: [["few", "Few"], ["some", "Some"], ["many", "Many"]] }],
   says: "Colors grouped by family and sized by share, each tied to the places where it sits.",
-  draw(c, m, { w, h, r }) {
-    const u = w / 1080, g = ground(m, 0.15, 0.02);
+  draw(c, m, { w, h, r, ...o }) {
+    const u = w / 1080, g = ground(m, 0.15, 0.02), much = { few: 0.34, some: 1, many: 2.2 }[chose(o, "dots", "few") as "few"];
     fill(c, g, w, h);
-    const b = inside(m, 0, 0, w, h * 0.6), by = h * 0.8, bh = 92 * u, x0 = 48 * u, bw = w - 96 * u;
+    const b = inside(m, 0, 0, w, h * 0.6), by = h * 0.79, bh = 104 * u, x0 = 48 * u, bw = w - 96 * u;
     b.y = 0;
     { const k = canvas(m.w, m.h); pixels(ctxOf(k), m.w, m.h, (x, y) => mix3(g, m.pal[m.map[y * m.w + x]].rgb, 0.34)); c.imageSmoothingEnabled = false; c.drawImage(k as CanvasImageSource, b.x, b.y, b.w, b.h); c.imageSmoothingEnabled = true; }
-    const fam = families(m).map((f) => ({ ...f, x: f.items.reduce((t, s) => t + s.x * s.share, 0) / f.share })).sort((p, q) => p.x - q.x);
+    const fam = families(m).map((f) => ({ ...f, items: [...f.items].sort((p, q) => p.x - q.x), x: f.items.reduce((t, s) => t + s.x * s.share, 0) / f.share })).sort((p, q) => p.x - q.x);
     const pts: number[][] = m.pal.map(() => []);
     for (let i = 0; i < 60000; i++) { const k = (r() * m.map.length) | 0, a = pts[m.map[k]]; if (a.length < 400) a.push(k); }
     let x = x0;
-    const gap = 8 * u, room = bw - gap * (fam.length - 1), floor = 0.006, tot = m.pal.reduce((t, s) => t + Math.max(floor, s.share), 0);
+    const gap = 8 * u, room = bw - gap * (fam.length - 1), least = 34 * u, free = room - least * m.pal.length;
     let tight = m.pal[0], ts = 9;
     for (const f of fam) {
       const fx = x;
       for (const s of f.items) {
-        const sw = (Math.max(floor, s.share) / tot) * room, n = Math.min(90, Math.round(14 + s.share * 260)), ps = pts[s.i].slice(0, n);
+        // Even steps through the places, left to right, so the lines run side by side.
+        const sw = least + s.share * free, at = pts[s.i].sort((p, q) => (p % m.w) - (q % m.w)), n = Math.min(at.length, Math.max(4, Math.round(Math.min(90, 14 + s.share * 260) * much))), ps = Array.from({ length: n }, (_, i) => at[(((i + 0.5) / n) * at.length) | 0]);
         const cx = b.x + s.x * b.w, col = s.L < 0.3 ? shade(s.rgb, 0.16) : s.rgb;
         let spread = 0;
         c.lineWidth = 1.5 * u;
@@ -80,7 +84,7 @@ export const roots: Study = {
           c.fillStyle = css(shade(col, 0.05)); c.beginPath(); c.arc(px, py, 4 * u, 0, 7); c.fill();
         });
         if (s.share > 0.004 && spread < ts) { ts = spread; tight = s; }
-        c.fillStyle = css(s.rgb); c.fillRect(x, by, sw + 0.6, bh);
+        c.fillStyle = css(s.rgb); c.fillRect(x, by, sw + 0.6, bh); { const k = inkOn(s.rgb); if (sw > 96 * u) { text(c, s.hex, x + 10 * u, by + 30 * u, 19 * u, k, { bold: true }); text(c, pct(s.share), x + 10 * u, by + 54 * u, 18 * u, k, { a: 0.75 }); } else { c.save(); c.translate(x + sw / 2 + 6.5 * u, by + bh - 10 * u); c.rotate(-Math.PI / 2); text(c, s.hex, 0, 0, 19 * u, k, { bold: true }); c.restore(); } }
         x += sw;
       }
       if (x - fx > 62 * u) { text(c, f.name, fx, by + bh + 28 * u, 21 * u, [240, 240, 238], { a: 0.85 }); text(c, pct(f.share), fx, by + bh + 53 * u, 19 * u, [240, 240, 238], { a: 0.55 }); }
@@ -120,7 +124,7 @@ function walk(m: Model, n: number) {
   if (!t.length) return o;
   let e = t[0].a.i;
   while (o.length < n) {
-    const c = t.filter((p) => (p.a.i === e || p.b.i === e) && !used.has(p.a.i + "," + p.b.i)).sort((p, q) => q.v * dist(q.a.lab, q.b.lab) - p.v * dist(p.a.lab, p.b.lab))[0] ?? t.find((p) => !used.has(p.a.i + "," + p.b.i));
+    const worth = (p: (typeof t)[0]) => { const to = p.a.i === e ? p.b : p.a; return Math.sqrt(p.v) * dist(p.a.lab, p.b.lab) * (1 + 4 * to.C) * (o.some((q) => q.includes(to.i)) ? 0.3 : 1); }, c = t.filter((p) => (p.a.i === e || p.b.i === e) && !used.has(p.a.i + "," + p.b.i)).sort((p, q) => worth(q) - worth(p))[0] ?? t.find((p) => !used.has(p.a.i + "," + p.b.i));
     if (!c) break;
     used.add(c.a.i + "," + c.b.i);
     const f = c.b.i === e ? c.b.i : c.a.i, g = f === c.a.i ? c.b.i : c.a.i;
@@ -132,9 +136,10 @@ function walk(m: Model, n: number) {
 export const handshakes: Study = {
   id: "handshakes", name: "Handshakes", group: "Evidence", ...STRIP,
   says: "What happens where two colors meet. The steps between them are the real in-between colors on that border. A tall set of steps is a soft border, a thin one is hard.",
-  strips: (m) => clamp(walk(m, 10).length, 1, 10),
-  draw(c, m, { w, h, r }) {
-    const ws = walk(m, 10), n = Math.max(1, ws.length), sw = w / n, u = h / 2048, K = 7;
+  opts: [{ id: "n", name: "Strips", items: [["6", "6"], ["4", "4"], ["8", "8"], ["10", "10"]] }],
+  strips: (m, o) => clamp(walk(m, +chose(o, "n", "6")).length, 1, 10),
+  draw(c, m, { w, h, r, ...o }) {
+    const ws = walk(m, +chose(o, "n", "6")), n = Math.max(1, ws.length), sw = w / n, u = h / 2048, K = 7;
     if (!ws.length) { fill(c, m.pal[0].rgb, w, h); return "No two colors here differ enough to have a border."; }
     const meet = ws.map(([a, b]) => {
       const A = m.pal[a].lab, B = m.pal[b].lab, ab = dist(A, B) ** 2, all = borders(m, a, b, 260, r), got = Array.from({ length: K }, () => [0, 0, 0, 0]);
@@ -149,8 +154,8 @@ export const handshakes: Study = {
       c.fillStyle = css(A.rgb); c.fillRect(x0, 0, W, h); c.fillStyle = css(B.rgb); c.fillRect(x0, y0 + tall, W, h); st.forEach((q, i) => { const y = Math.round(y0 + (i * tall) / K); c.fillStyle = css(q); c.fillRect(x0, y, W, Math.round(y0 + ((i + 1) * tall) / K) - y); });
       text(c, cap(nm(A)), x0 + 24 * u, 62 * u, 36 * u, inkOn(A.rgb), { bold: true, max: sw - 40 * u }); text(c, cap(nm(B)), x0 + 24 * u, h - 40 * u, 36 * u, inkOn(B.rgb), { bold: true, max: sw - 40 * u });
     });
-    const say = (q: (typeof meet)[0]) => `${nm(m.pal[q.a])} into ${nm(m.pal[q.b])}`, o = [...meet].sort((p, q) => q.fade - p.fade);
-    return n > 1 ? `Softest meeting: ${say(o[0])}. Hardest: ${say(o.at(-1)!)}.` : `${cap(say(o[0]))}, one border.`;
+    const say = (q: (typeof meet)[0]) => `${nm(m.pal[q.a])} into ${nm(m.pal[q.b])}`, by = [...meet].sort((p, q) => q.fade - p.fade);
+    return n > 1 ? `Softest meeting: ${say(by[0])}. Hardest: ${say(by.at(-1)!)}.` : `${cap(say(by[0]))}, one border.`;
   },
 };
 
@@ -186,7 +191,7 @@ export function twins(m: Model) {
 }
 
 export const same: Study = {
-  id: "same", name: "Same color, two places", group: "Evidence", ...CARD,
+  id: "same", still: true, name: "Same color, two places", group: "Evidence", ...CARD,
   says: "Two spots in your picture that look different and are the same. The bar proves it.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g = ground(m, 0.955), t = twins(m);
@@ -226,7 +231,7 @@ export function pulls(m: Model) {
 }
 
 export const loud: Study = {
-  id: "loud", name: "Loud for its size", group: "Evidence", ...CARD,
+  id: "loud", still: true, name: "Loud for its size", group: "Evidence", ...CARD,
   says: "Left: how much of the picture each color covers. Right: how hard it pulls against its surroundings.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g = ground(m, 0.965), P = pulls(m), o = [...m.pal].sort((a, b) => b.L - a.L), y0 = 110 * u, H = h - 270 * u, xl = 48 * u, xr = w - 48 * u, cw = 150 * u;
@@ -254,7 +259,7 @@ export const loud: Study = {
 };
 
 export const terrain: Study = {
-  id: "terrain", name: "Stacked paper", group: "Made things", ...CARD,
+  id: "terrain", still: true, name: "Stacked paper", group: "Made things", ...CARD,
   says: "The largest color is the bottom sheet. Every rarer color is cut out and laid one sheet higher, so the rarest sits on top.",
   draw(c, m, { w, h }) {
     const u = w / 1080, G = clamp(Math.round((480 * m.w) / m.h), 16, 270), gh = Math.max(4, Math.round((G * m.h) / m.w)), bg = ground(m, 0.93, 0.02), n = m.pal.length; fill(c, bg, w, h);
@@ -326,7 +331,7 @@ const LAMPS: Lamp[] = [
 const lit = (p: RGB, l: Lamp): RGB => { const y = 0.3 * p[0] + 0.59 * p[1] + 0.11 * p[2]; return [0, 1, 2].map((i) => Math.min(255, lerp(p[i], y, l.narrow) * l.rgb[i] * l.dim)) as RGB; };
 
 export const lamps: Study = {
-  id: "lamps", name: "Eight lamps", group: "Your eye", ...STRIP,
+  id: "lamps", still: true, name: "Eight lamps", group: "Your eye", ...STRIP,
   says: "One picture under eight lights. Under some, several of its colors become one.",
   strips: () => 8,
   draw(c, m, { w, h }) {
@@ -356,7 +361,7 @@ export const lamps: Study = {
 
 type Node = { rgb: RGB; lab: Lab; s: number; kids?: [Node, Node]; cost: number; x: number; y: number };
 export const oneColor: Study = {
-  id: "one", name: "Down to one color", group: "Paint", ...CARD,
+  id: "one", still: true, name: "Down to one color", group: "Paint", ...CARD,
   says: "The closest colors join first. The last join is the color that never fit in.",
   draw(c, m, { w, h }) {
     const u = w / 760, g = ground(m, 0.955);
@@ -389,7 +394,7 @@ export const oneColor: Study = {
 };
 
 export const takeaway: Study = {
-  id: "takeaway", name: "Take one away", group: "Evidence", ...STRIP,
+  id: "takeaway", still: true, name: "Take one away", group: "Evidence", ...STRIP,
   says: "Each strip loses one color and its neighbors grow into the gap. You see what that color was doing.",
   strips: (m) => clamp(m.pal.length, 1, 10),
   draw(c, m, { w, h }) {
@@ -426,26 +431,39 @@ function pour(m: Model, N: number) {
   }
   return seq;
 }
+/** Glass shapes as [height from the top, half width]. */
+const GLASS: Record<string, [number, number][]> = {
+  jar: [[0, 0.8], [0.06, 0.8], [0.14, 1], [0.9, 1], [0.97, 0.95], [1, 0.84]],
+  bottle: [[0, 0.21], [0.26, 0.21], [0.4, 0.52], [0.5, 0.7], [0.94, 0.7], [1, 0.6]],
+  vase: [[0, 0.66], [0.1, 0.48], [0.24, 0.5], [0.5, 0.92], [0.66, 1], [0.86, 0.8], [1, 0.5]],
+  tumbler: [[0, 0.86], [0.5, 0.77], [0.97, 0.68], [1, 0.62]],
+  bowl: [[0, 1.04], [0.35, 0.98], [0.7, 0.76], [0.93, 0.42], [1, 0.34]],
+};
 export const jar: Study = {
   id: "jar", name: "Poured out", group: "Made things", ...SQUARE,
-  says: "Every pixel as sand, poured from the bottom of the picture up. Each layer is as thick as the amount of that color at that height.",
+  says: "Every pixel as sand, poured from the bottom of the picture up. Each layer holds as much sand as there is of that color at that height.",
+  opts: [{ id: "by", name: "Poured", items: [["lie", "As it lies"], ["color", "By color"], ["light", "Dark to light"], ["size", "By amount"]] }, { id: "in", name: "Into", items: [["jar", "Jar"], ["bottle", "Bottle"], ["vase", "Vase"], ["tumbler", "Tumbler"], ["bowl", "Bowl"]] }],
   draw(c, m, o) {
-    const { w, h, r, seed } = o, u = w / 1080, bg = ground(m, 0.93, 0.014), ink = inkOn(bg), jw = 560 * u, jh = 800 * u, x0 = 150 * u, y0 = 80 * u, cell = 3 * u, gw = Math.round(jw / cell), gh = Math.round(jh / cell), N = Math.round(gh * 0.93), seq = pour(m, N), wave = (x: number, k: number) => (fbm(x * 0.013 + k * 0.004, k * 0.012, seed % 99, 2) - 0.5) * gh * 0.09;
+    const { w, h, r, seed } = o, u = w / 1080, bg = ground(m, 0.93, 0.014), ink = inkOn(bg), how = chose(o, "by", "lie"), G = GLASS[chose(o, "in", "jar")], jw = 560 * u, bowl = G === GLASS.bowl, jh = (bowl ? 560 : 800) * u, x0 = 150 * u, y0 = (bowl ? 250 : 80) * u, mid = x0 + jw / 2, cell = 3 * u, gw = Math.round((jw * 1.05) / cell), gh = Math.round(jh / cell), half = (t: number) => (thrown(G, clamp(t)) * jw) / 2, N = 1200;
+    const seq = how === "lie" ? pour(m, N) : (() => { const l = how === "color" ? hueOrder(m.pal) : how === "light" ? [...m.pal].sort((a, b) => a.L - b.L) : m.pal, q: number[] = []; let t = 0; for (const s of l) { t += s.share; while (q.length < Math.round(t * N)) q.push(s.i); } return q; })();
+    // A wide row holds more sand, so the layers are as thick as the glass is narrow.
+    const top = Math.round(gh * 0.93), sum = [0]; for (let k = 0; k < top; k++) sum.push(sum[k] + half(1 - (k + 0.5) / gh)); const upTo = (k: number) => sum[clamp(Math.round(k), 0, top)] / sum[top], wave = (x: number, k: number) => (fbm(x * 0.013 + k * 0.004, k * 0.012, seed % 99, 2) - 0.5) * gh * 0.09;
+    const glass = (d = 0) => { c.beginPath(); for (const e of [-1, 1]) for (let i = 0; i <= 80; i++) { const t = e < 0 ? i / 80 : 1 - i / 80; c.lineTo(mid + e * (half(t) + d), y0 + t * jh + (t === 1 ? d : 0)); } };
     fill(c, bg, w, h);
-    c.save(); c.beginPath(); c.roundRect(x0, y0, jw, jh, [18 * u, 18 * u, 60 * u, 60 * u]); c.clip(); c.fillStyle = "rgba(255,255,255,.45)"; c.fillRect(x0, 0, jw, h);
-    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const k = gh - 1 - y, q = Math.round(k - wave(x, k) + (r() + r() - 1) * 2.2); if (k - wave(x, N) > N - 1) continue; const l = seq[clamp(q, 0, seq.length - 1)]; c.fillStyle = css(shade(m.pal[l].rgb, (r() - 0.5) * 0.05)); c.fillRect(x0 + x * cell, y0 + y * cell, cell + 0.5, cell + 0.5); }
-    c.restore(); c.strokeStyle = css(ink, 0.3); c.lineWidth = 5 * u; c.beginPath(); c.roundRect(x0 - 3 * u, y0 - 3 * u, jw + 6 * u, jh + 6 * u, [20 * u, 20 * u, 62 * u, 62 * u]); c.stroke(); c.lineWidth = 14 * u; c.lineCap = "round"; c.beginPath(); c.moveTo(x0 - 10 * u, y0 - 6 * u); c.lineTo(x0 + jw + 10 * u, y0 - 6 * u); c.stroke();
-    // Name the thickest layer of each color, and keep the names apart.
+    c.save(); glass(); c.clip(); c.fillStyle = "rgba(255,255,255,.45)"; c.fillRect(0, 0, w, h);
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const X = mid + (x - gw / 2) * cell; if (Math.abs(X + cell / 2 - mid) > half((y + 0.5) / gh) + cell) continue; const k = gh - 1 - y; if (k - wave(x, top) > top - 1) continue; const q = k - wave(x, k) + (r() + r() - 1) * 2.2, l = seq[clamp((upTo(q) * seq.length) | 0, 0, seq.length - 1)]; c.fillStyle = css(shade(m.pal[l].rgb, (r() - 0.5) * 0.05)); c.fillRect(X, y0 + y * cell, cell + 0.5, cell + 0.5); }
+    c.restore(); c.strokeStyle = css(ink, 0.3); c.lineWidth = 5 * u; c.lineJoin = "round"; glass(3 * u); c.stroke(); c.lineWidth = 14 * u; c.lineCap = "round"; c.beginPath(); c.moveTo(mid - half(0) - 8 * u, y0 - 6 * u); c.lineTo(mid + half(0) + 8 * u, y0 - 6 * u); c.stroke();
+    // Name the thickest layer of each color, and keep the names apart. The amount is for all of its layers.
     const runs: { i: number; a: number; n: number }[] = []; seq.forEach((v, k) => { const e = runs.at(-1); if (e && e.i === v) e.n++; else runs.push({ i: v, a: k, n: 1 }); });
-    const tags = m.pal.map((s) => runs.filter((q) => q.i === s.i).sort((a, b) => b.n - a.n)[0]).filter((q) => q && q.n > N * 0.022).sort((a, b) => b.a - a.a).map((q) => { const k = q.a + q.n / 2, y = y0 + jh - (k + wave(gw - 1, k)) * cell; return { s: m.pal[q.i], y, t: y }; }), H = 48 * u;
-    tags.forEach((t, i) => { if (i) t.t = Math.max(t.t, tags[i - 1].t + H); }); for (let i = tags.length - 1, lim = y0 + jh - 8 * u; i >= 0; i--) { tags[i].t = Math.min(tags[i].t, lim); lim = tags[i].t - H; }
-    for (const t of tags) { const X = x0 + jw; c.strokeStyle = css(ink, 0.4); c.lineWidth = 2 * u; c.beginPath(); c.moveTo(X + 8 * u, t.y); c.lineTo(X + 34 * u, t.y); c.lineTo(X + 58 * u, t.t); c.lineTo(X + 74 * u, t.t); c.stroke(); text(c, cap(t.s.name), X + 86 * u, t.t + 1 * u, 25 * u, ink, { bold: true, max: w - X - 110 * u }); text(c, pct(t.s.share), X + 86 * u, t.t + 23 * u, 20 * u, ink, { a: 0.65 }); }
-    const line = `${cap(nm(m.pal[seq[0]]))} landed first, ${nm(m.pal[seq.at(-1)!])} last. ${cap(nm(m.pal[0]))} fills ${pct(m.pal[0].share)} of the jar.`; foot(c, o, "Poured out", line, bg); return line;
+    const level = (s: number) => { let k = 0; while (k < top && sum[k + 1] / sum[top] < s / seq.length) k++; return k; }, tags = m.pal.map((s) => runs.filter((q) => q.i === s.i).sort((a, b) => b.n - a.n)[0]).filter((q) => q && q.n > N * (how === "lie" ? 0.018 : 0.004)).sort((a, b) => b.a - a.a).map((q) => { const k = level(q.a + q.n / 2), e = Math.round(gw / 2 + half(1 - k / gh) / cell) - 1, y = clamp(y0 + jh - (k + wave(e, k)) * cell, y0 + 8 * u, y0 + jh - 6 * u); return { s: m.pal[q.i], n: runs.filter((v) => v.i === q.i && v.n > N * 0.004).length, y, t: y }; }), H = Math.min(48 * u, (790 * u) / Math.max(1, tags.length));
+    tags.forEach((t, i) => { if (i) t.t = Math.max(t.t, tags[i - 1].t + H); }); for (let i = tags.length - 1, lim = 872 * u; i >= 0; i--) { tags[i].t = Math.min(tags[i].t, lim); lim = tags[i].t - H; }
+    for (const t of tags) { const X = x0 + jw, e = mid + half((t.y - y0) / jh); c.strokeStyle = css(ink, 0.4); c.lineWidth = 2 * u; c.beginPath(); c.moveTo(e + 8 * u, t.y); c.lineTo(X + 34 * u, t.y); c.lineTo(X + 58 * u, t.t); c.lineTo(X + 74 * u, t.t); c.stroke(); text(c, cap(t.s.name), X + 86 * u, t.t + 1 * u, 25 * u, ink, { bold: true, max: w - X - 110 * u }); text(c, pct(t.s.share) + (t.n > 1 ? ` in ${t.n} layers` : ""), X + 86 * u, t.t + 23 * u, 20 * u, ink, { a: 0.65 }); }
+    const line = `${cap(nm(m.pal[seq[0]]))} landed first, ${nm(m.pal[seq.at(-1)!])} last. ${cap(nm(m.pal[0]))} is ${pct(m.pal[0].share)} of all the sand.`; foot(c, o, "Poured out", line, bg); return line;
   },
 };
 
 export const domino: Study = {
-  id: "domino", name: "Domino rail", group: "Together", many: true, ...STRIP,
+  id: "domino", still: true, name: "Domino rail", group: "Together", many: true, ...STRIP,
   says: "Slices of your images, ordered so the right edge of one flows into the left edge of the next.",
   strips: (_m) => 10,
   draw(c, m, { w, h, all }) {
@@ -472,7 +490,7 @@ export const domino: Study = {
 };
 
 export const common: Study = {
-  id: "common", name: "Common ground", group: "Together", many: true, ...CARD,
+  id: "common", still: true, name: "Common ground", group: "Together", many: true, ...CARD,
   says: "Two images in gray. Only the colors they share stay lit.",
   draw(c, m, { w, h, all }) {
     const u = w / 1080, a = m, b = all.find((q) => q !== m) ?? m, g = ground(m, 0.965);
@@ -496,7 +514,7 @@ export const common: Study = {
 };
 
 export const guess: Study = {
-  id: "guess", name: "Guess the picture", group: "Together", ...CARD,
+  id: "guess", still: true, name: "Guess the picture", group: "Together", ...CARD,
   says: "How few blocks of color it takes before you know what this is.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g = ground(m, 0.13, 0.015), cols = 7, rows = Math.max(3, Math.round((cols * m.h) / m.w)), pad = 48 * u, W = w - pad * 2, cw = W / cols, ch = Math.min(cw, (h - 300 * u) / rows), y0 = (h - 190 * u - ch * rows) / 2 + 10 * u;

@@ -2,7 +2,7 @@ import { chroma, clamp, css, dist, hue, inkOn, lerp, mixLab, pigment, shade, toL
 import type { Blob, Model, Swatch } from "../analyze.ts";
 import { between, fbm, noise, pick, rng, shuffle, smooth } from "../kit.ts";
 import type { Ctx } from "../paint.ts";
-import { at, canvas, cap, CARD, chain, ctxOf, darker, fill, foot, ground, label, nm, pct, pixels, STRIP, SQUARE, text, touching, uv, type Study } from "../study.ts";
+import { at, canvas, cap, CARD, chain, ctxOf, darker, fill, foot, ground, label, nm, pct, pixels, chose, STRIP, SQUARE, text, touching, uv, type Study } from "../study.ts";
 
 const mul = (a: RGB, b: RGB, t: number): RGB => [a[0] * lerp(1, b[0] / 255, t), a[1] * lerp(1, b[1] / 255, t), a[2] * lerp(1, b[2] / 255, t)];
 const paper = (x: number, y: number, s = 0) => (noise(x * 0.8, y * 0.8, s) - 0.5) * 5 + (fbm(x * 0.05, y * 0.05, s + 2, 2) - 0.5) * 6;
@@ -20,9 +20,21 @@ function shape(m: Model, b: Blob) {
   return { at: (u: number, v: number) => { const x = clamp((u * 0.5 + 0.5) * N, 0, N - 1.01), y = clamp((v * 0.5 + 0.5) * N, 0, N - 1.01), i = x | 0, j = y | 0, s = x - i, t = y - j, z = Math.min(N - 1, j + 1), q = Math.min(N - 1, i + 1); return lerp(lerp(a[j * N + i], a[j * N + q], s), lerp(a[z * N + i], a[z * N + q], s), t); }, fill: area / (N * N) };
 }
 
+/** The shortest way over water from one island to another, on a coarse grid. Returns the part between the two coasts, in pixels. */
+function sail(own: Int8Array, CW: number, CH: number, low: number, a: number, b: number, from: { x: number; y: number }, to: { x: number; y: number }) {
+  const q = Math.max(1, Math.round(CW / 108)), W = Math.floor(CW / q), H = Math.min(Math.floor(CH / q), Math.floor(low / q)), g = new Int8Array(W * H).fill(-1);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) { const v = own[(y * q + j) * CW + x * q + i]; if (v >= 0) g[y * W + x] = v; }
+  const cell = (p: { x: number; y: number }) => clamp((p.y / 4 / q) | 0, 0, H - 1) * W + clamp((p.x / 4 / q) | 0, 0, W - 1), S = cell(from), E = cell(to), D = new Float32Array(W * H).fill(1e9), P = new Int32Array(W * H).fill(-1), bk: number[][] = [[S]]; D[S] = 0;
+  const other = (i: number) => g[i] >= 0 && g[i] !== a && g[i] !== b, tight = (i: number) => [1, -1, W, -W].some((d) => i + d >= 0 && i + d < g.length && other(i + d));
+  for (let k = 0; k < bk.length && D[E] === 1e9; k++) for (const i of bk[k] ?? []) { if (Math.round(D[i] * 2) < k) continue; const x = i % W, y = (i / W) | 0; for (let v = -1; v <= 1; v++) for (let z = -1; z <= 1; z++) { const X = x + z, Y = y + v; if ((!z && !v) || X < 0 || Y < 0 || X >= W || Y >= H) continue; const t = Y * W + X; if (other(t)) continue; const n = D[i] + Math.hypot(z, v) * (tight(t) ? 2.5 : 1); if (n < D[t]) { D[t] = n; P[t] = i; (bk[Math.max(k, Math.round(n * 2))] ??= []).push(t); } } }
+  if (D[E] === 1e9) return; const path: number[] = []; for (let i = E; i >= 0; i = P[i]) path.unshift(i);
+  const last = path.findLastIndex((i) => g[i] === a), first = path.findIndex((i, j) => j > last && g[i] === b); if (first < 0) return;
+  return path.slice(Math.max(0, last), first + 1).map((i): [number, number] => [((i % W) + 0.5) * q * 4, (((i / W) | 0) + 0.5) * q * 4]);
+}
+
 export const islands: Study = {
   id: "islands", name: "Island chart", group: "Places", ...CARD,
-  says: "Each color is an island with the outline of its real shape in the image. Ferries run only between colors that touch.",
+  says: "Each color is an island with the outline of its real shape in the image. Ferries run between colors that touch, round the other islands.",
   draw(c, m, { w, h, r }) {
     const u = w / 1080, base = ground(m, 0.965, 0.008), n = Math.min(11, m.pal.length), H = h - 130 * u;
     const is = m.pal.slice(0, n).map((s) => { const b = m.blobs.find((q) => q.c === s.i)!, f = shape(m, b); return { s, f, R: (Math.sqrt((s.share + 0.008) / Math.max(0.12, f.fill)) * 0.36 + 0.035) * w, x: lerp(0.16, 0.84, s.x) * w + between(r, -30, 30) * u, y: lerp(0.12, 0.88, s.y) * H + between(r, -30, 30) * u }; });
@@ -53,79 +65,96 @@ export const islands: Study = {
     for (let y = CH - 2; y > 0; y--) for (let x = CW - 2; x > 0; x--) { const i = y * CW + x; if (own[i] < 0) continue; dt(i, i + 1, 1); dt(i, i + CW, 1); dt(i, i + CW + 1, 1.4); dt(i, i + CW - 1, 1.4); }
     const spot = is.map((q) => ({ x: q.x, y: q.y, d: 0 })); D.forEach((d, i) => { const o = own[i]; if (o >= 0 && d > spot[o].d) spot[o] = { x: (i % CW) * 4, y: ((i / CW) | 0) * 4, d }; });
     const by = new Map(is.map((q, i) => [q.s.i, spot[i]])), ink: RGB = [44, 48, 58], fer = touching(m).filter((t) => by.has(t.a.i) && by.has(t.b.i)).slice(0, 7), vm = fer[0]?.v ?? 1;
-    // Ferries sail on water only, with bigger dots for a longer shared border.
-    fer.forEach((t, i) => { const a = by.get(t.a.i)!, b = by.get(t.b.i)!, dx = b.x - a.x, dy = b.y - a.y, k = i % 2 ? 0.16 : -0.16, mx = (a.x + b.x) / 2 - dy * k, my = (a.y + b.y) / 2 + dx * k, z = (2 + 3 * (t.v / vm)) * u, N = Math.max(2, Math.round(Math.hypot(dx, dy) / (z * 3.6))); c.fillStyle = css(ink, 0.72); for (let q = 0; q <= N; q++) { const f = q / N, x = (1 - f) ** 2 * a.x + 2 * f * (1 - f) * mx + f * f * b.x, y = (1 - f) ** 2 * a.y + 2 * f * (1 - f) * my + f * f * b.y; if (own[clamp((y / 4) | 0, 0, CH - 1) * CW + clamp((x / 4) | 0, 0, CW - 1)] >= 0) continue; c.beginPath(); c.arc(x, y, z, 0, 7); c.fill(); } });
+    // Ferries sail round the other islands, with bigger dots for a longer shared border. One with no way through does not run.
+    const run = fer.flatMap((t) => { const p = sail(own, CW, CH, (H / 4) | 0, is.findIndex((q) => q.s === t.a), is.findIndex((q) => q.s === t.b), by.get(t.a.i)!, by.get(t.b.i)!); return p ? [{ t, p }] : []; });
+    for (const { t, p } of run) {
+      const z = (2 + 3 * (t.v / vm)) * u, at = p.map((_, i) => { let x = 0, y = 0, n = 0; for (let j = -3; j <= 3; j++) { const q = p[clamp(i + clamp(j, -i, p.length - 1 - i), 0, p.length - 1)]; x += q[0]; y += q[1]; n++; } return [x / n, y / n]; });
+      c.fillStyle = css(ink, 0.78); let left = 0; for (let i = 1; i < at.length; i++) { const [ax, ay] = at[i - 1], [bx, by] = at[i], d = Math.hypot(bx - ax, by - ay); while (left <= d) { const f = d ? left / d : 0; c.beginPath(); c.arc(lerp(ax, bx, f), lerp(ay, by, f), z, 0, 7); c.fill(); left += z * 3.6; } left -= d; }
+      for (const [x, y] of [at[0], at.at(-1)!]) { c.fillStyle = css(base); c.strokeStyle = css(ink); c.lineWidth = 3.5 * u; c.beginPath(); c.arc(x, y, 8 * u, 0, 7); c.fill(); c.stroke(); }
+    }
     is.forEach((q, i) => { const s = cap(q.s.name), z = 25 * u; c.font = `700 ${z}px 'Schibsted Grotesk'`; const tw = c.measureText(s).width, on = spot[i].d * 8 > tw * 0.9, x = clamp(spot[i].x, tw / 2 + 14 * u, w - tw / 2 - 14 * u), y = on ? spot[i].y + 9 * u : Math.min(H - 6 * u, spot[i].y + spot[i].d * 4 + 34 * u); if (!spot[i].d) return; if (!on) { c.strokeStyle = css(base, 0.85); c.lineWidth = 7 * u; c.lineJoin = "round"; c.textAlign = "center"; c.strokeText(s, x, y); } text(c, s, x, y, z, on ? inkOn(q.s.rgb) : ink, { bold: true, align: "center" }); });
-    const busy = is.map((q) => ({ q, n: fer.filter((f) => f.a.i === q.s.i || f.b.i === q.s.i).length })).sort((a, b) => b.n - a.n)[0];
-    const line = fer.length < 2 ? `${cap(nm(busy.q.s))} sails to only one place.` : `${cap(nm(busy.q.s))} is the main port: ${busy.n} of the ${fer.length} longest borders are its own.`;
+    const sailed = run.map((q) => q.t), busy = is.map((q) => ({ q, n: sailed.filter((f) => f.a.i === q.s.i || f.b.i === q.s.i).length })).sort((a, b) => b.n - a.n)[0];
+    const line = sailed.length < 2 ? `${cap(nm(busy.q.s))} sails to only one place.` : `${cap(nm(busy.q.s))} is the main port: ${busy.n} of the ${sailed.length} ferries call there.`;
     { const f = c.createLinearGradient(0, h - 190 * u, 0, h - 110 * u); f.addColorStop(0, css(ground(m, 0.955), 0)); f.addColorStop(1, css(ground(m, 0.955), 0.9)); c.fillStyle = f; c.fillRect(0, h - 190 * u, w, 190 * u); } foot(c, { w, h } as never, "Island chart", line, base);
     return line;
   },
 };
 
-/** Sixteen places on a 4 x 4 grid. Each color gets at least one, then more by share, and each place stands for one part of that color. */
-function shelf(m: Model) {
-  const pal = m.pal.slice(0, 16), cnt = pal.map(() => 1); while (cnt.reduce((a, b) => a + b, 0) < 16) { const d = pal.map((s, i) => s.share * 16 - cnt[i]); cnt[d.indexOf(Math.max(...d))]++; }
+/** One place for each pot on a square grid. Each color gets at least one, then more by share, and each place stands for one part of that color. */
+function shelf(m: Model, per: number) {
+  const N = per * per, pal: Swatch[] = m.pal.slice(0, Math.min(4, N)), rest = m.pal.slice(4);
+  // Largest first, then whatever differs most from the ones already in.
+  while (pal.length < N && rest.length) { const v = rest.map((s) => (s.share + 0.004) ** 0.3 * Math.min(...pal.map((q) => dist(q.lab, s.lab)))); pal.push(...rest.splice(v.indexOf(Math.max(...v)), 1)); }
+  const cnt = pal.map(() => 1); while (cnt.reduce((a, b) => a + b, 0) < N) { const d = pal.map((s, i) => s.share * N - cnt[i]); cnt[d.indexOf(Math.max(...d))]++; }
   const all = pal.flatMap((s, i) => {
     const cells: number[] = []; m.map.forEach((v, k) => { if (v === s.i) cells.push(k); }); const pt = (k: number) => [((k % m.w) + 0.5) / m.w, (((k / m.w) | 0) + 0.5) / m.h], n = cnt[i];
     // Split the color's cells into as many near-equal groups as it has pots.
     let mid = Array.from({ length: n }, (_, q) => pt(cells[(((q + 0.5) * cells.length) / n) | 0])), who = new Uint8Array(cells.length);
     for (let t = 0; t < 8; t++) { const sum = mid.map(() => [0, 0, 0]); cells.forEach((k, j) => { const [x, y] = pt(k); let b = 0, bd = 9; mid.forEach((p, q) => { const d = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (d < bd) { bd = d; b = q; } }); who[j] = b; sum[b][0] += x; sum[b][1] += y; sum[b][2]++; }); mid = mid.map((p, q) => (sum[q][2] ? [sum[q][0] / sum[q][2], sum[q][1] / sum[q][2]] : p)); }
-    return mid.map((p, q) => { const own = new Uint8Array(m.map.length); let any = false; cells.forEach((k, j) => { if (who[j] === q) { own[k] = 1; any = true; } }); if (!any) for (const k of cells) own[k] = 1; return { s, own, x: p[0] * 4 - 0.5, y: p[1] * 4 - 0.5 }; });
-  }), cost = (k: number, i: number) => (all[k].x - (i % 4)) ** 2 + (all[k].y - ((i / 4) | 0)) ** 2, at = all.map((_, i) => i);
+    return mid.map((p, q) => { const own = new Uint8Array(m.map.length); let any = false; cells.forEach((k, j) => { if (who[j] === q) { own[k] = 1; any = true; } }); if (!any) for (const k of cells) own[k] = 1; return { s, own, high: p[1], x: p[0] * per - 0.5, y: p[1] * per - 0.5 }; });
+  }), cost = (k: number, i: number) => (all[k].x - (i % per)) ** 2 + (all[k].y - ((i / per) | 0)) ** 2, at = all.map((_, i) => i);
   // Swap places until no swap brings the pots closer to where their colors sit.
-  for (let go = true, t = 0; go && t < 60; t++) { go = false; for (let i = 0; i < 16; i++) for (let j = 0; j < i; j++) if (cost(at[i], j) + cost(at[j], i) < cost(at[i], i) + cost(at[j], j) - 1e-9) { [at[i], at[j]] = [at[j], at[i]]; go = true; } }
+  for (let go = true, t = 0; go && t < 60; t++) { go = false; for (let i = 0; i < N; i++) for (let j = 0; j < i; j++) if (cost(at[i], j) + cost(at[j], i) < cost(at[i], i) + cost(at[j], j) - 1e-9) { [at[i], at[j]] = [at[j], at[i]]; go = true; } }
   return at.map((k) => all[k]);
 }
+/** Real pot forms as [height from the top, half width], in order of how high the widest part is, and how tall each stands. */
+const FORMS: { tall: number; p: [number, number][] }[] = [
+  { tall: 0.56, p: [[0, 1], [0.3, 0.95], [0.6, 0.76], [0.85, 0.48], [0.93, 0.44], [1, 0.5]] }, // bowl
+  { tall: 1, p: [[0, 0.32], [0.05, 0.25], [0.1, 0.32], [0.2, 0.8], [0.3, 0.97], [0.5, 0.84], [0.8, 0.52], [1, 0.48]] }, // plum vase
+  { tall: 0.9, p: [[0, 0.5], [0.07, 0.46], [0.13, 0.62], [0.27, 0.95], [0.4, 0.98], [0.65, 0.84], [0.9, 0.62], [1, 0.6]] }, // ginger jar
+  { tall: 0.86, p: [[0, 0.68], [0.05, 0.63], [0.12, 0.78], [0.22, 0.85], [0.5, 0.86], [0.85, 0.84], [0.95, 0.77], [1, 0.72]] }, // crock
+  { tall: 0.8, p: [[0, 0.42], [0.07, 0.37], [0.15, 0.55], [0.32, 0.9], [0.52, 1], [0.72, 0.9], [0.92, 0.58], [1, 0.5]] }, // moon jar
+  { tall: 1, p: [[0, 0.38], [0.05, 0.3], [0.25, 0.33], [0.48, 0.74], [0.66, 0.96], [0.86, 0.82], [1, 0.52]] }, // pear bottle
+  { tall: 0.96, p: [[0, 0.8], [0.1, 0.6], [0.26, 0.5], [0.5, 0.7], [0.72, 0.88], [0.9, 0.72], [1, 0.62]] }, // open vase
+  { tall: 1.04, p: [[0, 0.28], [0.04, 0.22], [0.3, 0.19], [0.45, 0.3], [0.65, 0.84], [0.79, 0.98], [0.93, 0.8], [1, 0.6]] }, // long neck
+];
+/** The half width at height t, on a smooth line through the points. */
+export const thrown = (p: [number, number][], t: number) => { let i = 0; while (i < p.length - 2 && t > p[i + 1][0]) i++; const a = p[i], b = p[i + 1], s = clamp((t - a[0]) / (b[0] - a[0])), g = (k: number) => { const l = p[Math.max(0, k - 1)], r = p[Math.min(p.length - 1, k + 1)]; return (r[1] - l[1]) / (r[0] - l[0]); }, d = b[0] - a[0]; return (2 * s ** 3 - 3 * s * s + 1) * a[1] + (s ** 3 - 2 * s * s + s) * d * g(i) + (-2 * s ** 3 + 3 * s * s) * b[1] + (s ** 3 - s * s) * d * g(i + 1); };
 /** Where a drop of glaze gathers its color from, and how much. */
 const BLOT: [number, number, number][] = [[0, 0, 3], [0.012, -0.02, 1], [-0.012, -0.03, 1], [0.006, -0.05, 0.8], [-0.006, 0.03, 0.6]];
 export const pots: Study = {
   id: "pots", name: "Thrown pots", group: "Made things", ...CARD,
-  says: "Sixteen pots, shared out by how much of each color there is. Each stands near its place in the picture, and is wide where its color is wide. The glaze is the part of the picture around it, run down the pot.",
-  draw(c, m, { w, h, r }) {
-    const u = w / 1080, g = ground(m, 0.88, 0.018), per = 4, rows = 4, list = shelf(m);
+  says: "Pots shared out by how much of each color there is. Each stands near its place in the picture, and the higher its color sits there, the higher the pot is widest. The glaze is the part of the picture around it.",
+  opts: [{ id: "n", name: "Pots", items: [["9", "Nine"], ["16", "Sixteen"]] }],
+  draw(c, m, { w, h, r, ...o }) {
+    const u = w / 1080, g = ground(m, 0.88, 0.018), per = chose(o, "n", "9") === "16" ? 4 : 3, rows = per, N = per * per, list = shelf(m, per), rank = list.map((_, i) => i).sort((a, b) => list[a].high - list[b].high);
     fill(c, g, w, h);
-    const rh = (h - 150 * u) / rows, R = 64;
+    const rh = (h - 150 * u) / rows;
     const many = m.pal.map((s) => list.filter((q) => q.s === s).length);
     list.forEach(({ s, own }, k) => {
       const row = (k / per) | 0, cw = w / per, cx = ((k % per) + 0.5) * cw, floor = (row + 1) * rh - 14 * u;
       if (k % per === 0) { const G = c.createLinearGradient(0, floor - 14 * u, 0, floor + 26 * u); G.addColorStop(0, css(shade(g, -0.05))); G.addColorStop(1, css(shade(g, -0.16))); c.fillStyle = G; c.fillRect(0, floor - 12 * u, w, 30 * u); c.fillStyle = css(shade(g, 0.04)); c.fillRect(0, floor - 13 * u, w, 3 * u); }
-      const cnt = new Float32Array(R), sm = new Float32Array(R);
-      for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (own[y * m.w + x]) cnt[Math.min(R - 1, ((y / m.h) * R) | 0)]++;
-      for (let i = 0; i < R; i++) { let q = 0, n = 0; for (let j = -4; j <= 4; j++) if (i + j >= 0 && i + j < R) { const t = Math.exp(-j * j / 7); q += cnt[i + j] * t; n += t; } sm[i] = q / n; }
-      const mx = Math.max(...sm), big = 0.6 + 0.4 * Math.min(1, Math.sqrt((s.share * 16) / many[s.i]));
-      const PH = rh * 0.8 * lerp(0.75, 1, (big - 0.6) / 0.4), PW = Math.min(cw * 0.42, rh * 0.42) * big;
-      const prof = (t: number) => { const f = t * (R - 1), i = Math.floor(f), v = lerp(sm[i], sm[Math.min(R - 1, i + 1)], f - i) / mx; return PW * (0.34 + 0.66 * v ** 0.7) * (t < 0.03 ? 1 + (0.03 - t) * 2 : 1); };
-      const over = m.pal.filter((q) => q !== s).map((q) => ({ q, v: m.adj[s.i][q.i] * (q.y < s.y ? 1.6 : 1) })).sort((a, b) => b.v - a.v)[0]?.q ?? s;
+      const F = FORMS[Math.round((rank.indexOf(k) / Math.max(1, N - 1)) * (FORMS.length - 1))], big = 0.72 + 0.28 * Math.min(1, Math.sqrt((s.share * N) / many[s.i]));
+      const PH = rh * 0.8 * F.tall * big, PW = Math.min(cw * 0.4, rh * 0.4) * big * (F.tall < 0.6 ? 1.12 : 1);
+      const prof = (t: number) => PW * thrown(F.p, t);
       const y0 = floor - PH, W2 = Math.ceil(PW * 1.15), cv = canvas(W2 * 2, PH + PW * 0.3), sd = (r() * 999) | 0, x2 = ctxOf(cv), im = x2.createImageData(cv.width, cv.height), d = im.data;
       // The glaze: the picture around this color's middle, melted downward. Its own color stays in charge.
       let qx = 0, qy = 0, qn = 0; own.forEach((v, i) => { if (v) { qx += i % m.w; qy += (i / m.w) | 0; qn++; } }); const gx0 = clamp(qx / qn / m.w, 0.16, 0.84), gy0 = clamp(qy / qn / m.h, 0.18, 0.82);
       const glaze = (a: number, t: number, X: number): RGB => { const run = (fbm(X * 0.045 / u + 40, t * 2.2, sd + 5, 3) - 0.5) * 0.3, side = (fbm(X * 0.02 / u, t * 7 + 20, sd + 9, 3) - 0.5) * 0.12, U = clamp(gx0 + a * 0.16 + side, 0, 0.999), V = clamp(gy0 + (t - 0.5) * 0.36 + run, 0, 0.999); let L = 0, A = 0, B = 0, n = 0; for (const [i, j, k] of BLOT) { const l = m.pal[label(m, clamp(U + i, 0, 0.999), clamp(V + j, 0, 0.999))], z = l === s ? k * 1.5 : k; L += l.lab[0] * z; A += l.lab[1] * z; B += l.lab[2] * z; n += z; } return toRgb(mixLab([L / n, A / n, B / n], s.lab, 0.12)); };
-      const drip = (x: number) => 0.05 + (fbm(x * 0.02 / u + 9, 1, sd, 2) - 0.5) * 0.02;
       for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) {
         const dx = x - W2; let t = y / PH, hit = -1;
         // The body, plus the curve of the base
         const rr = prof(clamp(t)), q = dx / rr;
         if (Math.abs(q) <= 1) { const sag = Math.sqrt(1 - q * q) * rr * 0.13; t = (y - sag) / PH; if (t >= 0 && t <= 1) hit = t; }
         if (hit < 0) continue;
-        const rad = prof(hit), a = clamp(dx / rad, -1, 1), sl = (prof(clamp(hit + 0.02)) - prof(clamp(hit - 0.02))) / (0.04 * PH), gl = drip(dx) - hit, col = gl > 0 ? over.rgb : glaze(a, hit, dx);
-        const lx = a * 0.9 + 0.34, f = 0.62 + 0.42 * Math.sqrt(Math.max(0, 1 - Math.min(1, lx * lx))) - sl * 0.1 + (fbm(dx * 0.05 / u, hit * 60, sd, 2) - 0.5) * 0.08 + (gl > 0 && gl < 0.012 ? 0.1 : 0);
+        const rad = prof(hit), a = clamp(dx / rad, -1, 1), sl = (prof(clamp(hit + 0.02)) - prof(clamp(hit - 0.02))) / (0.04 * PH), col = glaze(a, hit, dx);
+        const lx = a * 0.9 + 0.34, f = 0.62 + 0.42 * Math.sqrt(Math.max(0, 1 - Math.min(1, lx * lx))) - sl * 0.1 + (fbm(dx * 0.05 / u, hit * 60, sd, 2) - 0.5) * 0.08;
         const sp = Math.exp(-(((a + 0.42) / 0.09) ** 2)) * 26 * (0.35 + 0.65 * noise(3, hit * 9, sd)) * (hit > 0.05 ? 1 : 0), i = (y * cv.width + x) * 4, edge = smooth(1, 0.96, Math.abs(dx) / rad);
         d[i] = clamp(col[0] * f + sp, 0, 255); d[i + 1] = clamp(col[1] * f + sp, 0, 255); d[i + 2] = clamp(col[2] * f + sp, 0, 255); d[i + 3] = 255 * edge;
       }
-      const G = c.createRadialGradient(cx + PW * 0.2, floor - 4 * u, 0, cx + PW * 0.2, floor - 4 * u, PW * 1.15); G.addColorStop(0, "rgba(0,0,0,.42)"); G.addColorStop(1, "rgba(0,0,0,0)"); c.save(); c.translate(0, floor * 0.88); c.scale(1, 0.12); c.fillStyle = G; c.translate(0, -floor * 0.0); c.beginPath(); c.restore();
       c.fillStyle = "rgba(0,0,0,.2)"; c.beginPath(); c.ellipse(cx + 10 * u, floor + 2 * u, prof(1) * 1.2, 9 * u, 0, 0, 7); c.fill();
       x2.putImageData(im, 0, 0); c.drawImage(cv as CanvasImageSource, cx - W2, y0 - prof(1) * 0.1);
-      const rim = prof(0); c.fillStyle = css(shade(over.rgb, -0.2)); c.beginPath(); c.ellipse(cx, y0 - prof(1) * 0.1 + 3 * u, rim * 0.97, rim * 0.14, 0, 0, 7); c.fill(); c.strokeStyle = css(shade(over.rgb, 0.06)); c.lineWidth = 5 * u; c.stroke();
+      // The mouth: dark inside, with a lip in the pot's own glaze.
+      const rim = prof(0), my = y0 - prof(1) * 0.1 + 3 * u; c.fillStyle = css(shade(glaze(0, 0, 0), -0.2)); c.beginPath(); c.ellipse(cx, my, rim * 0.97, rim * 0.14, 0, 0, 7); c.fill(); c.lineWidth = 4.5 * u; c.lineCap = "round"; for (let i = 0; i < 40; i++) { const a = (i / 40) * 6.2832, x = Math.cos(a); c.strokeStyle = css(shade(glaze(x, 0, x * rim), 0.05 + 0.04 * Math.sin(a))); c.beginPath(); c.ellipse(cx, my, rim * 0.97, rim * 0.14, 0, a, a + 0.17); c.stroke(); } c.lineCap = "butt";
     });
-    const t = many.indexOf(Math.max(...many)), few = many.filter((v) => v === 1).length, line = `${cap(nm(m.pal[t]))} gets ${many[t]} of the 16 pots.${few > 1 ? ` ${few} colors get one each.` : ""}`;
+    const t = many.indexOf(Math.max(...many)), few = many.filter((v) => v === 1).length, line = many[t] > 1 ? `${cap(nm(m.pal[t]))} gets ${many[t]} of the ${N} pots.${few > 1 ? ` ${few} colors get one each.` : ""}` : `${cap(nm(list[rank[0]].s))} sits highest in the picture and ${nm(list[rank.at(-1)!].s)} lowest.`;
     foot(c, { w, h } as never, "Thrown pots", line, g);
     return line;
   },
 };
 
 export const weave: Study = {
-  id: "weave", name: "One color per thread", group: "Made things", ...SQUARE,
+  id: "weave", still: true, name: "One color per thread", group: "Made things", ...SQUARE,
   says: "Every thread is a single color from end to end. The picture only appears where threads cross.",
   draw(c, m, { w, h }) {
     const u = w / 1080, nx = 180, ny = 180, tgt: Lab[] = [], P = m.pal.map((s) => s.lab), k = P.length, asp = m.w / m.h;
@@ -152,15 +181,15 @@ export const weave: Study = {
 
 /** One flag for each part of the picture, laid out as that part is laid out. */
 export const flags: Study = {
-  id: "flags", name: "Flags for every part", group: "Made things", ...CARD,
+  id: "flags", name: "Flags for every part", group: "Made things", w: 1080, h: 1200, still: true,
   says: "The picture cut into twelve parts, and a flag for each. The part decides the design: bands where its colors lie in layers, stripes where they stand side by side, a disc where one color sits in the middle.",
   draw(c, m, { w, h }) {
-    const u = w / 1080, g = ground(m, 0.965), ink = inkOn(g), wide = m.w >= m.h, cols = wide ? 4 : 3, rows = 12 / cols, pad = 48 * u, gp = 26 * u, fw = (w - pad * 2 - gp * (cols - 1)) / cols, room = h - 150 * u - pad, ch = (room - gp * (rows - 1)) / rows, fh = Math.min(ch, fw * 1.6), top = pad + (room - rows * fh - gp * (rows - 1)) / 2; fill(c, g, w, h);
+    const u = w / 1080, g = ground(m, 0.965), ink = inkOn(g), cols = 3, rows = 4, pad = 54 * u, gp = 32 * u, fw = (w - pad * 2 - gp * (cols - 1)) / cols, fh = (fw * 2) / 3, top = pad, gy = (h - 160 * u - pad - rows * fh) / (rows - 1); fill(c, g, w, h);
     const seen: string[] = [];
     for (let k = 0; k < 12; k++) {
       const X = k % cols, Y = (k / cols) | 0, x0 = Math.floor((X * m.w) / cols), x1 = Math.max(x0 + 1, Math.floor(((X + 1) * m.w) / cols)), y0 = Math.floor((Y * m.h) / rows), y1 = Math.max(y0 + 1, Math.floor(((Y + 1) * m.h) / rows)), N = (x1 - x0) * (y1 - y0);
       const T = m.pal.map((s) => ({ s, n: 0, x: 0, y: 0, xx: 0, yy: 0 })); for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const q = T[m.map[y * m.w + x]], a = (x + 0.5 - x0) / (x1 - x0), b = (y + 0.5 - y0) / (y1 - y0); q.n++; q.x += a; q.y += b; q.xx += a * a; q.yy += b * b; }
-      const L = T.filter((q) => q.n > N * 0.05).map((q) => ({ s: q.s, v: q.n / N, x: q.x / q.n, y: q.y / q.n, r: Math.sqrt(Math.max(0, q.xx / q.n - (q.x / q.n) ** 2 + q.yy / q.n - (q.y / q.n) ** 2)) })).sort((a, b) => b.v - a.v).slice(0, 5), F = L[0]; if (!F) continue;
+      const L = T.filter((q) => q.n > N * 0.05).map((q) => ({ s: q.s, v: q.n / N, x: q.x / q.n, y: q.y / q.n, r: Math.sqrt(Math.max(0, q.xx / q.n - (q.x / q.n) ** 2 + q.yy / q.n - (q.y / q.n) ** 2)) })).sort((a, b) => b.v - a.v).slice(0, 4), F = L[0]; if (!F) continue;
       const cv = canvas(fw, fh), f = ctxOf(cv), W = cv.width, H = cv.height, tot = L.reduce((t, q) => t + q.v, 0), sd = (z: "x" | "y") => { const a = L.reduce((t, q) => t + q[z] * q.v, 0) / tot; return Math.sqrt(L.reduce((t, q) => t + q.v * (q[z] - a) ** 2, 0) / tot); }, sx = sd("x"), sy = sd("y"), dot = L.slice(1).find((q) => q.r < 0.27 && q.v < 0.4 && Math.abs(q.x - 0.5) < 0.3 && Math.abs(q.y - 0.5) < 0.3);
       const box = (q: RGB, x: number, y: number, a: number, b: number) => { f.fillStyle = css(q); f.fillRect(x, y, a, b); }, poly = (q: RGB, ...p: [number, number][]) => { f.fillStyle = css(q); f.beginPath(); p.forEach(([x, y]) => f.lineTo(x * W, y * H)); f.fill(); }; box(F.s.rgb, 0, 0, W, H); let how = "plain";
       if (L.length === 1) how = "plain";
@@ -168,7 +197,7 @@ export const flags: Study = {
       else if (Math.max(sx, sy) < 0.075) { how = "nested"; L.slice(1).forEach((q, i) => { const e = 1 - (i + 1) / L.length; f.fillStyle = css(q.s.rgb); f.beginPath(); f.moveTo(W / 2, H * (0.5 - e / 2)); f.lineTo(W * (0.5 + e / 2), H / 2); f.lineTo(W / 2, H * (0.5 + e / 2)); f.lineTo(W * (0.5 - e / 2), H / 2); f.fill(); }); }
       else if (sx > sy * 0.6 && sy > sx * 0.6) { how = "slanted"; const down = L.reduce((t, q) => t + q.v * (q.x - 0.5) * (q.y - 0.5), 0) >= 0, z = (q: (typeof L)[0]) => (down ? q.x + q.y : 1 - q.x + q.y); let t = 0; for (const q of [...L].sort((a, b) => z(a) - z(b))) { const p = down ? (v: number): [number, number][] => [[v * 2, 0], [0, v * 2]] : (v: number): [number, number][] => [[1 - v * 2, 0], [1, v * 2]], e = t + q.v / tot, a = p(t), b = p(e); poly(q.s.rgb, a[0], b[0], b[1], a[1]); t = e; } }
       else { how = sy > sx ? "banded" : "striped"; const v = sy > sx, S = v ? H : W; let t = 0; for (const q of [...L].sort((a, b) => (v ? a.y - b.y : a.x - b.x))) { const e = (q.v / tot) * S; v ? box(q.s.rgb, 0, t, W, e + 1) : box(q.s.rgb, t, 0, e + 1, H); t += e; } }
-      seen.push(how); const x = pad + X * (fw + gp), y = top + Y * (fh + gp);
+      seen.push(how); const x = pad + X * (fw + gp), y = top + Y * (fh + gy);
       // Cloth: a slow wave shades every column.
       c.drawImage(cv as CanvasImageSource, x, y, fw, fh); for (let i = 0; i < fw; i++) { const l = Math.cos((i / fw) * 7.5 + X * 1.9 + Y) * (0.3 + (i / fw) * 0.7); c.fillStyle = l > 0 ? `rgba(255,255,255,${l * 0.15})` : `rgba(0,0,0,${-l * 0.15})`; c.fillRect(x + i, y, 1.3, fh); } c.fillStyle = css(ink, 0.75); c.fillRect(x - 5 * u, y - 7 * u, 4 * u, fh + 14 * u);
     }
@@ -264,7 +293,8 @@ export const houses: Study = {
     const deep = shade(ground(m, 0.35, 0.03), 0);
     c.fillStyle = css(deep); c.fillRect(0, q, w, h - q);
     for (let y = 0; y < h - q; y += 3 * u) { const t = y / (h - q), o = Math.sin(y * 0.09 / u + noise(y * 0.05 / u, 1) * 6) * (3 + t * 22) * u; c.globalAlpha = 0.72 - t * 0.35; c.drawImage(cv as CanvasImageSource, 0, clamp(h - q - y - 3 * u, 0, h - q - 1), w, Math.max(1, 3 * u), o, q + y, w, 3 * u + 1); }
-    c.globalAlpha = 1; c.fillStyle = css(shade(deep, 0.32, 0.4)); c.fillRect(0, q - 4 * u, w, 22 * u); c.fillStyle = css(shade(deep, 0.12, 0.4)); c.fillRect(0, q + 18 * u, w, 14 * u);
+    // The houses stand in the water: a soft wet edge, no quay.
+    c.globalAlpha = 1; { const e = c.createLinearGradient(0, q - 26 * u, 0, q + 40 * u); e.addColorStop(0, css(deep, 0)); e.addColorStop(0.4, css(deep, 0.75)); e.addColorStop(1, css(deep, 0)); c.fillStyle = e; c.fillRect(0, q - 26 * u, w, 66 * u); }
     list.forEach((s, k) => { const t = cap(nm(s)); const N = pt.filter((p) => p.c === s.i).length; text(c, t, k * sw + 24 * u, h - 66 * u, 32 * u, [250, 250, 246], { bold: true, max: sw - 40 * u }); text(c, N > MAX ? `${MAX} of ${N} patches` : `${N} patch${N === 1 ? "" : "es"}`, k * sw + 24 * u, h - 30 * u, 25 * u, [250, 250, 246], { a: 0.8, max: sw - 40 * u }); });
     return `${cap(nm(max.s))} is the most scattered: it turns up in ${max.n} separate patch${max.n === 1 ? "" : "es"}.`;
   },
@@ -385,8 +415,8 @@ export const blot: Study = {
 };
 
 export const press: Study = {
-  id: "press", name: "Ink rollers", group: "Paint", ...STRIP,
-  says: "One roller for every color. They touch only where colors touch in the image, and trade ink as they turn; a common color gives more than a rare one. Top is pure ink, the foot is what each roller ends with.",
+  id: "press", name: "Ink rollers", group: "Paint", w: STRIP.w, h: 1400, still: true,
+  says: "One roller for every color. They touch only where colors touch in the image, and trade ink as they turn and slide; a common color gives more than a rare one. The top is pure ink.",
   strips: (m) => Math.min(12, m.pal.length),
   draw(c, m, { w, h, r }) {
     const list = m.pal.slice(0, 12), n = list.length, C = 96, links = touching(m).filter((t) => t.a.i < n && t.b.i < n).sort((p, q) => q.v ** 0.5 * dist(q.a.lab, q.b.lab) - p.v ** 0.5 * dist(p.a.lab, p.b.lab)), grp = list.map((_, i) => i), tree: [number, number][] = [], find = (i: number): number => (grp[i] === i ? i : find(grp[i])); for (const t of links) { const a = find(t.a.i), b = find(t.b.i); if (a !== b) { grp[a] = b; tree.push([t.a.i, t.b.i]); } }
@@ -394,14 +424,17 @@ export const press: Study = {
     const lead = chain(m).filter((s) => s.i < n).map((s) => s.i), end: RGB[] = [];
     // Lab blending stays fast here; each contact pulls both sides toward the pigment mix
     const memo = new Map<number, Lab>(), key = (l: Lab) => (Math.round(l[0] * 25) * 32 + Math.round(l[1] * 40) + 16) * 32 + Math.round(l[2] * 40) + 16, blend = (a: Lab, b: Lab) => { const k = key(a) * 32768 + key(b); let q = memo.get(k); if (!q) memo.set(k, (q = toLab(...pigment([[toRgb(a), 1], [toRgb(b), 1]])))); return q; };
+    // Each roller also slides from side to side, at its own pace.
+    const fold = (x: number) => { const q = ((x % (2 * W)) + 2 * W) % (2 * W); return q < W ? q : 2 * W - 1 - q; };
+    const slide = (a: number, y: number) => Math.sin(y * (0.016 + (a % 5) * 0.0043) + a * 2.1) * W * 0.22 * smooth(0.05, 0.3, y / rows);
     for (let y = 0; y < rows; y++) {
-      for (const [a, b] of tree) { const A = Math.sqrt(list[a].share), B = Math.sqrt(list[b].share), ka = Math.min(1, (2 * B) / (A + B)) ** 1.6, kb = Math.min(1, (2 * A) / (A + B)) ** 1.6, K = Float32Array.from({ length: W }, (_, x) => 0.04 + 0.95 * Math.max(0, fbm(x * 0.13 + a * 7, y * 0.007, a * 5 + b, 3) - 0.36) ** 1.2); for (let s = 0; s < 5; s++) { const ia = Math.floor(((y + s * 0.2) * SP) / rad[a]) % C, ib = Math.floor(((y + s * 0.2) * SP) / rad[b] + C / 2) % C; for (let x = 0; x < W; x++) { const p = ink[a][ia][x], q = ink[b][ib][x], k = K[x], z = blend(p, q); ink[a][ia][x] = mixLab(p, z, k * ka); ink[b][ib][x] = mixLab(q, z, k * kb); } } }
-      for (let s = 0; s < strips; s++) { const a = lead[s % n], i = Math.floor((y * SP) / rad[a]) % C; for (let x = 0; x < W; x++) { const p = toRgb(mixLab(list[a].lab, ink[a][i][x], smooth(0.08, 0.2, y / rows))), j = (y * W * strips + s * W + x) * 4; im.data[j] = p[0]; im.data[j + 1] = p[1]; im.data[j + 2] = p[2]; im.data[j + 3] = 255; } }
+      for (const [a, b] of tree) { const A = Math.sqrt(list[a].share), B = Math.sqrt(list[b].share), ka = Math.min(1, (2 * B) / (A + B)) ** 1.6, kb = Math.min(1, (2 * A) / (A + B)) ** 1.6, K = Float32Array.from({ length: W }, (_, x) => 0.02 + 0.75 * Math.max(0, fbm(x * 0.12 + a * 7 + y * 0.011, y * 0.021, a * 5 + b, 3) - 0.38) ** 1.1), D = Math.round(slide(a, y) - slide(b, y)); for (let s = 0; s < 5; s++) { const ia = Math.floor(((y + s * 0.2) * SP) / rad[a]) % C, ib = Math.floor(((y + s * 0.2) * SP) / rad[b] + C / 2) % C; for (let x = 0; x < W; x++) { const X = fold(x + D), p = ink[a][ia][x], q = ink[b][ib][X], k = K[x], z = blend(p, q); ink[a][ia][x] = mixLab(p, z, k * ka); ink[b][ib][X] = mixLab(q, z, k * kb); } } }
+      for (let s = 0; s < strips; s++) { const a = lead[s % n], i = Math.floor((y * SP) / rad[a]) % C, off = slide(a, y); for (let x = 0; x < W; x++) { const X = x + off, f = Math.floor(X), at = (q: number) => { const s: Lab = [0, 0, 0]; for (let j = -7; j <= 7; j++) ink[a][(i + j + C) % C][fold(q)].forEach((v, e) => (s[e] += v / 15)); return s; }, p = toRgb(mixLab(list[a].lab, mixLab(at(f), at(f + 1), X - f), smooth(0.05, 0.16, y / rows))), j = (y * W * strips + s * W + x) * 4; im.data[j] = p[0]; im.data[j + 1] = p[1]; im.data[j + 2] = p[2]; im.data[j + 3] = 255; } }
     }
     o.putImageData(im, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(out as CanvasImageSource, 0, 0, w, h);
-    // The foot of each strip is one flat color: all the ink its roller holds at the end.
-    for (let s = 0; s < strips; s++) { const t = [0, 0, 0]; for (const q of ink[lead[s]]) for (const l of q) l.forEach((v, k) => (t[k] += v / (C * W))); end.push(toRgb(t as Lab)); c.fillStyle = css(end[s]); c.fillRect(s * sw, h * 0.92, sw + 1, h * 0.08 + 1); }
-    const u = h / 2048; for (let s = 0; s < strips; s++) { const q = list[lead[s % n]]; text(c, cap(nm(q)), s * sw + 24 * u, 60 * u, 36 * u, inkOn(q.rgb), { bold: true, max: sw - 44 * u }); c.fillStyle = "rgba(0,0,0,.25)"; if (s) c.fillRect(s * sw - 1, 0, 2, h); }
+    // All the ink each roller holds at the end, for the caption.
+    for (let s = 0; s < strips; s++) { const t = [0, 0, 0]; for (const q of ink[lead[s]]) for (const l of q) l.forEach((v, k) => (t[k] += v / (C * W))); end.push(toRgb(t as Lab)); }
+    const u = sw / 372; for (let s = 0; s < strips; s++) { const q = list[lead[s % n]]; text(c, cap(nm(q)), s * sw + 24 * u, 60 * u, 36 * u, inkOn(q.rgb), { bold: true, max: sw - 44 * u }); c.fillStyle = "rgba(0,0,0,.25)"; if (s) c.fillRect(s * sw - 1, 0, 2, h); }
     const dirt = lead.map((a, i) => ({ a, d: dist(toLab(...end[i]), list[a].lab) })).sort((p, q) => q.d - p.d)[0]; void r;
     return !tree.length ? "One color, so no ink to trade." : `${cap(nm(list[dirt.a]))} changes most once the rollers start to share ink.`;
   },

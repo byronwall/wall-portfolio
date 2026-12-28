@@ -1,8 +1,8 @@
-import { clamp, css, dist, inkOn, lerp, shade, toLab, toRgb, type Lab, type RGB } from "../color.ts";
+import { clamp, css, dist, hex, inkOn, lerp, shade, toLab, toRgb, type Lab, type RGB } from "../color.ts";
 import type { Model, Swatch } from "../analyze.ts";
 import { smooth } from "../kit.ts";
 import type { Ctx } from "../paint.ts";
-import { canvas, cap, CARD, ctxOf, fill, foot, ground, nm, pct, text, touching, type Study } from "../study.ts";
+import { canvas, cap, CARD, ctxOf, fill, foot, ground, nm, pct, text, touching, type Pick5, type Study, chose } from "../study.ts";
 
 // Seven ways to take a picture apart. All are laid out on a 1080 x 1350 page.
 const W = 1080, H = 1350, o = { w: W, h: H } as never;
@@ -10,7 +10,7 @@ type Px = NonNullable<Model["px"]>;
 /** The picture's pixels. A shared link has none, so its color map stands in. */
 const full = (m: Model): Px => { if (m.px) return m.px; const data = new Uint8ClampedArray(m.map.length * 4); m.map.forEach((k, i) => data.set([...m.pal[k].rgb, 255], i * 4)); return { w: m.w, h: m.h, data }; };
 const by = (m: Model, n = 12) => m.pal.slice(0, n);
-const hueOrder = (l: Swatch[]) => { // around the wheel starting after the widest hue gap, then grays by light
+export const hueOrder = (l: Swatch[]) => { // around the wheel starting after the widest hue gap, then grays by light
   const g = l.filter((s) => s.C < 0.025).sort((a, b) => a.L - b.L), v = l.filter((s) => s.C >= 0.025).sort((a, b) => a.H - b.H);
   let at = 0, gap = -1; v.forEach((s, i) => { const d = (s.H - v.at(i - 1)!.H + 360) % 360; if (d > gap) { gap = d; at = i; } });
   return [...v.slice(at), ...v.slice(0, at), ...g];
@@ -28,7 +28,7 @@ function solid(m: Model) {
   for (let s = 0; s < seen.length; s++) if (!seen[s]) { const me = [s], k = m.map[s]; seen[s] = 1; for (let j = 0; j < me.length; j++) { const i = me[j], x = i % m.w; for (const [q, in_] of [[i - 1, x > 0], [i + 1, x < m.w - 1], [i - m.w, i >= m.w], [i + m.w, i < seen.length - m.w]] as [number, boolean][]) if (in_ && !seen[q] && m.map[q] === k) { seen[q] = 1; me.push(q); } } if (me.length > big[k].length) big[k] = me; if (me.length > seen.length * 0.0006) for (const i of me) ok[i] = 1; }
   for (const me of big) for (const i of me) ok[i] = 1; return ok;
 }
-type D = (c: Ctx, m: Model) => string;
+type D = (c: Ctx, m: Model, o: Pick5) => string;
 const kit: D = (c, m) => {
   const g = ground(m, 0.965, 0.006); fill(c, g, W, H);
   const seen = new Uint8Array(m.map.length), parts: { c: number; n: number; me: number[]; ends: [number, number, number, number][] }[] = [], real = m.map.length * 0.0004;
@@ -50,17 +50,26 @@ const kit: D = (c, m) => {
   });
   const line = `${n} frames, one per color, every part in its real place. ${cap(nm(most.s))} has the most parts: ${most.n}.`; foot(c, o, "Model kit", line, g); return line;
 };
-const comb: D = (c, m) => {
-  const g = ground(m, 0.965, 0.006); fill(c, g, W, H); const p = full(m), list = hueOrder(by(m, 14)), at = new Map(list.map((s, i) => [s.i, i])), x0 = 48, w = W - 96, y0 = 44, h = 1150;
-  const cnt = list.map(() => new Float32Array(p.h)), row: RGB[][][] = [], lum = (a: RGB) => a[0] * 0.3 + a[1] * 0.6 + a[2] * 0.1;
-  for (let y = 0; y < p.h; y++) { const r: RGB[][] = list.map(() => []); for (let x = 0; x < p.w; x++) { const k = at.get(lab(m, p, x, y)); if (k === undefined) continue; const i = (y * p.w + x) * 4; r[k].push([p.data[i], p.data[i + 1], p.data[i + 2]]); } r.forEach((q, k) => { q.sort((a, b) => lum(a) - lum(b)); cnt[k][y] = q.length; }); row.push(r); }
-  const sm = cnt.map((a) => { const q = new Float32Array(p.h), R = Math.ceil(p.h * 0.03); for (let y = 0; y < p.h; y++) { let s = 0, t = 0; for (let j = -R; j <= R; j++) { const k = Math.exp(-((j / R) ** 2) * 3); s += a[clamp(y + j, 0, p.h - 1)] * k; t += k; } q[y] = s / t; } return q; });
-  const edge = list.map(() => [] as [number, number][]), gap = 0, cv = canvas(w, h), cc = ctxOf(cv); fill(cc, g, w, h); const im = cc.getImageData(0, 0, w, h), d = im.data;
-  for (let Y = 0; Y < h; Y++) { const y = Math.min(p.h - 1, ((Y / h) * p.h) | 0), ws = sm.map((a) => (a[y] < p.w * 0.002 ? 0 : a[y])), T = ws.reduce((a, b) => a + b, 0), gs = ws.map((v) => gap * smooth(0, 0.02, v / T)), G = gs.reduce((a, b) => a + b, 0); let X = 0;
-    ws.forEach((v, k) => { const wd = (v / T) * (w - G); edge[k].push([X + wd, Y]); if (wd < 0.3) return; X += gs[k] / 2; let src = row[y][k], q = 0; while (!src.length && ++q < p.h) { const a = row[clamp(y - q, 0, p.h - 1)][k], b = row[clamp(y + q, 0, p.h - 1)][k]; src = a.length ? a : b; }
-      if (src.length) for (let x = Math.floor(X); x < X + wd; x++) { const a = clamp(Math.min(x + 1 - X, X + wd - x)); if (x < 0 || x >= w || a <= 0) continue; const t = clamp((x - X) / wd, 0, 0.999), z = src[((0.03 + 0.94 * t) * src.length) | 0], i = (Y * w + x) * 4; for (let j = 0; j < 3; j++) d[i + j] = lerp(d[i + j], lerp(z[j], list[k].rgb[j], 0.12), a); }
-      X += wd + gs[k] / 2; }); }
-  cc.putImageData(im, 0, 0); c.drawImage(cv as CanvasImageSource, x0, y0); c.save(); c.beginPath(); c.rect(x0, y0, w, h); c.clip(); c.lineWidth = 2; c.lineJoin = "round"; for (const [k, e] of edge.slice(0, -1).entries()) { const a = list[k], b = list[k + 1]; c.strokeStyle = css(shade((a.L < b.L ? a : b).rgb, -0.13), 0.9); c.beginPath(); e.forEach(([x, y], i) => { if (i % 3 === 0) c.lineTo(x0 + x, y0 + y); }); c.stroke(); } c.restore();
+const Q = 40;
+/**
+ * Every row of the picture with its pixels in order of color, drawn w by h. Each color keeps its own dark-to-light run.
+ * With `soft`, a row also counts the rows near it, so one odd pixel does not leave a streak. `u0` to `u1` is the part of the width to use.
+ */
+export function combed(m: Model, w: number, h: number, soft: boolean, bg: RGB, u0 = 0, u1 = 1) {
+  const p = full(m), xa = Math.floor(u0 * p.w), xb = Math.max(xa + 1, Math.floor(u1 * p.w)), pw = xb - xa, list = hueOrder(by(m, 14)), at = new Map(list.map((s, i) => [s.i, i])), cnt = list.map(() => new Float32Array(p.h)), run = list.map(() => new Float32Array(p.h * Q * 3)), row = list.map(() => new Float64Array(pw)); // each pixel packed as brightness, then its color, so a plain sort puts a row in order
+  for (let y = 0; y < p.h; y++) { const n = list.map(() => 0); for (let x = xa; x < xb; x++) { const k = at.get(lab(m, p, x, y)); if (k === undefined) continue; const i = (y * p.w + x) * 4, [a, b, e] = [p.data[i], p.data[i + 1], p.data[i + 2]]; row[k][n[k]++] = (a * 3 + b * 6 + e) * 2 ** 24 + a * 65536 + b * 256 + e; } n.forEach((v, k) => { cnt[k][y] = v; if (!v) return; const q = row[k].subarray(0, v).sort(); for (let j = 0; j < Q; j++) { const c = q[((0.03 + (0.94 * (j + 0.5)) / Q) * v) | 0] % 2 ** 24; run[k].set([c >> 16, (c >> 8) & 255, c & 255], (y * Q + j) * 3); } }); }
+  const over = (R: number, f: (y: number, t: number) => void, y: number) => { for (let j = -R; j <= R; j++) f(clamp(y + j, 0, p.h - 1), Math.exp(-((j / R) ** 2) * 3)); };
+  const sm = cnt.map((a) => a.map((_, y) => { let s = 0, t = 0; over(Math.ceil(p.h * 0.03), (Y, k) => { s += a[Y] * k; t += k; }, y); return s / t; }));
+  // The colors of a run: this row's own, or its neighbors' by how many pixels each has.
+  const mix = run.map((r, k) => { const o = new Float32Array(r.length); for (let y = 0; y < p.h; y++) { let t = 0; if (soft) over(Math.ceil(p.h * 0.016), (Y, z) => { const v = z * cnt[k][Y]; if (!v) return; t += v; for (let j = 0; j < Q * 3; j++) o[y * Q * 3 + j] += r[Y * Q * 3 + j] * v; }, y); if (t) { for (let j = 0; j < Q * 3; j++) o[y * Q * 3 + j] /= t; continue; } let q = 0; while (!cnt[k][clamp(y - q, 0, p.h - 1)] && !cnt[k][clamp(y + q, 0, p.h - 1)] && q < p.h) q++; const Y = cnt[k][clamp(y - q, 0, p.h - 1)] ? clamp(y - q, 0, p.h - 1) : clamp(y + q, 0, p.h - 1); o.set(r.subarray(Y * Q * 3, (Y + 1) * Q * 3), y * Q * 3); } return o; });
+  const edge = list.map(() => [] as [number, number][]), cv = canvas(w, h), cc = ctxOf(cv); fill(cc, bg, cv.width, cv.height); const im = cc.getImageData(0, 0, cv.width, cv.height), d = im.data;
+  for (let Y = 0; Y < cv.height; Y++) { const y = Math.min(p.h - 1, ((Y / cv.height) * p.h) | 0), ws = sm.map((a) => (a[y] < pw * 0.002 ? 0 : a[y])), T = ws.reduce((a, b) => a + b, 0) || 1; let X = 0;
+    ws.forEach((v, k) => { const wd = (v / T) * cv.width; edge[k].push([X + wd, Y]); if (wd >= 0.3) for (let x = Math.floor(X); x < X + wd; x++) { const a = clamp(x + 1 - X); if (x < 0 || x >= cv.width || a <= 0) continue; const f = clamp(((x - X) / wd) * Q - 0.5, 0, Q - 1.001), j = f | 0, i = (Y * cv.width + x) * 4, z = (y * Q + j) * 3; for (let q = 0; q < 3; q++) d[i + q] = lerp(d[i + q], lerp(lerp(mix[k][z + q], mix[k][z + 3 + q], f - j), list[k].rgb[q], 0.12), a); } X += wd; }); }
+  cc.putImageData(im, 0, 0); return { cv, edge, list, sm, rows: p.h, wide: pw };
+}
+const comb: D = (c, m, op) => {
+  const g = ground(m, 0.965, 0.006); fill(c, g, W, H); const x0 = 48, w = W - 96, y0 = 44, h = 1150, { cv, edge, list, sm, rows, wide } = combed(m, w, h, chose(op, "rows", "smooth") === "smooth", g), p = { h: rows, w: wide };
+  c.drawImage(cv as CanvasImageSource, x0, y0); c.save(); c.beginPath(); c.rect(x0, y0, w, h); c.clip(); c.lineWidth = 2; c.lineJoin = "round"; for (const [k, e] of edge.slice(0, -1).entries()) { const a = list[k], b = list[k + 1]; c.strokeStyle = css(shade((a.L < b.L ? a : b).rgb, -0.13), 0.9); c.beginPath(); e.forEach(([x, y], i) => { if (i % 3 === 0) c.lineTo(x0 + x, y0 + y); }); c.stroke(); } c.restore();
   list.forEach((s, k) => { let b = (p.h * 0.05) | 0; for (let y = b; y < p.h * 0.95; y++) if (sm[k][y] > sm[k][b]) b = y; const ws = sm.map((a) => a[b]), T = ws.reduce((a, q) => a + q, 0), xs = ws.slice(0, k).reduce((a, q) => a + q, 0) / T, wd = (ws[k] / T) * w; if (wd < 80) return; text(c, cap(nm(s)), x0 + xs * w + wd / 2, y0 + (b / p.h) * h + 7, 21, inkOn(s.rgb), { bold: true, align: "center", max: wd - 16 }); });
   const one = list.map((s, k) => ({ s, v: Math.max(...sm[k]) / p.w })).sort((a, b) => b.v - a.v)[0], line = `Each row of the picture, its pixels put in order by color. ${cap(nm(one.s))} fills ${pct(one.v)} of its widest row.`; foot(c, o, "Combed straight", line, g); return line;
 };
@@ -74,12 +83,12 @@ const stack: D = (c, m) => {
   const line = `${n} layers, sorted by height in the picture. ${cap(nm(list.at(-1)!))} comes off first.`; foot(c, o, "Lifted apart", line, g); return line;
 };
 const fan: D = (c, m) => {
-  const g = ground(m, 0.955, 0.008); fill(c, g, W, H); const list = hueOrder(by(m)), n = list.length, gaps = list.slice(1).map((s, i) => 0.09 + dist(s.lab, list[i].lab)), T = gaps.reduce((a, b) => a + b, 0) || 1, px = 120, py = 1130, R = 930, bw = 168, span = Math.min(80, 12 * (n - 1)); let wide = { s: list[0], v: 0 }, a = 1 + (80 - span) / 2;
+  const H = 1200, g = ground(m, 0.955, 0.008); fill(c, g, W, H); const list = hueOrder(by(m)), n = list.length, gaps = list.slice(1).map((s, i) => 0.17 + dist(s.lab, list[i].lab)), T = gaps.reduce((a, b) => a + b, 0) || 1, px = 120, py = 976, R = 930, bw = 168, span = Math.min(80, 12 * (n - 1)); let wide = { s: list[0], v: 0 }, a = 1 + (80 - span) / 2;
   list.forEach((s, k) => { if (k) a += (gaps[k - 1] / T) * span; const q = shades(m, s), lo = q[(q.length * 0.03) | 0]?.[0] ?? s.L, hi = q[(q.length * 0.97) | 0]?.[0] ?? s.L, B = Array.from({ length: 6 }, () => ({ n: 0, l: [0, 0, 0] })); for (const l of q) { const b = B[clamp((((l[0] - lo) / (hi - lo + 1e-6)) * 6) | 0, 0, 5)]; b.n++; l.forEach((v, i) => (b.l[i] += v)); } if (hi - lo > wide.v) wide = { s, v: hi - lo };
     const use = hi - lo < 0.02 ? [{ n: 1, l: s.lab as number[] }] : B.filter((b) => b.n > q.length * 0.01).map((b) => ({ n: 0.05 + b.n / q.length, l: b.l.map((v) => v / b.n) })).reverse(), N = use.reduce((t, b) => t + b.n, 0);
-    c.save(); c.translate(px, py); c.rotate((a * Math.PI) / 180); c.shadowColor = "rgba(20,20,40,.3)"; c.shadowBlur = 14; c.shadowOffsetX = -5; c.shadowOffsetY = 4; c.fillStyle = "#fdfcf9"; c.beginPath(); c.roundRect(-bw / 2, -R, bw, R + 62, 12); c.fill(); c.shadowColor = "transparent"; c.clip(); const len = 640, room = k < n - 1 ? 2 * (R - 40) * Math.sin(((gaps[k] / T) * span * Math.PI) / 360) : bw; let y = -R + 46; use.forEach((b) => { const e = (b.n / N) * len; c.fillStyle = css(toRgb(b.l as Lab)); c.fillRect(-bw / 2, y, bw, e - 5); y += e; }); if (room > 62) text(c, cap(nm(s)), -bw / 2 + 10, -R + 31, 20, [30, 30, 34], { bold: true, max: Math.min(bw - 20, room - 16) }); c.restore(); });
+    c.save(); c.translate(px, py); c.rotate((a * Math.PI) / 180); c.shadowColor = "rgba(20,20,40,.3)"; c.shadowBlur = 14; c.shadowOffsetX = -5; c.shadowOffsetY = 4; c.fillStyle = "#fdfcf9"; c.beginPath(); c.roundRect(-bw / 2, -R, bw, R + 62, 12); c.fill(); c.shadowColor = "transparent"; c.clip(); const len = 640, room = k < n - 1 ? 2 * (R - 40) * Math.sin(((gaps[k] / T) * span * Math.PI) / 360) : bw; let y = -R + 46; use.forEach((b) => { const e = (b.n / N) * len; c.fillStyle = css(toRgb(b.l as Lab)); c.fillRect(-bw / 2, y, bw, e - 5); const free = Math.min(bw, room * (-y - 30) / (R - 40)); if (e > 34 && free > 74) text(c, hex(toRgb(b.l as Lab)), -bw / 2 + 10, y + 21, 15, inkOn(toRgb(b.l as Lab)), { a: 0.62 }); y += e; }); if (room > 62) text(c, cap(nm(s)), -bw / 2 + 10, -R + 31, 20, [30, 30, 34], { bold: true, max: Math.min(bw - 20, room - 16) }); c.restore(); });
   c.fillStyle = "#c9b078"; c.beginPath(); c.arc(px, py, 17, 0, 7); c.fill(); c.fillStyle = "#6d5c35"; c.beginPath(); c.arc(px, py, 7, 0, 7); c.fill();
-  const line = `Wide gaps are big jumps in color. ${cap(nm(wide.s))} runs through the most light and dark.`; foot(c, o, "Fan deck", line, g); return line;
+  const line = `Wide gaps are big jumps in color. ${cap(nm(wide.s))} runs through the most light and dark.`; foot(c, { w: W, h: H } as never, "Fan deck", line, g); return line;
 };
 const tracks: D = (c, m) => {
   const g = ground(m, 0.965, 0.006), ink = inkOn(g); fill(c, g, W, H); const list = by(m).sort((a, b) => a.y - b.y), n = list.length, x0 = 292, x1 = 1040, rh = Math.min(420, 1110 / n), y0 = 86 + (1110 - n * rh) / 2, N = 187, on = new Array(N).fill(0), top = Math.max(...list.map((s) => s.share));
@@ -91,7 +100,7 @@ const tracks: D = (c, m) => {
     const fy = cy + 16, fv = 66 + 124 * Math.sqrt(s.share / top), bar = (e: number, col: string) => { c.lineCap = "round"; c.lineWidth = 6; c.strokeStyle = col; c.beginPath(); c.moveTo(66, fy); c.lineTo(e, fy); c.stroke(); }; bar(190, css(ink, 0.14)); bar(fv, css(s.rgb)); c.fillStyle = "#fff"; c.strokeStyle = css(ink, 0.6); c.lineWidth = 2; c.beginPath(); c.arc(fv, fy, 8, 0, 7); c.fill(); c.stroke();
     const kx = 242, kr = 19, t2 = clamp((s.x - 0.5) * 7.4, -2.3, 2.3), up = -Math.PI / 2; c.lineWidth = 5; c.strokeStyle = css(ink, 0.14); c.beginPath(); c.arc(kx, cy, kr, up - 2.3, up + 2.3); c.stroke(); c.strokeStyle = css(s.rgb); c.beginPath(); c.arc(kx, cy, kr, up + Math.min(0, t2), up + Math.max(0, t2)); c.stroke(); c.strokeStyle = css(ink); c.lineWidth = 3; c.beginPath(); c.moveTo(kx, cy); c.lineTo(kx + Math.sin(t2) * 13, cy - Math.cos(t2) * 13); c.stroke();
     for (const [p, q] of clips) { const X = lerp(x0, x1, p / N), E = lerp(x0, x1, (q + 1) / N), h = rh - 10; c.save(); c.beginPath(); c.roundRect(X, y + 5, E - X - 2, h, 8); c.clip(); c.fillStyle = css(s.rgb); c.fillRect(X, y, E - X, rh); c.fillStyle = css(shade(s.rgb, s.L > 0.55 ? -0.2 : 0.24, 1.05)); for (let i = p; i <= q; i++) { const v = Math.max(2, (a[i] / mx) ** 0.8 * h * 0.84); c.fillRect(lerp(x0, x1, i / N) + 0.5, cy - v / 2, 2.8, v); } c.restore(); } });
-  const b = on.indexOf(Math.max(...on)), X = lerp(x0, x1, (b + 0.5) / N); c.fillStyle = css(ink); c.fillRect(X - 1.5, y0 - 42, 3, n * rh + 42); c.beginPath(); c.moveTo(X - 11, y0 - 50); c.lineTo(X + 11, y0 - 50); c.lineTo(X, y0 - 32); c.fill(); for (const [x, v] of marks) if (X < x - 14 || X > x + 34) text(c, String(v), x + 8, y0 - 22, 18, ink, { a: 0.6 });
+  const b = on.indexOf(Math.max(...on)), X = lerp(x0, x1, (b + 0.5) / N); c.fillStyle = css(ink); c.fillRect(X - 1.5, y0 - 42, 3, n * rh + 42); c.beginPath(); c.moveTo(X - 11, y0 - 50); c.lineTo(X + 11, y0 - 50); c.lineTo(X, y0 - 32); c.fill(); text(c, "Top of the picture", 40, y0 - 22, 18, ink, { a: 0.65 }); text(c, "Bottom of the picture", 40, y0 + n * rh + 26, 18, ink, { a: 0.65 }); for (const [x, v] of marks) if (X < x - 14 || X > x + 34) text(c, String(v), x + 8, y0 - 22, 18, ink, { a: 0.6 });
   const line = `Played left to right. At the marker, ${on[b]} of ${n} colors sound at once.`; foot(c, o, "Multitrack", line, g); return line;
 };
 const race: D = (c, m) => {
@@ -117,11 +126,11 @@ const pas: D = (c, m) => {
   for (const { s, x, y, r } of P) if (r <= 62) text(c, cap(nm(s)), x, y + r + 27, 21, ink, { bold: true, align: "center", halo: true });
   const k = deg.indexOf(Math.max(...deg)), line = E.length ? `${cap(nm(list[k]))} holds it together, with ${deg[k]} bond${deg[k] === 1 ? "" : "s"}. More bonds mean a longer shared border.` : "One color, so nothing to bond with."; foot(c, o, "Molecule", line, g); return line;
 };
-const page = (id: string, name: string, group: Study["group"], says: string, d: D): Study => ({ id, name, group, ...CARD, says, draw(c, m, { w, h }) { c.save(); c.scale(w / W, h / H); const line = d(c, m); c.restore(); return line; } });
-export const combStudy = page("comb", "Combed straight", "Evidence", "Every row of the picture keeps its place, but its pixels are put in order by color.", comb);
-export const tracksStudy = page("tracks", "Multitrack", "Places", "Every color is a track. Clips show where it is, the waveform shows how much, and the knob shows left or right.", tracks);
+const page = (id: string, name: string, group: Study["group"], says: string, d: D, more: Partial<Study> = {}): Study => ({ id, name, group, ...CARD, still: true, says, ...more, draw(c, m, o) { c.save(); c.scale(o.w / W, o.h / (more.h ?? H)); const line = d(c, m, o); c.restore(); return line; } });
+export const combStudy = page("comb", "Combed straight", "Evidence", "Every row of the picture keeps its place, but its pixels are put in order by color.", comb, { opts: [{ id: "rows", name: "Rows", items: [["smooth", "Smooth"], ["each", "Each on its own"]] }] });
+export const tracksStudy = page("tracks", "Multitrack", "Places", "Every color is a track, in order from the top of the picture to the bottom. Clips show where it is, the waveform shows how much, and the knob shows left or right.", tracks);
 export const kitStudy = page("kit", "Model kit", "Made things", "Every color in its own frame. Each frame is the picture, and the parts are its real shapes in their real places.", kit);
-export const fanStudy = page("fan", "Fan deck", "Made things", "Every color is a blade that holds its real shades. Wide gaps are big jumps in color.", fan);
+export const fanStudy = page("fan", "Fan deck", "Made things", "Every color is a blade that holds its real shades. Wide gaps are big jumps in color.", fan, { h: 1200, own: true });
 export const pasStudy = page("pass", "Molecule", "Evidence", "Every color is an atom, sized by its amount. Colors that touch are bonded, with one, two or three bonds for a longer shared border.", pas);
 export const stackStudy = page("stack", "Lifted apart", "Evidence", "Every color is its own cut sheet, lifted off in order of height.", stack);
 export const raceStudy = page("race", "Running total", "Evidence", "Cross the picture from left to right and add up each color as you go. The one with the most so far is always on top.", race);

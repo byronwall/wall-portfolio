@@ -2,7 +2,8 @@ import { chroma, clamp, css, dist, inkOn, lerp, mixLab, pigment, shade, toLab, t
 import type { Model, Swatch } from "../analyze.ts";
 import { between, noise, shuffle, smooth } from "../kit.ts";
 import { Paint, vary } from "../paint.ts";
-import { at, canvas, cap, CARD, ctxOf, fill, foot, ground, inside, label, nm, pct, picture, pixels, STRIP, SQUARE, text, touching, uv, type Study } from "../study.ts";
+import { at, canvas, cap, CARD, ctxOf, fill, foot, ground, inside, label, nm, pct, picture, pixels, chose, STRIP, SQUARE, text, touching, uv, type Pick5, type Study } from "../study.ts";
+import type { Ctx } from "../paint.ts";
 
 /** Reversed color at flattened light: what the eye tires against. */
 export const reversed = (m: Model) => {
@@ -11,7 +12,7 @@ export const reversed = (m: Model) => {
   return { cv: small, k };
 };
 export const stare: Study = {
-  id: "stare", name: "Stare, then look", group: "Your eye", ...CARD,
+  id: "stare", still: true, name: "Stare, then look", group: "Your eye", ...CARD,
   says: "Your eye tires of one color and adds its opposite. The lower picture has no color in it at all.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g: RGB = [128, 128, 128]; fill(c, g, w, h);
@@ -26,7 +27,7 @@ export const stare: Study = {
 };
 
 export const blur: Study = {
-  id: "blur", name: "Color is a blur", group: "Your eye", ...CARD,
+  id: "blur", still: true, name: "Color is a blur", group: "Your eye", ...CARD,
   says: "Sharp gray plus a rough smear of color makes a picture that looks perfect. The eye reads detail from light.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g = ground(m, 0.13, 0.012); fill(c, g, w, h);
@@ -42,32 +43,44 @@ export const blur: Study = {
 };
 
 type Mix = { parts: [number, number][]; rgb: RGB; d: number };
-/** The fewest paints that reach every color, and a recipe in parts for each. */
-export function tubes(m: Model) {
-  const pal = m.pal.filter((s) => s.share > 0.002), kit: { rgb: RGB; name: string; found: boolean }[] = [{ rgb: [248, 247, 242], name: "white", found: false }], hot = [...pal].sort((a, b) => b.C - a.C)[0];
-  const add = (s: Swatch) => kit.push({ rgb: s.rgb, name: nm(s), found: true }); add(hot);
-  const best = (t: Lab): Mix => { let b: Mix = { parts: [], rgb: [0, 0, 0], d: 9 }; const go = (p: [number, number][]) => { const rgb = p.length > 1 ? pigment(p.map(([i, n]) => [kit[i].rgb, n])) : kit[p[0][0]].rgb, d = dist(toLab(...rgb), t) + p.reduce((s, q) => s + q[1], 0) * 0.0006; if (d < b.d) b = { parts: p, rgb, d }; }; for (let i = 0; i < kit.length; i++) { go([[i, 1]]); for (let j = i + 1; j < kit.length; j++) { for (let a = 1; a < 8; a++) for (let q = 1; a + q <= 8; q++) go([[i, a], [j, q]]); for (let k = j + 1; k < kit.length; k++) for (const [a, q, z] of [[1, 1, 1], [2, 1, 1], [1, 2, 1], [1, 1, 2], [3, 1, 1], [1, 3, 1], [1, 1, 3], [4, 1, 2], [4, 2, 1], [2, 3, 1], [2, 1, 3], [5, 1, 1]]) go([[i, a], [j, q], [k, z]]); } } return b; };
-  let mix = pal.map((s) => best(s.lab));
-  while (kit.length < 6) { let w = -1, wd = 0.05; mix.forEach((x, i) => { if (x.d > wd) { wd = x.d; w = i; } }); if (w < 0) break; add(pal[w]); mix = pal.map((s) => best(s.lab)); }
+/** The fewest paints that reach every color, and a recipe in parts for each. With `size`, exactly that many, or as many as there are colors for. */
+export function tubes(m: Model, size = 0) {
+  const pal = m.pal.filter((s) => s.share > 0.002), kit: { rgb: RGB; name: string; found: boolean }[] = [{ rgb: [248, 247, 242], name: "white", found: false }], mix = pal.map((): Mix => ({ parts: [], rgb: [0, 0, 0], d: 9 })), T: [number, number, number][] = [[1, 1, 1], [2, 1, 1], [1, 2, 1], [1, 1, 2], [3, 1, 1], [1, 3, 1], [1, 1, 3], [4, 1, 2], [4, 2, 1], [2, 3, 1], [2, 1, 3], [5, 1, 1]];
+  const go = (parts: [number, number][]) => { const rgb = parts.length > 1 ? pigment(parts.map(([i, n]) => [kit[i].rgb, n])) : kit[parts[0][0]].rgb, l = toLab(...rgb), n = parts.reduce((s, q) => s + q[1], 0) * 0.0006; pal.forEach((s, i) => { const d = dist(l, s.lab) + n; if (d < mix[i].d) mix[i] = { parts, rgb, d }; }); };
+  // A new tube brings only the mixes it is part of.
+  const add = (s?: Swatch) => { if (s) kit.push({ rgb: s.rgb, name: nm(s), found: true }); const k = kit.length - 1; go([[k, 1]]); for (let i = 0; i < k; i++) { for (let a = 1; a < 8; a++) for (let q = 1; a + q <= 8; q++) go([[i, a], [k, q]]); for (let j = i + 1; j < k; j++) for (const [a, q, z] of T) go([[i, a], [j, q], [k, z]]); } };
+  add(); add([...pal].sort((a, b) => b.C - a.C)[0]);
+  while (kit.length < (size || 6)) { let w = -1, wd = size ? 0.002 : 0.05; mix.forEach((x, i) => { if (x.d > wd && !kit.some((k) => k.rgb === pal[i].rgb)) { wd = x.d; w = i; } }); if (w < 0) break; add(pal[w]); }
   return { kit, pal, mix };
+}
+/** A paint tube, cap down: folded foot, printed label, shoulder and thread. */
+function tube(c: Ctx, x: number, y: number, z: number, H: number, rgb: RGB, u: number) {
+  const metal = (a: number) => { const G = c.createLinearGradient(x - a, 0, x + a, 0); for (const [t, v] of [[0, 128], [0.12, 196], [0.3, 252], [0.42, 226], [0.72, 190], [0.9, 146], [1, 116]]) G.addColorStop(t, `rgb(${v},${v},${v + 3})`); return G; };
+  const body = (dx = 0, dy = 0) => { c.beginPath(); c.moveTo(x - z + dx, y + dy); c.lineTo(x + z + dx, y + dy); c.bezierCurveTo(x + z * 0.98 + dx, y + H * 0.4 + dy, x + z * 0.86 + dx, y + H * 0.6 + dy, x + z * 0.84 + dx, y + H * 0.8 + dy); c.quadraticCurveTo(x + z * 0.8 + dx, y + H * 0.88 + dy, x + z * 0.3 + dx, y + H * 0.92 + dy); c.lineTo(x - z * 0.3 + dx, y + H * 0.92 + dy); c.quadraticCurveTo(x - z * 0.8 + dx, y + H * 0.88 + dy, x - z * 0.84 + dx, y + H * 0.8 + dy); c.bezierCurveTo(x - z * 0.86 + dx, y + H * 0.6 + dy, x - z * 0.98 + dx, y + H * 0.4 + dy, x - z + dx, y + dy); c.closePath(); };
+  c.save(); c.shadowColor = "rgba(20,20,30,.35)"; c.shadowBlur = 12 * u; c.shadowOffsetX = 5 * u; c.shadowOffsetY = 6 * u; body(); c.fillStyle = metal(z); c.fill(); c.restore();
+  c.save(); body(); c.clip(); c.fillStyle = "#f6f3ea"; c.fillRect(x - z, y + H * 0.2, z * 2, H * 0.55); c.fillStyle = css(rgb); c.fillRect(x - z, y + H * 0.3, z * 2, H * 0.35);
+  const S = c.createLinearGradient(x - z, 0, x + z, 0); for (const [t, k, a] of [[0, 0, 0.34], [0.16, 0, 0], [0.24, 255, 0.4], [0.36, 255, 0], [0.66, 0, 0], [1, 0, 0.36]]) S.addColorStop(t, `rgba(${k},${k},${k},${a})`); c.fillStyle = S; c.fillRect(x - z, y + H * 0.2, z * 2, H * 0.55); c.restore();
+  c.fillStyle = metal(z * 1.03); c.fillRect(x - z * 1.03, y - 5 * u, z * 2.06, H * 0.1); c.fillStyle = "rgba(0,0,0,.22)"; for (let i = 1; i < 14; i++) c.fillRect(x - z + (i * z) / 7, y - 3 * u, 1.4 * u, H * 0.1 - 4 * u); c.fillRect(x - z * 1.03, y + H * 0.1 - 5 * u, z * 2.06, 1.6 * u);
+  c.fillStyle = metal(z * 0.3); c.fillRect(x - z * 0.3, y + H * 0.91, z * 0.6, H * 0.13); c.fillStyle = "rgba(0,0,0,.28)"; for (let i = 0; i < 3; i++) c.fillRect(x - z * 0.3, y + H * (0.94 + i * 0.03), z * 0.6, 1.6 * u);
 }
 export const recipe: Study = {
   id: "tubes", name: "Fewest tubes", group: "Paint", ...CARD,
-  says: "The smallest set of paints that mixes every color here, with the recipe in dabs. The vivid ones must be bought.",
-  draw(c, m, { w, h, r }) {
-    const u = w / 1080, T = tubes(m), g = ground(m, 0.955), p = new Paint(w, h), mixed = T.mix.map((x, i) => ({ x, s: T.pal[i] })).filter((q) => q.x.parts.length > 1 && q.x.d < 0.045), odd = T.mix.map((x, i) => ({ x, s: T.pal[i] })).filter((q) => q.x.d >= 0.045), y0 = 390 * u, rh = Math.min(118 * u, (h - y0 - (odd.length ? 270 : 150) * u) / Math.max(mixed.length, 1)), tw = (w - 96 * u) / T.kit.length;
-    T.kit.forEach((k, i) => { const x = 48 * u + tw * (i + 0.5), z = Math.min(tw * 0.28, 52 * u); p.mound(x, 250 * u, z, k.rgb, r, 3); p.stroke({ x, y: 218 * u, len: 60 * u, wid: z * 0.5, ang: 1.57, rgb: k.rgb, dry: 0, thick: 1.4 }, r); });
-    mixed.forEach(({ x }, i) => { const y = y0 + (i + 0.5) * rh; let X = 48 * u; const n = x.parts.reduce((t, q) => t + q[1], 0), z = Math.min(rh * 0.3, 24 * u, (470 * u - x.parts.length * 16 * u) / n / 2 - 4 * u); for (const [k, q] of x.parts) { for (let j = 0; j < q; j++) { p.mound(X + z, y + between(r, -2, 2) * u, z, vary(T.kit[k].rgb, r, 0.015), r, 1.6); X += z * 2 + 8 * u; } X += 16 * u; } });
+  says: "A small set of paints, and the recipe in dabs for every color they can mix. A color they miss is listed last, beside the closest they get.",
+  opts: [{ id: "n", name: "Tubes, with white", items: [["auto", "Fewest"], ...["3", "4", "5", "6", "8", "10"].map((n): [string, string] => [n, n])] }, { id: "see", name: "Show", items: [["tubes", "Tubes"], ["dabs", "Dabs only"]] }],
+  draw(c, m, { w, h, r, ...o }) {
+    const u = w / 1080, T = tubes(m, +chose(o, "n", "0") || 0), show = chose(o, "see", "tubes") === "tubes", g = ground(m, 0.955), p = new Paint(w, h), all = T.mix.map((x, i) => ({ x, s: T.pal[i] })).filter((q) => !T.kit.some((k) => k.rgb === q.s.rgb)), good = all.filter((q) => q.x.d < 0.045), miss = all.filter((q) => q.x.d >= 0.045), up = show ? 0 : 132 * u, y0 = 390 * u - up, gap = miss.length ? 62 * u : 0, rh = Math.min(all.length < 5 ? 170 * u : 118 * u, (h - y0 - 150 * u - gap) / Math.max(all.length, 1)), tw = (w - 96 * u) / T.kit.length;
+    const rows = [...good, ...miss].map((q, i) => ({ ...q, y: y0 + i * rh + (i >= good.length ? gap - (good.length ? 0 : 34 * u) : 0) }));
+    T.kit.forEach((k, i) => { const x = 48 * u + tw * (i + 0.5), z = Math.min(tw * 0.28, 52 * u) * (show ? 1 : 1.25); p.mound(x, 250 * u - up, z, k.rgb, r, 3); if (show) p.stroke({ x, y: 218 * u, len: 60 * u, wid: z * 0.5, ang: 1.57, rgb: k.rgb, dry: 0, thick: 1.4 }, r); });
+    rows.forEach(({ x, y }) => { let X = 48 * u; const n = x.parts.reduce((t, q) => t + q[1], 0), z = Math.min(rh * 0.3, 24 * u, (470 * u - x.parts.length * 16 * u) / n / 2 - 4 * u); for (const [k, q] of x.parts) { for (let j = 0; j < q; j++) { p.mound(X + z, y + rh / 2 + between(r, -2, 2) * u, z, vary(T.kit[k].rgb, r, 0.015), r, 1.6); X += z * 2 + 8 * u; } X += 16 * u; } });
     p.render(c, (x, y) => { const k = (noise(x * 0.9, y * 0.9, 3) - 0.5) * 5; return [g[0] + k, g[1] + k, g[2] + k]; }, 0.4);
     const ink = inkOn(g);
-    T.kit.forEach((k, i) => { const x = 48 * u + tw * (i + 0.5), z = Math.min(tw * 0.3, 56 * u); const G = c.createLinearGradient(x - z, 0, x + z, 0); G.addColorStop(0, "#9b9b9b"); G.addColorStop(0.28, "#fafafa"); G.addColorStop(0.6, "#cfcfcf"); G.addColorStop(1, "#858585"); c.fillStyle = "rgba(0,0,0,.16)"; c.beginPath(); c.roundRect(x - z + 6 * u, 46 * u, z * 2, 140 * u, 6 * u); c.fill(); c.fillStyle = G; c.beginPath(); c.moveTo(x - z, 40 * u); c.lineTo(x + z, 40 * u); c.lineTo(x + z * 0.86, 172 * u); c.lineTo(x + z * 0.3, 188 * u); c.lineTo(x + z * 0.3, 206 * u); c.lineTo(x - z * 0.3, 206 * u); c.lineTo(x - z * 0.3, 188 * u); c.lineTo(x - z * 0.86, 172 * u); c.fill(); c.fillStyle = css(k.rgb); c.fillRect(x - z * 0.96, 74 * u, z * 1.9, 66 * u); c.fillStyle = "rgba(0,0,0,.12)"; c.fillRect(x - z, 40 * u, z * 2, 12 * u); text(c, cap(k.name), x, 330 * u, 23 * u, ink, { bold: true, align: "center", max: tw - 10 * u }); });
+    T.kit.forEach((k, i) => { const x = 48 * u + tw * (i + 0.5); if (show) tube(c, x, 44 * u, Math.min(tw * 0.3, 54 * u), 158 * u, k.rgb, u); text(c, cap(k.name), x, 330 * u - up, 23 * u, ink, { bold: true, align: "center", max: tw - 10 * u }); });
     // The mix and its target share an edge, so a miss would show.
-    if (mixed.length) { text(c, "Mixed", 560 * u, y0 - 8 * u, 21 * u, ink, { a: 0.65 }); text(c, "In the picture", 700 * u, y0 - 8 * u, 21 * u, ink, { a: 0.65 }); }
-    mixed.forEach(({ x, s }, i) => { const y = y0 + i * rh; c.fillStyle = css(x.rgb); c.fillRect(560 * u, y + 5 * u, 140 * u, rh - 10 * u); c.fillStyle = css(s.rgb); c.fillRect(700 * u, y + 5 * u, 140 * u, rh - 10 * u); text(c, cap(s.name), 862 * u, y + rh / 2 + 8 * u, 24 * u, ink, { bold: true, max: 178 * u }); });
-    if (!mixed.length && !odd.length) { let X = 48 * u; for (const s of T.pal) { const q = (s.share / T.pal.reduce((t, z) => t + z.share, 0)) * (w - 96 * u); c.fillStyle = css(s.rgb); c.fillRect(X, y0, q, h - y0 - 160 * u); if (q > 120 * u) text(c, cap(s.name), X + 22 * u, y0 + 46 * u, 28 * u, inkOn(s.rgb), { bold: true, max: q - 36 * u }); X += q; } }
-    if (odd.length) { const y = h - 250 * u, q = (w - 96 * u) / odd.length; text(c, "Cannot be mixed from these", 48 * u, y - 14 * u, 21 * u, ink, { a: 0.65 }); odd.forEach(({ s }, i) => { c.fillStyle = css(s.rgb); c.fillRect(48 * u + i * q, y, q - 8 * u, 56 * u); text(c, cap(s.name), 48 * u + i * q, y + 82 * u, 21 * u, ink, { bold: true, max: q - 12 * u }); }); }
-    const ok = mixed.length, buy = T.kit.filter((k) => k.found).length;
-    const line = ok ? `${T.kit.length} tubes. ${buy} must be bought as they are, plus white; ${ok} more can be mixed.` : "Nothing here can be mixed from the rest. Every color is its own tube."; foot(c, { w, h } as never, "Fewest tubes", line, g); return line;
+    if (good.length) { text(c, "Mixed", 560 * u, y0 - 8 * u, 21 * u, ink, { a: 0.65 }); text(c, "In the picture", 700 * u, y0 - 8 * u, 21 * u, ink, { a: 0.65 }); }
+    if (miss.length) { const y = rows[good.length].y; text(c, "Missing colors", 48 * u, y - 10 * u, 25 * u, ink, { bold: true }); text(c, "Closest mix", 560 * u, y - 10 * u, 21 * u, ink, { a: 0.65 }); text(c, "In the picture", 700 * u, y - 10 * u, 21 * u, ink, { a: 0.65 }); }
+    rows.forEach(({ x, s, y }) => { c.fillStyle = css(x.rgb); c.fillRect(560 * u, y + 5 * u, 140 * u, rh - 10 * u); c.fillStyle = css(s.rgb); c.fillRect(700 * u, y + 5 * u, 140 * u, rh - 10 * u); text(c, cap(s.name), 862 * u, y + rh / 2 + 8 * u, 24 * u, ink, { bold: true, max: 178 * u }); });
+    if (!rows.length) { let X = 48 * u; for (const s of T.pal) { const q = (s.share / T.pal.reduce((t, z) => t + z.share, 0)) * (w - 96 * u); c.fillStyle = css(s.rgb); c.fillRect(X, y0, q, h - y0 - 160 * u); if (q > 120 * u) text(c, cap(s.name), X + 22 * u, y0 + 46 * u, 28 * u, inkOn(s.rgb), { bold: true, max: q - 36 * u }); X += q; } }
+    const line = rows.length ? `${T.kit.length} tubes with white mix ${good.length} more color${good.length === 1 ? "" : "s"}.${miss.length ? ` ${miss.length} ${miss.length === 1 ? "is" : "are"} missing.` : " Nothing is missing."}` : "Nothing here can be mixed from the rest. Every color is its own tube."; foot(c, { w, h } as never, "Fewest tubes", line, g); return line;
   },
 };
 
@@ -105,7 +118,7 @@ export function route(m: Model, a: [number, number], b: [number, number]) {
 export const farPair = (m: Model): [Swatch, Swatch] => { let b: [Swatch, Swatch] = [m.pal[0], m.pal[1] ?? m.pal[0]], v = 0; for (const p of m.pal) for (const q of m.pal) if (p.i < q.i && p.share > 0.006 && q.share > 0.006) { const d = dist(p.lab, q.lab); if (d > v) { v = d; b = [p, q]; } } return b; };
 const seat = (m: Model, s: Swatch): [number, number] => { const b = m.blobs.find((q) => q.c === s.i)!; let o: [number, number] = [b.x / m.w, b.y / m.h], d = 9; for (let i = 0; i < 4000; i++) { const x = (i * 0.618034) % 1, y = (i * 0.7548777) % 1; if (label(m, x, y) === s.i) { const q = Math.hypot(x - b.x / m.w, y - b.y / m.h); if (q < d) { d = q; o = [x, y]; } } } return o; };
 export const across: Study = {
-  id: "across", name: "Smoothest way across", group: "Evidence", ...CARD,
+  id: "across", still: true, name: "Smoothest way across", group: "Evidence", ...CARD,
   says: "The gentlest route between the two most unlike colors, pulled straight below. The ring marks the jump no route avoids.",
   draw(c, m, { w, h }) {
     const u = w / 1080, g = ground(m, 0.13, 0.014), [A, B] = farPair(m), R = route(m, seat(m, A), seat(m, B)), b = inside(m, 0, 0, w, h * 0.66); b.y = 0; fill(c, g, w, h); c.drawImage(picture(m) as CanvasImageSource, b.x, b.y, b.w, b.h);
@@ -147,20 +160,24 @@ function patch(m: Model, k: number) {
   const short = Math.min(m.w, m.h), least = Math.max(4, Math.round(short * 0.07)); let best = { x: 0, y: 0, z: least, f: -1 };
   for (let z = Math.round(short * 0.5); ; z = Math.max(least, Math.floor(z * 0.88))) { for (let y = 0; y + z <= m.h; y++) for (let x = 0; x + z <= m.w; x++) { const f = (S[(y + z) * W + x + z] - S[y * W + x + z] - S[(y + z) * W + x] + S[y * W + x]) / (z * z); if (f > best.f) best = { x, y, z, f }; } if (best.f > 0.86 || z === least) return best; best.f = -1; }
 }
+/** How many parts fit in a row, and how large each is. */
+const tiles = (m: Model, o: Pick5) => { const n = m.pal.length, cols = Math.min(n, { S: 4, M: 3, L: 2 }[chose(o, "size", "M") as "M"]), z = (984 - 24 * (cols - 1)) / cols; return { cols, rows: Math.ceil(n / cols), z, zh: z * (cols === 1 ? 1 : 0.86) }; };
 export const matter: Study = {
-  id: "matter", name: "Up close", group: "Evidence", ...CARD,
-  says: "Every color where it is at its purest, magnified as far as the number says. The texture is the picture's own, so a smooth sky and a rough field do not look alike.",
-  draw(c, m, { w, h, r }) {
-    const u = w / 1080, g = ground(m, 0.965, 0.006), ink = inkOn(g), n = m.pal.length, cols = n > 6 ? 3 : n > 1 ? 2 : 1, rows = Math.ceil(n / cols), M = 48 * u, gp = 24 * u, foots = 150 * u, z = (w - 2 * M - gp * (cols - 1)) / cols, x0 = M, step = (h - foots - M) / rows, zh = Math.min(z * 1.25, step - 50 * u), p = picture(m), kx = p.width / m.w, ky = p.height / m.h; fill(c, g, w, h);
-    const list = m.pal.map((s) => ({ s, q: patch(m, s.i), t: touch(m, s, r).rough }));
-    list.forEach(({ s, q }, i) => { const x = x0 + (i % cols) * (z + gp), y = M + ((i / cols) | 0) * step; c.save(); c.beginPath(); c.roundRect(x, y, z, zh, 10 * u); c.clip(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; { const a = Math.min(1, z / zh), b = Math.min(1, zh / z); c.drawImage(p as CanvasImageSource, (q.x + (q.z * (1 - a)) / 2) * kx, (q.y + (q.z * (1 - b)) / 2) * ky, q.z * a * kx, q.z * b * ky, x, y, z, zh); }; c.restore(); const by = Math.max(1, Math.round(z / (q.z * (w / m.w)))); text(c, cap(nm(s)), x, y + zh + 28 * u, 22 * u, ink, { bold: true, max: z - 50 * u }); text(c, by > 1 ? `${by}x` : "1x", x + z, y + zh + 28 * u, 18 * u, ink, { a: 0.65, align: "right" }); });
+  id: "matter", name: "Up close", group: "Evidence", ...CARD, still: true,
+  says: "Every color where it is at its purest, all magnified by the same amount. The texture is the picture's own, so a smooth sky and a rough field do not look alike.",
+  opts: [{ id: "by", name: "Zoom", items: [["4", "4x"], ["2", "2x"], ["8", "8x"]] }, { id: "size", name: "Parts", items: [["M", "Medium"], ["S", "Small"], ["L", "Large"]] }],
+  dims: (m, o) => { const { rows, zh } = tiles(m, o); return { w: 1080, h: Math.round(48 + rows * (zh + 52) + 128) }; },
+  draw(c, m, { w, h, r, ...o }) {
+    const u = w / 1080, g = ground(m, 0.965, 0.006), ink = inkOn(g), n = m.pal.length, T = tiles(m, o), z = T.z * u, zh = T.zh * u, p = picture(m), kx = p.width / m.w, ky = p.height / m.h, by_ = +chose(o, "by", "4"); fill(c, g, w, h);
+    const list = m.pal.map((s) => ({ s, q: patch(m, s.i), t: touch(m, s, r).rough })), sw = Math.min(m.w, (z / w) * m.w / by_), sh = Math.min(m.h, (sw * zh) / z);
+    list.forEach(({ s, q }, i) => { const x = 48 * u + (i % T.cols) * (z + 24 * u), y = 48 * u + ((i / T.cols) | 0) * (zh + 52 * u), X = clamp(q.x + (q.z - sw) / 2, 0, m.w - sw), Y = clamp(q.y + (q.z - sh) / 2, 0, m.h - sh); c.save(); c.beginPath(); c.roundRect(x, y, z, zh, 10 * u); c.clip(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(p as CanvasImageSource, X * kx, Y * ky, sw * kx, sh * ky, x, y, z, zh); c.restore(); text(c, cap(nm(s)), x, y + zh + 28 * u, 22 * u, ink, { bold: true, max: z }); });
     const by = [...list].sort((a, b) => a.t - b.t), a = by[0], b = by.at(-1)!, line = !m.px ? `${n} colors, each where there is most of it.` : b.t < 0.02 ? "Every color here is flat, however close you look." : n < 2 ? "One color, up close." : `${cap(nm(a.s))} is the smoothest color here and ${nm(b.s)} the roughest.`;
     foot(c, { w, h } as never, "Up close", line, g); return line;
   },
 };
 
 export const metro: Study = {
-  id: "metro", name: "Train map", group: "Places", ...CARD,
+  id: "metro", still: true, name: "Train map", group: "Places", ...CARD,
   says: "Every color is a line, thicker when there is more of it. Lines meet at a station where two colors share a long border.",
   draw(c, m, o) {
     const { w, h } = o, u = w / 1080, g = ground(m, 0.975, 0.008), ink = inkOn(g), n = Math.min(8, m.pal.length), GX = 16, GY = 18, X = (x: number) => (110 + (x / GX) * 860) * u, Y = (y: number) => (100 + (y / GY) * 1010) * u; fill(c, g, w, h);
@@ -189,7 +206,7 @@ export function targets(m: Model): Swatch[] {
   const o: Swatch[] = []; for (const s of [...m.pal].sort((a, b) => b.share ** 0.5 * (1 + 4 * b.C) - a.share ** 0.5 * (1 + 4 * a.C))) if (o.length < 5 && o.every((q) => dist(q.lab, s.lab) > 0.09)) o.push(s); return o;
 }
 export const memory: Study = {
-  id: "memory", name: "From memory", group: "Your eye", ...CARD,
+  id: "memory", still: true, name: "From memory", group: "Your eye", ...CARD,
   says: "Look for eight seconds, then set the colors from memory. Most people remember them brighter than they were.",
   draw(c, m, { w, h, guess }) {
     const u = w / 1080, T = targets(m), g = ground(m, 0.955), ink = inkOn(g); fill(c, g, w, h);

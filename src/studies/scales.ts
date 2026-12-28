@@ -1,0 +1,51 @@
+import type { Model, Swatch } from "../analyze.ts";
+import { css, dist, hex, inkOn, shade } from "../color.ts";
+import { smooth } from "../kit.ts";
+import { canvas, cap, CARD, chose, ctxOf, fill, foot, ground, picture, text, type Pick5, type Study } from "../study.ts";
+import { combed, hueOrder } from "./apart.ts";
+import { shades } from "./breakdown.ts";
+import { ramp, STEPS } from "./system.ts";
+
+/** The colors that say most about the picture: big or vivid, and unlike the ones already taken. */
+function main(m: Model, n: number): Swatch[] {
+  const o = [m.pal[0]], v = (s: Swatch) => (s.share + 0.004) ** 0.3 * (1 + 3 * s.C) * Math.min(...o.map((q) => dist(q.lab, s.lab)));
+  while (o.length < n) { const q = m.pal.filter((s) => !o.includes(s)).sort((a, b) => v(b) - v(a))[0]; if (!q) break; o.push(q); }
+  return hueOrder(o);
+}
+export const scales: Study = {
+  id: "scales", name: "Color scales", group: "Use", ...CARD, own: true, still: true,
+  says: "Every main color of the picture as a full scale, light to dark, with a code for each step. The dot marks the step that is the picture's own color.",
+  opts: [{ id: "n", name: "Colors", items: [["8", "Eight"], ["5", "Five"], ["all", "All"]] }, { id: "from", name: "Steps", items: [["built", "Even steps"], ["real", "Real shades only"]] }],
+  draw(c, m, o) {
+    const { w, h } = o, u = w / 1080, g = ground(m, 0.975, 0.006), ink = inkOn(g), n = chose(o, "n", "8"), real = chose(o, "from", "built") === "real", list = main(m, n === "all" ? 99 : +n), x0 = 48 * u, cw = (w - 96 * u) / STEPS.length, y0 = 84 * u, rh = Math.min(170 * u, (h - y0 - 130 * u) / list.length), sh = real ? shades(m, STEPS.length) : []; fill(c, g, w, h);
+    if (!real) STEPS.forEach((s, i) => text(c, String(s), x0 + (i + 0.5) * cw, 58 * u, 18 * u, ink, { align: "center", a: 0.6 })); else { text(c, "Lightest", x0, 58 * u, 18 * u, ink, { a: 0.6 }); text(c, "Darkest", w - x0, 58 * u, 18 * u, ink, { a: 0.6, align: "right" }); }
+    let count = 0; const tag = Math.min(26 * u, rh * 0.26), code = Math.min(22 * u, rh * 0.24);
+    list.forEach((s, k) => {
+      const y = y0 + k * rh, l = real ? sh[s.i] : ramp(s.name, s.rgb).c, at = real ? l.reduce((b, q, i) => (Math.abs(q[1] - s.rgb[1]) < Math.abs(l[b][1] - s.rgb[1]) ? i : b), 0) : ramp(s.name, s.rgb).at, bh = rh - tag - code - 12 * u, bw = (w - 96 * u) / l.length; count += l.length;
+      text(c, cap(s.name), x0, y + tag * 0.72, tag * 0.82, ink, { bold: true });
+      l.forEach((q, i) => { const x = x0 + i * bw; c.fillStyle = css(q); c.beginPath(); c.roundRect(x + 2 * u, y + tag, bw - 4 * u, bh, 6 * u); c.fill(); c.strokeStyle = css(ink, 0.1); c.lineWidth = u; c.stroke(); if (i === at) { c.fillStyle = css(inkOn(q)); c.beginPath(); c.arc(x + bw / 2, y + tag + bh / 2, 5 * u, 0, 7); c.fill(); } text(c, hex(q), x + bw / 2, y + tag + bh + code * 0.78, 15.5 * u, ink, { align: "center", a: 0.75, max: bw - 6 * u }); });
+    });
+    const line = real ? `${count} shades of ${list.length} colors, every one taken from the picture.` : `${count} shades built from ${list.length} colors.`; foot(c, o, "Color scales", line, g); return line;
+  },
+};
+
+/** Rows and columns for a number of pictures. */
+const grid = (n: number) => { const cols = n < 4 ? n : n === 4 ? 2 : 3; return { cols, rows: Math.ceil(n / cols) }; };
+export const spill: Study = {
+  id: "spill", name: "Spilled out", group: "Together", w: 1350, h: 1270, many: true, own: true, still: true,
+  says: "A slice of each picture, with all of its colors running out to the right. Every row keeps its height, so you can see where in the picture each color comes from.",
+  opts: [{ id: "cut", name: "Slice", items: [["narrow", "Narrow"], ["half", "Half"]] }],
+  draw(c, _, o: { w: number; h: number; all: Model[] } & Pick5) {
+    const { w, h, all } = o, u = w / 1350, g = ground(all[0], 0.965, 0.004), M = 40 * u, gp = 20 * u, { cols, rows } = grid(all.length), cw = (w - 2 * M - gp * (cols - 1)) / cols, ch = (h - M - 160 * u - gp * (rows - 1)) / rows; fill(c, g, w, h);
+    all.forEach((m, i) => {
+      const inRow = Math.min(cols, all.length - ((i / cols) | 0) * cols), W = (w - 2 * M - gp * (inRow - 1)) / inRow, X = M + (i % cols) * (W + gp), Y = M + ((i / cols) | 0) * (ch + gp), p = picture(m), k = ch / p.height, part = chose(o, "cut", "narrow") === "half" ? 0.5 : 0.32, sw = Math.min(cw * part, p.width * k), run = Math.min(cw * 0.16, p.width * k - sw);
+      const { cv, edge, list } = combed(m, W - sw, ch, true, g); c.save(); c.beginPath(); c.roundRect(X, Y, W, ch, 10 * u); c.clip(); c.drawImage(cv as CanvasImageSource, X + sw, Y, W - sw, ch); c.lineWidth = 1.5 * u; c.lineJoin = "round"; edge.slice(0, -1).forEach((e, j) => { c.strokeStyle = css(shade((list[j].L < list[j + 1].L ? list[j] : list[j + 1]).rgb, -0.13), 0.7); c.beginPath(); e.forEach(([x, y], k) => { if (k % 3 === 0) c.lineTo(X + sw + x, Y + y); }); c.stroke(); });
+      // The picture runs on a little and fades into its own colors.
+      const t = canvas(sw + run, ch), q = ctxOf(t), from = (p.width - (sw + run) / k) / 2; q.imageSmoothingQuality = "high"; q.drawImage(p as CanvasImageSource, from, 0, (sw + run) / k, p.height, 0, 0, sw + run, ch);
+      if (run > 1) { q.globalCompositeOperation = "destination-in"; const G = q.createLinearGradient(sw, 0, sw + run, 0); for (let j = 0; j <= 8; j++) G.addColorStop(j / 8, `rgba(0,0,0,${1 - smooth(0, 1, j / 8)})`); q.fillStyle = G; q.fillRect(0, 0, sw + run, ch); }
+      c.drawImage(t as CanvasImageSource, X, Y); c.restore();
+    });
+    const line = `${all.length} picture${all.length === 1 ? "" : "s"} and every color in ${all.length === 1 ? "it" : "them"}, row by row.`;
+    foot(c, { w, h } as never, "Spilled out", line, g); return line;
+  },
+};
