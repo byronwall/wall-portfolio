@@ -2,7 +2,7 @@ import { chroma, clamp, css, dist, hue, inkOn, lerp, mixLab, pigment, shade, toL
 import type { Blob, Model, Swatch } from "../analyze.ts";
 import { between, fbm, noise, pick, rng, shuffle, smooth } from "../kit.ts";
 import type { Ctx } from "../paint.ts";
-import { at, canvas, cap, CARD, chain, ctxOf, darker, fill, ground, label, nm, pct, pixels, chose, isNight, STRIP, SQUARE, text, touching, uv, type Study } from "../study.ts";
+import { at, canvas, cap, CARD, chain, ctxOf, darker, fill, ground, label, lead, nm, pct, pixels, chose, isNight, STRIP, SQUARE, text, touching, uv, type Study } from "../study.ts";
 
 const mul = (a: RGB, b: RGB, t: number): RGB => [a[0] * lerp(1, b[0] / 255, t), a[1] * lerp(1, b[1] / 255, t), a[2] * lerp(1, b[2] / 255, t)];
 /** On dark paper the paint is opaque: it covers instead of tinting. */
@@ -38,8 +38,8 @@ export const islands: Study = {
   id: "islands", dark: true, name: "Island chart", group: "Places", ...CARD,
   says: "Each color is an island with the outline of its real shape in the image. Ferries run between colors that touch, round the other islands.",
   draw(c, m, { w, h, r }) {
-    const u = w / 1080, base = ground(m, 0.965, 0.008), n = Math.min(11, m.pal.length), H = h - 130 * u;
-    const is = m.pal.slice(0, n).map((s) => { const b = m.blobs.find((q) => q.c === s.i)!, f = shape(m, b); return { s, f, R: (Math.sqrt((s.share + 0.008) / Math.max(0.12, f.fill)) * 0.36 + 0.035) * w, x: lerp(0.16, 0.84, s.x) * w + between(r, -30, 30) * u, y: lerp(0.12, 0.88, s.y) * H + between(r, -30, 30) * u }; });
+    const u = w / 1080, base = ground(m, 0.965, 0.008), n = Math.min(12, m.pal.length), H = h - 130 * u;
+    const is = lead(m, n).map((s) => { const b = m.blobs.find((q) => q.c === s.i)!, f = shape(m, b); return { s, f, R: (Math.sqrt((s.share + 0.008) / Math.max(0.12, f.fill)) * 0.36 + 0.035) * w, x: lerp(0.16, 0.84, s.x) * w + between(r, -30, 30) * u, y: lerp(0.12, 0.88, s.y) * H + between(r, -30, 30) * u }; });
     for (let t = 0; t < 420; t++) for (const a of is) {
       for (const b of is) if (a !== b) { const dx = b.x - a.x || 1, dy = b.y - a.y, d = Math.hypot(dx, dy), want = (a.R + b.R) * 0.68 + 22 * u; if (d < want) { const k = ((want - d) / d) * 0.24; a.x -= dx * k; a.y -= dy * k; b.x += dx * k; b.y += dy * k; } }
       const e = a.R * 0.62 + 24 * u; a.x = clamp(a.x, Math.min(e, w / 2), Math.max(w - e, w / 2)); a.y = clamp(a.y, Math.min(e, H / 2), Math.max(H - e, H / 2));
@@ -263,9 +263,9 @@ function patches(m: Model) {
 export const houses: Study = {
   id: "houses", name: "Narrow houses", group: "Places", ...STRIP,
   says: "One house per color. Neighbors on the street are neighbors in the picture, and every window is one patch, in the color that patch touches most.",
-  strips: (m) => clamp(m.pal.length, 2, 10),
+  strips: (m) => clamp(m.pal.length, 2, 12),
   draw(c, m, { w, h, r }) {
-    const n = clamp(m.pal.length, 2, 10), sw = w / n, u = h / 2048, ord = chain(m).slice(0, n), list = Array.from({ length: n }, (_, i) => ord[i % ord.length]), pt = patches(m).filter((p) => p.n > m.map.length * 0.0002), MAX = 24, ww = 74 * u, wh = 84 * u, rp = 112 * u, G = c.createLinearGradient(0, 0, 0, h), q = h * 0.84;
+    const n = clamp(m.pal.length, 2, 12), sw = w / n, u = h / 2048, ord = chain(m).slice(0, n), list = Array.from({ length: n }, (_, i) => ord[i % ord.length]), pt = patches(m).filter((p) => p.n > m.map.length * 0.0002), MAX = 24, ww = 74 * u, wh = 84 * u, rp = 112 * u, G = c.createLinearGradient(0, 0, 0, h), q = h * 0.84;
     for (let i = 0; i < 6; i++) { let L: Lab = [0, 0, 0]; for (let x = 0; x < 20; x++) { const l = toLab(...uv(m, (x + 0.5) / 20, 0.01 + i * 0.05)); L = [L[0] + l[0] / 20, L[1] + l[1] / 20, L[2] + l[2] / 20]; } G.addColorStop(i / 6 * 0.7, css(toRgb([lerp(L[0], 0.9, 0.45), L[1] * 0.75, L[2] * 0.75]))); }
     c.fillStyle = G; c.fillRect(0, 0, w, h);
     const blobs = (s: Swatch) => m.blobs.filter((b) => b.c === s.i && b.n > m.map.length * 0.0002);
@@ -397,9 +397,9 @@ function within(m: Model, s: Swatch, r: () => number) {
 export const blot: Study = {
   id: "blot", dark: true, name: "Blotting paper", group: "Paint", ...STRIP, wears: ["riso", "aquatint", "wiped", "ikat", "woodblock", "stone", "bloom", "tied", "wax", "dabs", "halftone", "dither", "herringbone", "ribbed", "spray", "felt", "pencil", "crayon"],
   says: "One color climbs the paper and splits into the shades hiding inside it. A gray may be holding violet and rust.",
-  strips: (m) => clamp(m.pal.length, 1, 10),
+  strips: (m) => clamp(m.pal.length, 1, 12),
   draw(c, m, { w, h, r }) {
-    const list = [...m.pal].slice(0, 10).sort((a, b) => a.H - b.H), n = list.length, sw = w / n, u = h / 2048, base: RGB = isNight() ? [30, 29, 28] : [248, 247, 243], word: RGB = isNight() ? [238, 237, 233] : [32, 32, 34], all = list.map((s) => within(m, s, r)), most = Math.max(0.03, ...all.map((p) => Math.max(...p.map((q) => q.d)))); let wide = { s: list[0], d: -1 };
+    const list = lead(m, 12).sort((a, b) => a.H - b.H), n = list.length, sw = w / n, u = h / 2048, base: RGB = isNight() ? [30, 29, 28] : [248, 247, 243], word: RGB = isNight() ? [238, 237, 233] : [32, 32, 34], all = list.map((s) => within(m, s, r)), most = Math.max(0.03, ...all.map((p) => Math.max(...p.map((q) => q.d)))); let wide = { s: list[0], d: -1 };
     list.forEach((s, k) => {
       const parts = all[k], far = Math.max(...parts.map((p) => p.d)), x0 = Math.round(k * sw), W = Math.round((k + 1) * sw) - x0; if (far > wide.d) wide = { s, d: far };
       const foot0 = 0.86, reach = lerp(0.3, 0.74, far / most), tall = parts.map((p) => Math.max(p.n, 0.09)), sum = tall.reduce((a, b) => a + b, 0), bands = parts.map((p, i) => ({ rgb: toRgb(p.lab), y: foot0 - 0.06 - (reach * tall.slice(0, i + 1).reduce((a, b) => a + b, 0)) / sum, a: clamp(0.6 + p.n * 1.2, 0.6, 0.95), t: Math.min(0.13, ((reach * tall[i]) / sum) * 0.62) }));

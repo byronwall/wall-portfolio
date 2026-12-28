@@ -1,5 +1,5 @@
 import { clamp, css, inkOn, lch, shade, toRgb, type Lab, type RGB } from "./color.ts";
-import type { Model, Swatch } from "./analyze.ts";
+import { apart, type Model, type Swatch } from "./analyze.ts";
 import type { Look } from "./brief.ts";
 import type { Rng } from "./kit.ts";
 import type { Ctx } from "./paint.ts";
@@ -119,6 +119,10 @@ export function touching(m: Model) {
   const o: { a: Swatch; b: Swatch; v: number }[] = [];
   m.pal.forEach((a, i) => m.pal.forEach((b, j) => { if (j > i && m.adj[i][j] > 0) o.push({ a, b, v: m.adj[i][j] }); }));
   return o.sort((p, q) => q.v - p.v);
+}
+/** Up to n colors, largest first. When some must go, they are the ones most like another, so a small red stays and a sixth gray does not. */
+export function lead(m: Model, n: number): Swatch[] {
+  const l = [...m.pal]; while (l.length > n) { let b = 0, v = 9; l.forEach((s, i) => { const q = Math.min(...l.map((t) => (t === s ? 9 : apart(s.lab, t.lab)))) * (s.share + 0.02) ** 0.15; if (q < v) { v = q; b = i; } }); l.splice(b, 1); } return l;
 }
 /** An order that keeps touching colors next to each other. */
 export function chain(m: Model): Swatch[] {

@@ -44,7 +44,7 @@ In the app, Themes has the same instructions behind Copy agent prompt, and Edit 
 
 Spilled out, which draws several pictures at once, is set aside in `src/studies/index.ts` until there is a section for that kind of study.
 
-Seven of the sample pictures in `public/samples` were painted by `tools/samples.ts`. The other thirteen are public-domain or CC0 pictures from Wikimedia Commons, StockSnap and rawpixel, credited in `tools/blog.ts`. `public/thumbs` holds a 180-pixel copy of each.
+Seven of the sample pictures in `public/samples` were painted by `tools/samples.ts`. The other thirteen are public-domain, CC0 or Unsplash License pictures from Wikimedia Commons, StockSnap, rawpixel and Unsplash, credited in `src/credits.ts`. `public/thumbs` holds a 180-pixel copy of each.
 
 Every saved or copied picture gets the same frame, `frame` in `src/share.ts`: a panel with the source picture and its colors, then the study. The panel goes on the left, or above a study that is already wide. A study gets `framed` when the panel is there, and leaves out its own list of colors. No picture carries a title or a caption. Studies that show the source themselves (`own`) are saved as they are.
 

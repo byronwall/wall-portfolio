@@ -1,0 +1,18 @@
+/** Who made each sample picture, and the page it came from. The rest were painted by code (tools/samples.ts). */
+export type Credit = { title: string; by?: string; from: string; url: string };
+const wiki = (f: string) => `https://commons.wikimedia.org/wiki/File:${f}`;
+export const CREDITS: Record<string, Credit> = {
+  plum: { title: "Plum Park in Kameido", by: "Utagawa Hiroshige, 1857", from: "Rijksmuseum", url: wiki("De_pruimenboomgaard_te_Kameido-Rijksmuseum_RP-P-1956-743.jpeg") },
+  dance: { title: "Dance at Le Moulin de la Galette", by: "Pierre-Auguste Renoir, 1876", from: "Musée d’Orsay", url: wiki("Pierre-Auguste_Renoir,_Le_Moulin_de_la_Galette.jpg") },
+  cliffs: { title: "Cosmic Cliffs", by: "NASA, ESA, CSA, STScI", from: "Webb telescope", url: wiki("NASA%E2%80%99s_Webb_Reveals_Cosmic_Cliffs,_Glittering_Landscape_of_Star_Birth.jpg") },
+  robe: { title: "Alim Khan, Emir of Bukhara", by: "Sergei Prokudin-Gorskii, 1911", from: "Library of Congress", url: wiki("Prokudin-Gorskii-19.jpg") },
+  poster: { title: "La Loïe Fuller", by: "Jules Chéret, 1893", from: "Gallica", url: wiki("Folies_Berg%C3%A8re._La_Lo%C3%AFe_Fuller_affiche,_Jules_Ch%C3%A9ret.jpg") },
+  tunnel: { title: "Golden light tunnel", from: "rawpixel", url: "https://www.rawpixel.com/image/3286546/free-photo-image-spotlight-light-cc0" },
+  fans: { title: "Silk quilt with fans, about 1850", from: "Missouri History Museum", url: wiki("Silk_Applique_Quilt_With_Fan_Motif.jpg") },
+  lunch: { title: "Railroad workers at lunch", by: "Jack Delano, 1943", from: "Library of Congress", url: wiki("Roundhouse_wipers.jpg") },
+  neon: { title: "Under the neon sign", by: "Gabriel Tovar", from: "Unsplash", url: "https://unsplash.com/photos/man-in-red-crew-neck-t-shirt-beside-woman-in-blue-crew-neck-t-shirt-AktX1Ya1hIQ" },
+  spring: { title: "Grand Prismatic Spring", from: "National Park Service", url: wiki("Grand_Prismatic_Spring_(aerial)_(9951906d-3887-48a1-a230-096a47152b23).jpg") },
+  tokyo: { title: "Neon Tokyo", by: "Burst", from: "StockSnap", url: "https://stocksnap.io/photo/neon-tokyo-VWWBOFQBGZ" },
+  birds: { title: "Hummingbirds", by: "Ernst Haeckel, 1904", from: "Kunstformen der Natur", url: wiki("Haeckel_Trochilidae.jpg") },
+  panels: { title: "Futuristic Modern", by: "Build Tier List", from: "StockSnap", url: "https://stocksnap.io/photo/futuristic-modern-3AW1VXWVFT" },
+};

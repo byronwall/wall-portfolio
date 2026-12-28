@@ -38,7 +38,7 @@ export function analyze(px: { w: number; h: number; data: Uint8ClampedArray }, n
     let best = -1, bs = 0;
     cand.forEach((c, i) => {
       if (c.n < 0.0006) return;
-      const d = cen.length ? Math.min(...cen.map((q) => dist(q, c.lab))) : 0.3;
+      const d = cen.length ? Math.min(...cen.map((q) => apart(q, c.lab))) : 0.3;
       if (d < 0.055) return;
       const s = c.n ** 0.42 * d ** 1.15 * (1 + 3 * chroma(c.lab));
       if (s > bs) { bs = s; best = i; }
@@ -60,7 +60,23 @@ export function analyze(px: { w: number; h: number; data: Uint8ClampedArray }, n
   for (let i = 0; i < n; i++) map[i] = nearest(cen, [labs[i * 3], labs[i * 3 + 1], labs[i * 3 + 2]]);
   map = calm(map, w, h, cen.length);
   for (const k of fringe(map, w, h, cen)) { const left = cen.map((c, i) => (i === k ? ([9, 9, 9] as Lab) : c)); for (let i = 0; i < n; i++) if (map[i] === k) map[i] = nearest(left, [labs[i * 3], labs[i * 3 + 1], labs[i * 3 + 2]]); cen[k] = [9, 9, 9]; }
+  merge(map, cen);
   return build(name, w, h, map, cen.map((c) => toRgb(c)), px);
+}
+
+/** How different two colors look as members of a palette. Between two muted colors, light against dark counts for less, so a picture is not described by six grays. */
+export function apart(a: Lab, b: Lab) { const k = 0.42 + 0.58 * Math.min(1, Math.max(chroma(a), chroma(b)) / 0.09); return Math.hypot((a[0] - b[0]) * k, a[1] - b[1], a[2] - b[2]); }
+/** Joins the closest colors until all of them look different. A picture with few colors keeps its shades. */
+const NEAR = 0.057, FEW = 7;
+function merge(map: Uint8Array, cen: Lab[]) {
+  const n = cen.map(() => 0); for (const c of map) n[c]++;
+  const to = cen.map((_, i) => i); let live = to.filter((i) => n[i]);
+  while (live.length > FEW) {
+    let d = NEAR, a = -1, b = -1; for (const i of live) for (const j of live) if (i < j) { const q = apart(cen[i], cen[j]); if (q < d) { d = q; a = i; b = j; } }
+    if (a < 0) break; const t = n[b] / (n[a] + n[b]);
+    cen[a] = cen[a].map((v, i) => v + (cen[b][i] - v) * t) as Lab; n[a] += n[b]; live = live.filter((i) => i !== b); to.forEach((v, i) => { if (v === b) to[i] = a; });
+  }
+  for (let i = 0; i < map.length; i++) map[i] = to[map[i]];
 }
 
 function nearest(cen: Lab[], l: Lab) {

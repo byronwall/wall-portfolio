@@ -1,5 +1,7 @@
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
 import { BLOG } from "./blog.ts";
+import { css, inkOn } from "./color.ts";
+import { CREDITS } from "./credits.ts";
 import { cap, pct } from "./study.ts";
 import { add, choose, cur, drop, group, items, model, say, setShut, shut, stage, toggle } from "./state.ts";
 
@@ -8,16 +10,16 @@ const many = () => !!stage()?.study.many;
 export function Side() {
   let pop!: HTMLDivElement;
   createEffect(() => document.documentElement.classList.toggle("shut", shut()));
-  const used = () => items().filter((i) => group().includes(i.id));
+  const credit = () => (cur()?.own ? undefined : CREDITS[cur()?.name ?? ""]), used = () => items().filter((i) => group().includes(i.id));
   return (
     <aside class="side" aria-label="Picture">
       <div class="top"><h1>Color studies<Show when={BLOG}> <a href="/">by Byron Wall</a></Show></h1><button class="icon" aria-label={shut() ? "Show all pictures" : "Hide the other pictures"} aria-expanded={!shut()} onClick={() => setShut(!shut())}>{shut() ? "»" : "«"}</button></div>
-      <Show when={!shut()}><Shelf /></Show>
       <div class="now">
-        <Show when={cur()}><Show when={many()} fallback={<><img class="pic" src={cur()!.src} alt="" /><h2>{cap(cur()!.name)} <em>{model()?.pal.length} colors</em></h2><Colors /></>}>
+        <Show when={cur()}><Show when={many()} fallback={<><img class="pic" src={cur()!.src} alt="" /><Show when={credit()} fallback={<h2>{cap(cur()!.name)}</h2>}>{(c) => <div class="by"><h2>{c().title}</h2><p><Show when={c().by}>{c().by}. </Show><a href={c().url} target="_blank" rel="noopener">{c().from}</a></p></div>}</Show><Colors /></>}>
           <h2>In this study <em>{group().length} pictures</em></h2><div class="used"><For each={used()}>{(it) => <img src={it.thumb ?? it.src} alt={it.name} />}</For></div>
         </Show></Show>
       </div>
+      <Show when={!shut()}><Shelf /></Show>
       <Show when={shut()}><button class="act swap" popovertarget="shelf">{many() ? "Change the pictures" : "Load a different image"}</button></Show>
       <div ref={pop} id="shelf" class="shelf" popover="auto"><Show when={shut()}><Shelf done={() => pop.hidePopover()} /></Show></div>
     </aside>);
@@ -43,5 +45,5 @@ function Colors() {
   const [done, setDone] = createSignal(-1), pal = createMemo(() => model()?.pal ?? []);
   createEffect(on(cur, () => setDone(-1)));
   const copy = async (i: number) => { const s = pal()[i]; try { await navigator.clipboard.writeText(s.hex); setDone(i); setTimeout(() => setDone((d) => (d === i ? -1 : d)), 1100); } catch { say(`Can't copy here. The color is ${s.hex}.`); } };
-  return <div class="colors"><For each={pal()}>{(s) => <button aria-label={`Copy ${s.name}, ${s.hex}, ${pct(s.share)}`} onClick={() => copy(s.i)}><i style={{ background: s.hex }} /><span>{done() === s.i ? "Copied" : s.hex}</span><em>{pct(s.share)}</em></button>}</For></div>;
+  return <div class="colors"><For each={pal()}>{(s) => <button aria-label={`Copy ${s.name}, ${s.hex}, ${pct(s.share)}`} style={{ background: s.hex, color: css(inkOn(s.rgb)) }} onClick={() => copy(s.i)}><span>{done() === s.i ? "Copied" : s.hex}</span><em>{pct(s.share)}</em></button>}</For></div>;
 }

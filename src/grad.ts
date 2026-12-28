@@ -31,8 +31,11 @@ const found = new WeakMap<Model, Map<number, Line[]>>();
 export function lines(m: Model, seed: number): Line[] {
   const had = found.get(m) ?? new Map<number, Line[]>(); found.set(m, had); if (had.has(seed)) return had.get(seed)!;
   const r = rng(seed + 11), short = Math.min(m.w, m.h), rnd = () => Math.round((0.04 + 0.92 * r()) * 1000) / 1000, L: { line: Line; l: Lab[]; v: number }[] = [];
+  const loud = [...m.pal].sort((a, b) => b.C - a.C)[0], big = m.blobs.find((b) => b.c === loud.i), hot: number[] = []; if (big && loud.C > 0.08) m.map.forEach((v, i) => { const x = i % m.w, y = (i / m.w) | 0; if (v === loud.i && x >= big.x0 && x <= big.x1 && y >= big.y0 && y <= big.y1) hot.push(i); });
   while (L.length < 120) { let line: Line = [rnd(), rnd(), rnd(), rnd()]; for (let k = 0; k < 20 && Math.hypot((line[2] - line[0]) * m.w, (line[3] - line[1]) * m.h) < short * 0.55; k++) line = [rnd(), rnd(), rnd(), rnd()];
-    const l = soften(along(m, line, 31), 2), s = fit(l, 5).map((q) => toLab(...q.c)), way = (q: Lab[]) => q.slice(1).reduce((t, p, i) => t + dist(p, q[i]), 0), far = Math.max(...s.flatMap((a) => s.map((b) => dist(a, b)))), C = l.reduce((t, q) => t + chroma(q), 0) / l.length; L.push({ line, l, v: ((far + 0.02) * (0.25 + 4 * C)) / (1 + 1.4 * Math.max(0, way(l) - far)) }); }
+    // Every third line starts on a bright color, so a small one is not missed.
+    if (hot.length && L.length % 3 === 0) { const i = hot[(r() * hot.length) | 0]; for (let k = 0; k < 20; k++) { line = [((i % m.w) + 0.5) / m.w, (((i / m.w) | 0) + 0.5) / m.h, rnd(), rnd()]; if (Math.hypot((line[2] - line[0]) * m.w, (line[3] - line[1]) * m.h) > short * 0.55) break; } }
+    const l = soften(along(m, line, 31), 2), s = fit(l, 5).map((q) => toLab(...q.c)), way = (q: Lab[]) => q.slice(1).reduce((t, p, i) => t + dist(p, q[i]), 0), far = Math.max(...s.flatMap((a) => s.map((b) => dist(a, b)))), C = (l.reduce((t, q) => t + chroma(q), 0) / l.length) * 0.5 + Math.max(...l.map(chroma)) * 0.5; L.push({ line, l, v: ((far + 0.02) * (0.25 + 4 * C)) / (1 + 1.4 * Math.max(0, way(l) - far)) }); }
   const o = [L.reduce((a, b) => (b.v > a.v ? b : a))], gap = (a: Lab[], b: Lab[]) => Math.min(...[b, [...b].reverse()].map((q) => a.reduce((t, p, i) => t + dist(p, q[i]), 0) / a.length));
   while (o.length < 5) o.push(L.filter((q) => !o.includes(q)).map((q) => ({ q, s: q.v * Math.min(...o.map((p) => gap(p.l, q.l))) })).reduce((a, b) => (b.s > a.s ? b : a)).q);
   const out = o.map((q) => q.line); had.set(seed, out); return out;

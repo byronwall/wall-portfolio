@@ -79,6 +79,9 @@ export const rug: Study = {
         }
       }
     }
+    // A color with no place yet becomes beads on the thin line inside the edge.
+    const has = new Set(K), rest = m.pal.filter((s) => !has.has(s.i)), at = type === "kilim" ? 4 : 3;
+    if (rest.length) for (let y = at; y < Y - at; y++) for (let x = at; x < X - at; x++) { const dx = Math.min(x, X - 1 - x), dy = Math.min(y, Y - 1 - y); if (Math.min(dx, dy) !== at) continue; const s = dx < dy ? y : x, k = Math.floor(s / 4); if (mod(s, 4) < 2) put(x, y, rest[k % rest.length].i); }
     const x0 = 70 * u, y0 = 78 * u, kw = (w - 2 * x0) / X, kh = (h - y0 - 206 * u) / Y;
     c.fillStyle = "rgba(0,0,0,.2)"; c.fillRect(x0 + 6 * u, y0 + 9 * u, kw * X, kh * Y);
     for (const top of [true, false]) for (let i = 0; i < 216; i++) { const x = x0 + ((i + 0.5) / 216) * kw * X, y = top ? y0 : y0 + kh * Y, s = top ? -1 : 1; c.strokeStyle = css(shade(ground(m, 0.93, 0.02), (r() - 0.5) * 0.12)); c.lineWidth = 2.6 * u; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + between(r, -5, 5) * u, y + s * 18 * u, x + between(r, -8, 8) * u, y + s * between(r, 26, 38) * u); c.stroke(); }

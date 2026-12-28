@@ -13,8 +13,8 @@ import { Pick } from "./Side.tsx";
 import { THEMES } from "./brief.ts";
 import { BLOG } from "./blog.ts";
 
-/** What there is to change on a study, for its card. */
-const offers = (s: Study) => { const l = [...(s.wears ? [`${s.wears.length + 1} finishes`] : []), ...(s.opts ?? []).map((o) => `${o.items.length} ${o.name.toLowerCase()} options`)]; return l[0]; };
+/** Whether a study has something to change. Its card shows the sliders for that. */
+const tunes = (s: Study) => !!(s.own || s.wears || s.opts?.length);
 export type Tile = { key: string; study: Study; tex?: string; name: string; group: string; picks?: string[] };
 export function justify(ts: Tile[], m: Model, w: number, want: number) {
   const gap = 14, out: { h: number; ts: { t: Tile; w: number }[] }[] = []; let row: { t: Tile; a: number }[] = [], a = 0;
@@ -43,7 +43,7 @@ export function Wall() {
 /** Rows of equal height that fill the width, so nothing moves when a drawing arrives. Cards keep their drawing when the order changes, and slide. */
 export function Grid(p: { tiles: Tile[]; w: number; want: number }) {
   let box!: HTMLDivElement;
-  const spots = createMemo(() => { const m = new Map<string, { x: number; y: number; w: number; h: number }>(); let y = 0; for (const r of model() ? justify(p.tiles, model()!, p.w, p.want) : []) { let x = 0; for (const c of r.ts) { m.set(c.t.key, { x, y, w: c.w, h: r.h }); x += c.w + 14; } y += r.h + 52; } return { m, y }; }), at = (k: string) => spots().m.get(k) ?? { x: 0, y: 0, w: 0, h: 0 };
+  const spots = createMemo(() => { const m = new Map<string, { x: number; y: number; w: number; h: number }>(); let y = 0; for (const r of model() ? justify(p.tiles, model()!, p.w, p.want) : []) { let x = 0; for (const c of r.ts) { m.set(c.t.key, { x, y, w: c.w, h: r.h }); x += c.w + 14; } y += r.h + 42; } return { m, y }; }), at = (k: string) => spots().m.get(k) ?? { x: 0, y: 0, w: 0, h: 0 };
   slide(() => box, spots);
   return <div ref={box} class="grid" style={{ height: `${spots().y}px` }}><For each={model() ? p.tiles : []}>{(t) => <Card t={t} x={at(t.key).x} y={at(t.key).y} w={at(t.key).w} h={at(t.key).h} />}</For></div>;
 }
@@ -61,7 +61,7 @@ export function Card(p: { t: Tile; x: number; y: number; w: number; h: number })
   return (
     <div class="card" style={{ width: `${p.w}px`, left: `${p.x}px`, top: `${p.y}px` }}><button ref={root} onClick={() => { if (p.t.picks) { setPicks(p.t.picks); setLayout("strips"); } open(p.t.study, p.t.tex); }}>
       <span class="art" style={{ height: `${p.h}px` }}><canvas ref={cv} classList={{ in: ready() }} /><Show when={bad()}><span class="bad">This one could not be drawn for this picture.</span></Show></span>
-      <b>{p.t.name}<Show when={offers(p.t.study)}><em> {offers(p.t.study)}</em></Show></b>
+      <b>{p.t.name}<Show when={tunes(p.t.study)}><svg role="img" aria-label="Has options" viewBox="0 0 16 16"><path d="M1.5 4.5h6m4 0h3M1.5 11.5h3m4 0h6" /><circle cx="9.5" cy="4.5" r="2" /><circle cx="6.5" cy="11.5" r="2" /></svg></Show></b>
     </button><Show when={canRank() && !p.t.picks}><RankButton id={idOf(p.t.study.id, p.t.tex)} /></Show></div>);
 }
 
