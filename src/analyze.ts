@@ -60,7 +60,7 @@ export function analyze(px: { w: number; h: number; data: Uint8ClampedArray }, n
   for (let i = 0; i < n; i++) map[i] = nearest(cen, [labs[i * 3], labs[i * 3 + 1], labs[i * 3 + 2]]);
   map = calm(map, w, h, cen.length);
   for (const k of fringe(map, w, h, cen)) { const left = cen.map((c, i) => (i === k ? ([9, 9, 9] as Lab) : c)); for (let i = 0; i < n; i++) if (map[i] === k) map[i] = nearest(left, [labs[i * 3], labs[i * 3 + 1], labs[i * 3 + 2]]); cen[k] = [9, 9, 9]; }
-  merge(map, cen); accents(map, cen, labs, want);
+  merge(map, cen); accents(map, cen, labs, want); bold(map, cen, labs, want);
   return build(name, w, h, map, cen.map((c) => toRgb(c)), px);
 }
 
@@ -77,6 +77,26 @@ function accents(map: Uint8Array, cen: Lab[], labs: Float32Array, want: number) 
     const id = cen.push(c) - 1, far = (q: Lab, i: number) => Math.hypot((q[0] - labs[i * 3]) * 0.5, q[1] - labs[i * 3 + 1], q[2] - labs[i * 3 + 2]), took = mine.filter(({ i }) => far(c, i) < far(cen[map[i]], i)); for (const { i } of took) map[i] = id;
     live = new Set(map);
   }
+}
+
+/** A strong color that nothing in the palette stands for gets a place, also in a full palette: there the two colors most alike become one. */
+function bold(map: Uint8Array, cen: Lab[], labs: Float32Array, want: number) {
+  const n = map.length, B = 24;
+  for (let k = 0; k < 6; k++) {
+    const live = [...new Set(map)], hit: { i: number; h: number; C: number }[] = [], cnt = new Uint32Array(B);
+    for (let i = 0; i < n; i++) { const a = labs[i * 3 + 1], b = labs[i * 3 + 2], C = Math.hypot(a, b); if (C < 0.12 || live.some((q) => Math.hypot(cen[q][1] - a, cen[q][2] - b) < 0.09)) continue; const h = (((Math.atan2(b, a) / (Math.PI * 2)) * B + B) | 0) % B; hit.push({ i, h, C }); cnt[h]++; }
+    let best = 0, top = 0; for (let h = 0; h < B; h++) { const v = cnt[(h + B - 1) % B] + cnt[h] + cnt[(h + 1) % B]; if (v > top) { top = v; best = h; } }
+    if (top < n * 0.0025) break;
+    if (live.length >= want) join(map, cen, live);
+    const mine = hit.filter((q) => Math.min((q.h - best + B) % B, (best - q.h + B) % B) < 2).sort((p, q) => q.C - p.C), core = mine.slice(0, Math.ceil(mine.length / 2)), c: Lab = [0, 0, 0]; for (const { i } of core) for (let j = 0; j < 3; j++) c[j] += labs[i * 3 + j] / core.length;
+    const id = cen.push(c) - 1, far = (q: Lab, i: number) => Math.hypot((q[0] - labs[i * 3]) * 0.5, q[1] - labs[i * 3 + 1], q[2] - labs[i * 3 + 2]); for (let i = 0; i < n; i++) if (Math.hypot(labs[i * 3 + 1], labs[i * 3 + 2]) > 0.08 && far(c, i) < far(cen[map[i]], i)) map[i] = id;
+  }
+}
+/** Makes one color of the two that are most alike. */
+function join(map: Uint8Array, cen: Lab[], live: number[]) {
+  let d = 9, a = 0, b = 0; for (const i of live) for (const j of live) if (i < j) { const q = apart(cen[i], cen[j]); if (q < d) { d = q; a = i; b = j; } }
+  let na = 0, nb = 0; for (const c of map) { if (c === a) na++; else if (c === b) nb++; }
+  cen[a] = cen[a].map((v, i) => v + ((cen[b][i] - v) * nb) / (na + nb)) as Lab; for (let i = 0; i < map.length; i++) if (map[i] === b) map[i] = a;
 }
 
 /** How different two colors look as members of a palette. Between two muted colors, light against dark counts for less, so a picture is not described by six grays. */
