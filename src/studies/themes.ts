@@ -201,6 +201,13 @@ function gap(a: Pt[], b: Pt[]) {
   for (const [p, q, f] of [[a, b, 1], [b, a, -1]] as const) for (let i = 0; i < p.length; i++) { const s = p[i], t = p[(i + 1) % p.length], l = Math.hypot(t[0] - s[0], t[1] - s[1]); if (l < 1e-6) continue; const X = (t[1] - s[1]) / l, Y = -(t[0] - s[0]) / l; let e = 1e9; for (const v of q) e = Math.min(e, (v[0] - s[0]) * X + (v[1] - s[1]) * Y); if (e > d) { d = e; nx = X * f; ny = Y * f; } }
   return { d, nx, ny };
 }
+/** True when the gap is over `min`. It stops at the first axis that shows it. x and y move a. */
+function over(a: Pt[], x: number, y: number, b: Pt[], min: number) {
+  for (const [p, q, px, py, qx, qy] of [[a, b, x, y, 0, 0], [b, a, 0, 0, x, y]] as const) for (let i = 0; i < p.length; i++) {
+    const s = p[i], t = p[(i + 1) % p.length], ex = t[0] - s[0], ey = t[1] - s[1], l = Math.sqrt(ex * ex + ey * ey); if (l < 1e-6) continue;
+    const X = ey / l, Y = -ex / l, k = (s[0] + px - qx) * X + (s[1] + py - qy) * Y + min; let ok = true; for (let j = 0; j < q.length; j++) if (q[j][0] * X + q[j][1] * Y <= k) { ok = false; break; } if (ok) return true;
+  } return false;
+}
 const arc = (n: number, a0: number, a1: number, R = 1): Pt[] => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [Math.cos(a) * R, Math.sin(a) * R]; });
 export const contact: Study = {
   id: "contact", name: "Touching shapes", group: "Themes", theme: "modern", ...CARD,
@@ -222,15 +229,17 @@ export const contact: Study = {
     }), world = (s: (typeof S)[0]) => s.p.map(([x, y]): Pt => [x + s.x, y + s.y]);
     // The strongest borders that make no loop become contacts; everything else keeps its distance.
     const root = S.map((_, i) => i), idx = new Map(S.map((s, i) => [s.s.i, i])), pairs = touching(m).filter((t) => idx.has(t.a.i) && idx.has(t.b.i)).map((t) => [idx.get(t.a.i)!, idx.get(t.b.i)!].sort((a, b) => a - b)).filter(([i, j]) => { const a = root[i], b = root[j]; if (a === b) return false; root.forEach((v, k) => { if (v === b) root[k] = a; }); return true; }), air = 22 * u, M = 40 * u, fits = (s: (typeof S)[0]) => s.p.every(([x, y]) => x + s.x >= M && x + s.x <= w - M && y + s.y >= M && y + s.y <= FH);
+    // Circles round the shapes settle most distances before the exact test is needed.
+    const reach = (s: (typeof S)[0]) => Math.max(...s.p.map(([x, y]) => Math.hypot(x, y)));
     // Placed one at a time, each against the color it touches most, so every contact is real. If one has no room, all shrink and it starts again.
     const lay = (go: number) => {
-      const put: number[] = [], left = new Set(S.map((_, i) => i));
+      const put: number[] = [], left = new Set(S.map((_, i) => i)), R0 = S.map(reach), W = new Map<number, Pt[]>();
       while (left.size) {
         const link = pairs.find(([i, j]) => put.includes(i) !== put.includes(j)), at = link && put.includes(link[0]) ? link[0] : link?.[1], i = link ? (at === link[0] ? link[1] : link[0]) : pairs.find(([i]) => left.has(i))?.[0] ?? [...left][0], a = S[i]; let best: Pt | undefined, bs = 1e9;
-        const clear = () => fits(a) && put.every((j) => { const d = gap(world(a), world(S[j])).d; return j === at ? d > -0.6 * u : d > air; }), tryAt = (x: number, y: number) => { a.x = x; a.y = y; if (!clear()) return; const v = Math.hypot(x - a.hx, y - a.hy) * (1 + 0.9 * (go % 16 ? Math.abs(Math.sin((x * 1.7 + y * 2.3 + go * 91.7) / u)) : 0)); if (v < bs) { bs = v; best = [x, y]; } };
+        const clear = () => fits(a) && put.every((j) => { if (Math.hypot(a.x - S[j].x, a.y - S[j].y) - R0[i] - R0[j] > air) return true; return over(a.p, a.x, a.y, W.get(j)!, j === at ? -0.6 * u : air); }), tryAt = (x: number, y: number) => { a.x = x; a.y = y; const v = Math.hypot(x - a.hx, y - a.hy) * (1 + 0.9 * (go % 16 ? Math.abs(Math.sin((x * 1.7 + y * 2.3 + go * 91.7) / u)) : 0)); if (v < bs && clear()) { bs = v; best = [x, y]; } };
         if (at === undefined) for (let q = 0; q < 260; q++) { const t = q * 2.4, R = Math.sqrt(q / 260) * w * 0.8; tryAt(a.hx + Math.cos(t) * R, a.hy + Math.sin(t) * R); }
-        else for (let q = 0; q < 72; q++) { const t = (q / 72) * 6.2832, b = S[at]; let lo = 0, hi = w * 1.6; for (let z = 0; z < 16; z++) { const d = (lo + hi) / 2; a.x = b.x + Math.cos(t) * d; a.y = b.y + Math.sin(t) * d; if (gap(world(a), world(b)).d > 0) hi = d; else lo = d; } tryAt(b.x + Math.cos(t) * hi, b.y + Math.sin(t) * hi); }
-        if (!best) return false; [a.x, a.y] = best; put.push(i); left.delete(i);
+        else for (let q = 0; q < 72; q++) { const t = (q / 72) * 6.2832, b = S[at]; let lo = 0, hi = w * 1.6; for (let z = 0; z < 16; z++) { const d = (lo + hi) / 2; a.x = b.x + Math.cos(t) * d; a.y = b.y + Math.sin(t) * d; if (d > R0[i] + R0[at] || over(a.p, a.x, a.y, W.get(at)!, 0)) hi = d; else lo = d; } tryAt(b.x + Math.cos(t) * hi, b.y + Math.sin(t) * hi); }
+        if (!best) return false; [a.x, a.y] = best; W.set(i, world(a)); put.push(i); left.delete(i);
       }
       return true;
     };

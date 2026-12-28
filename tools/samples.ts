@@ -105,10 +105,4 @@ painted("reef", (x, y) => {
   for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) box(264 + j * 180, 656 + i * 40, 60 + r() * 80, 10, j === 4 ? (r() > 0.7 ? "#dc2626" : "#16a34a") : "#9ca3af");
   save("dashboard", cv);
 }
-{ // Two flat colors
-  const cv = createCanvas(900, 900), x = cv.getContext("2d");
-  x.fillStyle = "#ffd23f"; x.fillRect(0, 0, 900, 900); x.fillStyle = "#1d2b53";
-  x.beginPath(); x.arc(450, 450, 270, 0.6, 5.7); x.lineWidth = 120; x.strokeStyle = "#1d2b53"; x.stroke(); x.beginPath(); x.arc(450, 450, 90, 0, 7); x.fill();
-  save("logo", cv);
-}
 void lerp;

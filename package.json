@@ -10,6 +10,7 @@
     "one": "ONE=1 vite build",
     "lineup": "node tools/lineup.ts",
     "blog": "tsc --noEmit && BLOG=1 vite build && node tools/card.ts",
+    "publish:blog": "pnpm blog && rsync -a --delete dist-blog/ ${PORTFOLIO:-../wall-portfolio}/public/tools/color-studies/",
     "brief": "node tools/brief.ts",
     "check": "tsc --noEmit",
     "check:draw": "node tools/check.ts"

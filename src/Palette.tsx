@@ -28,13 +28,13 @@ export function Palette() {
           </For>
         </div>
       </div>
-      <ul class="colors">
+      <ul class="colors" classList={{ full: all() }}>
         <For each={rows()}>{(s) => (
           <li><button onClick={() => copy(s.i)}>
             <i style={{ background: css(s.rgb) }} /><b>{cap(s.name)}</b><span classList={{ ok: done() === s.i }}>{done() === s.i ? "Copied" : s.hex}</span><em>{pct(s.share)}</em>
           </button></li>)}
         </For>
       </ul>
-      <Show when={(model()?.pal.length ?? 0) > 8}><button class="more" onClick={() => setAll(!all())}>{all() ? "Show 8" : `Show all ${model()!.pal.length} colors`}</button></Show>
+      <Show when={(model()?.pal.length ?? 0) > 8}><button class="more" onClick={() => setAll(!all())}>{all() ? "Show fewer" : `Show all ${model()!.pal.length} colors`}</button></Show>
     </aside>);
 }

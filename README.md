@@ -1,6 +1,6 @@
 # Color studies
 
-Drop in a picture and see what its colors are doing, not only which ones are there. 51 studies, 58 textures, 6 themes, and a texture survey puts up to five on one surface.
+Drop in a picture and see what its colors are doing, not only which ones are there. 53 studies, 58 textures, 6 themes, and a texture survey puts up to five on one surface.
 
 ```bash
 pnpm install
@@ -15,7 +15,7 @@ pnpm check:draw     # draws everything on every sample and on awkward inputs
 - **Two pictures of one place** at different hours. Common ground shows which colors stayed.
 - **A picture with one small bright thing.** Loud for its size and Take one away show how much work it does.
 - **A gray or foggy picture.** Blotting paper and Take one away find the color inside it.
-- **A screenshot or a logo.** Fewest tubes and Design system are the useful ones.
+- **A screenshot.** Fewest tubes and Design system are the useful ones.
 - **Something ugly.** A receipt, a parking lot, a cluttered desk. If a study looks good on that, it is a good study.
 
 ## Rank and comment
@@ -41,3 +41,14 @@ In the app, Themes has the same instructions behind Copy agent prompt, and Edit 
 - `tools/` renders the same studies in Node: `shot.ts` for one study, `textures.ts` for a texture sheet, `serve.ts` for link previews.
 
 The sample pictures in `public/samples` were painted by this code.
+
+## The version on the blog
+
+It lives at https://byroni.us/tools/color-studies. It leaves out every display ranked Terrible, the themes, the textures and the ranking.
+
+```bash
+pnpm lineup         # copy the ranking into src/lineup.json; do this after you rank
+pnpm publish:blog   # build dist-blog and copy it into ../wall-portfolio (PORTFOLIO=path for another checkout)
+```
+
+Check it on the portfolio's dev server at `/tools/color-studies`, then commit there. The page's title, text and link preview are in `tools/blog.ts` and `tools/card.ts`.
