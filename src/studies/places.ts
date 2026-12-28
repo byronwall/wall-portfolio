@@ -404,13 +404,18 @@ export const blot: Study = {
       const parts = all[k], far = Math.max(...parts.map((p) => p.d)), x0 = Math.round(k * sw), W = Math.round((k + 1) * sw) - x0; if (far > wide.d) wide = { s, d: far };
       const foot0 = 0.86, reach = lerp(0.3, 0.74, far / most), tall = parts.map((p) => Math.max(p.n, 0.09)), sum = tall.reduce((a, b) => a + b, 0), bands = parts.map((p, i) => ({ rgb: toRgb(p.lab), y: foot0 - 0.06 - (reach * tall.slice(0, i + 1).reduce((a, b) => a + b, 0)) / sum, a: clamp(0.6 + p.n * 1.2, 0.6, 0.95), t: Math.min(0.13, ((reach * tall[i]) / sum) * 0.62) }));
       const line = (x: number) => (fbm((x0 + x) * 0.006 / u, 2, 4, 3) - 0.5) * 0.1 + (noise((x0 + x) * 0.07 / u, 5, 6) - 0.5) * 0.02, off = Float32Array.from({ length: W }, (_, x) => line(x)), front = Math.min(...bands.map((b) => b.y)) - 0.035;
-      pixels(c, W, h, (x, y) => {
-        const X = (x0 + x) / u, Y = y / u, v = y / h + off[x], fib = (noise(X * 0.35, Y * 0.02, 8) - 0.5) * 7 + (noise(X, Y, 9) - 0.5) * 5, side = smooth(0, 0.1, x / W) * smooth(1, 0.9, x / W); let p: RGB = [base[0] + fib, base[1] + fib, base[2] + fib];
-        const wet = smooth(front - 0.004, front + 0.006, v) * side; if (wet > 0) { const tide = Math.exp(-(((v - front) / 0.006) ** 2)); p = lay(p, toRgb([isNight() ? 0.33 : 0.9, s.lab[1] * 0.4, s.lab[2] * 0.4]), wet * (0.45 + tide * 0.55)); }
-        for (const b of bands) { const d = v - b.y, q = d < 0 ? Math.exp(-((d / 0.007) ** 2)) : Math.exp(-((d / b.t) ** 2)) * (1 + 0.35 * Math.exp(-d / 0.01)); if (q > 0.01) p = lay(p, b.rgb, clamp(q * b.a * side * (0.85 + fib * 0.02))); }
-        const dx = (x - W / 2) / (W * 0.33), dy = (y / h - foot0) / 0.052, e = Math.hypot(dx, dy) + (noise(X * 0.05, Y * 0.05, k) - 0.5) * 0.22; if (e < 1.05) p = lay(p, s.rgb, smooth(1.04, 0.95, e) * (0.86 + 0.2 * smooth(0.75, 0.98, e)));
-        const cut = Math.min(x, W - 1 - x) < 3 * u ? 0.88 : 1; return [clamp(p[0] * cut, 0, 255), clamp(p[1] * cut, 0, 255), clamp(p[2] * cut, 0, 255)];
-      }, x0, 0);
+      // Plain numbers and one buffer: this loop runs for nine million pixels in a full-size copy.
+      const night = isNight(), wash = toRgb([night ? 0.33 : 0.9, s.lab[1] * 0.4, s.lab[2] * 0.4]), side = Float64Array.from({ length: W }, (_, x) => smooth(0, 0.1, x / W) * smooth(1, 0.9, x / W)), im = c.createImageData(W, h), d8 = im.data; let R = 0, G = 0, B = 0;
+      const coat = (col: RGB, t: number) => { if (night) { const k = clamp(t); R = lerp(R, col[0], k); G = lerp(G, col[1], k); B = lerp(B, col[2], k); } else { R *= lerp(1, col[0] / 255, t); G *= lerp(1, col[1] / 255, t); B *= lerp(1, col[2] / 255, t); } };
+      for (let y = 0, i = 0; y < h; y++) { const Y = y / u, dy = (y / h - foot0) / 0.052, low = Math.abs(dy) < 1.17; for (let x = 0; x < W; x++, i += 4) {
+        const X = (x0 + x) / u, v = y / h + off[x], fib = (noise(X * 0.35, Y * 0.02, 8) - 0.5) * 7 + (noise(X, Y, 9) - 0.5) * 5, sd = side[x]; R = base[0] + fib; G = base[1] + fib; B = base[2] + fib;
+        const wet = smooth(front - 0.004, front + 0.006, v) * sd; if (wet > 0) { const z = (v - front) / 0.006, tide = z > 28 ? 0 : Math.exp(-(z ** 2)); coat(wash, wet * (0.45 + tide * 0.55)); }
+        // Past these distances a band is under 0.01 and would be left out.
+        for (const b of bands) { const d = v - b.y; if (d < -0.0151 || d > b.t * 2.22) continue; const q = d < 0 ? Math.exp(-((d / 0.007) ** 2)) : Math.exp(-((d / b.t) ** 2)) * (1 + 0.35 * Math.exp(-d / 0.01)); if (q > 0.01) coat(b.rgb, clamp(q * b.a * sd * (0.85 + fib * 0.02))); }
+        if (low) { const e = Math.hypot((x - W / 2) / (W * 0.33), dy) + (noise(X * 0.05, Y * 0.05, k) - 0.5) * 0.22; if (e < 1.05) coat(s.rgb, smooth(1.04, 0.95, e) * (0.86 + 0.2 * smooth(0.75, 0.98, e))); }
+        const cut = Math.min(x, W - 1 - x) < 3 * u ? 0.88 : 1; d8[i] = R * cut; d8[i + 1] = G * cut; d8[i + 2] = B * cut; d8[i + 3] = 255;
+      } }
+      c.putImageData(im, x0, 0);
       text(c, cap(nm(s)), x0 + 24 * u, h - 86 * u, 34 * u, word, { bold: true, max: sw - 44 * u }); text(c, parts.length < 2 ? "One shade" : `${parts.length} shades`, x0 + 24 * u, h - 48 * u, 24 * u, word, { a: 0.62 });
     });
     return wide.d < 0.02 ? "Every color here is pure: one shade each." : `${cap(nm(wide.s))} hides the most: its shades spread furthest from the average.`;
