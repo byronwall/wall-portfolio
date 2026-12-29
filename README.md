@@ -1,6 +1,6 @@
 # Color studies
 
-Drop in a picture and see what its colors are doing, not only which ones are there. 55 studies, 58 textures, 6 themes, and a texture survey puts up to five on one surface.
+Drop in a picture and see what its colors are doing, not only which ones are there. 54 studies, 58 textures, 6 themes, and a tab of prints to post.
 
 ```bash
 pnpm install
@@ -21,7 +21,12 @@ pnpm check:draw     # draws everything on every sample and on awkward inputs
 
 ## Prints
 
-The Prints tab makes pictures to post: halftones, folds, a ribbon in five finishes, painted bands and color-pair strips. Each one is a source (your picture, or a generated shape), a screen and a few inks from the palette. All but Painted bands go through `print` in `src/screen.ts`. `src/studies/prints.ts` holds the five prints, and `PRESETS` in `src/studies/index.ts` holds the cards on the wall. To start from a palette with no picture, type or paste two or more color codes.
+The Prints tab makes pictures to post. It has two halves, split by what you bring:
+
+- **From colors** needs no picture. It draws eight shapes (swirl, rings, folds, liquid, hills, tiles, dusk, balls), a ribbon, painted bands and five materials side by side. The colors come from a starter palette, typed codes or any picture.
+- **From your picture** prints a picture of yours, or makes it of a material. The samples only show what each print does.
+
+A print is a source, a screen (dots, lines, grain and so on) or a material (one of the textures), and a few inks. `src/screen.ts` holds the screens, `src/studies/prints.ts` holds the prints and the materials each one offers, and `PRESETS` in `src/studies/index.ts` holds the cards on the wall. The starter palettes are in `src/state.ts`.
 
 ## Rank and comment
 
@@ -54,7 +59,7 @@ With **Art page** on, the stage shows a page like a plate in an art book, and Sa
 
 ## The version on the blog
 
-It lives at https://byroni.us/tools/color-studies. It leaves out every display ranked Terrible, the themes, the textures and the ranking.
+It lives at https://byroni.us/tools/color-studies. It leaves out every display ranked Terrible, the themes and the ranking.
 
 ```bash
 pnpm lineup         # copy the ranking into src/lineup.json; do this after you rank

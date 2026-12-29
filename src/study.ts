@@ -6,7 +6,7 @@ import type { Ctx } from "./paint.ts";
 
 export type Opts = { w: number; h: number; r: Rng; seed: number; all: Model[]; guess?: Lab[]; look?: Look } & Pick5;
 /** The texture survey's own choices. */
-export type Pick5 = { picks?: string[]; layout?: "strips" | "bands" | "chart" | "blots" | "patch"; grain?: number; set?: Record<string, string>; night?: boolean; framed?: boolean }; // framed: the colors and their codes are listed beside the study
+export type Pick5 = { picks?: string[]; layout?: "strips" | "bands" | "chart" | "blots" | "patch"; grain?: number; set?: Record<string, string>; night?: boolean; framed?: boolean; tex?: string }; // framed: the colors and their codes are listed beside the study
 /** One choice a study offers. The first item is the default, unless `or` names another. */
 export type Opt = { id: string; name: string; items: [string, string][]; plain?: boolean; or?: string };
 /** What was chosen, or the default. */
@@ -23,6 +23,7 @@ export type Study = {
   opts?: Opt[]; // choices the person can make
   free?: Record<string, RegExp>; // settings with no list of choices, and what each may hold
   shows?: boolean; // the picture itself can be seen in it, so a saved copy names who made the picture
+  pal?: (m: Model, o: Pick5) => RGB[]; // the colors it is drawn in, when they are not the picture's own; a texture picks from these
   own?: boolean; // already lists its colors with hex codes, so it gets no color row below
   still?: boolean; // the same every time, so there is nothing to draw again
   dark?: boolean; // also works on a dark ground

@@ -121,13 +121,13 @@ export const TEXTURES: Tex[] = [
 export const texture = (id?: string) => TEXTURES.find((t) => t.id === id);
 
 /** Puts a texture on a finished drawing. `scale` is the drawing's size against its export size; `grain` sizes the texture. */
-export function applyTexture(cv: ReturnType<typeof canvas>, m: Model, tex: Tex, scale: number, grain = 1) {
+export function applyTexture(cv: ReturnType<typeof canvas>, m: Model, tex: Tex, scale: number, grain = 1, inks?: RGB[]) {
   const c = ctxOf(cv), w = cv.width, h = cv.height, out = c.getImageData(0, 0, w, h), k = scale * grain;
   // Half-size copies, so a thread or a dot can take the average of its patch.
   const mips: { w: number; h: number; d: Uint8ClampedArray }[] = [{ w, h, d: new Uint8ClampedArray(out.data) }]; let prev = cv;
   while (Math.min(prev.width, prev.height) > 4 && mips.length < 9) { const n = canvas(Math.max(1, prev.width >> 1), Math.max(1, prev.height >> 1)), q = ctxOf(n); q.imageSmoothingEnabled = true; q.drawImage(prev as CanvasImageSource, 0, 0, n.width, n.height); mips.push({ w: n.width, h: n.height, d: q.getImageData(0, 0, n.width, n.height).data }); prev = n; }
   const src = (X: number, Y: number, size = 0): RGB => { const z = size * k; let l = 0; if (z >= 1.5) { l = 1; for (let t = 2 * Math.SQRT2; z >= t && l < mips.length - 1; t *= 2) l++; l = Math.min(l, mips.length - 1); } const q = mips[l], x = clamp(((X * k) / w) * q.w - (l ? 0.5 : 0), 0, q.w - 1), y = clamp(((Y * k) / h) * q.h - (l ? 0.5 : 0), 0, q.h - 1), x0 = x | 0, y0 = y | 0, i = (y0 * q.w + x0) * 4, d = q.d; if (!l) return [d[i], d[i + 1], d[i + 2]]; const t = x - x0, u = y - y0, r = x0 + 1 < q.w ? 4 : 0, v = y0 + 1 < q.h ? q.w * 4 : 0, A = (1 - t) * (1 - u), B = t * (1 - u), C = (1 - t) * u, D = t * u; return [d[i] * A + d[i + r] * B + d[i + v] * C + d[i + v + r] * D, d[i + 1] * A + d[i + r + 1] * B + d[i + v + 1] * C + d[i + v + r + 1] * D, d[i + 2] * A + d[i + r + 2] * B + d[i + v + 2] * C + d[i + v + r + 2] * D]; };
-  const pal = m.pal.map((s) => s.rgb), labs = m.pal.map((s) => s.lab), g = src(3, 3, 0), gl = toLab(...g); if (labs.every((l) => dist(l, gl) > 0.06)) { pal.push(g); labs.push(gl); } // a study's own ground counts as a color
+  const pal = inks ? [...inks] : m.pal.map((s) => s.rgb), labs = pal.map((q) => toLab(...q)), g = src(3, 3, 0), gl = toLab(...g); if (labs.every((l) => dist(l, gl) > 0.06)) { pal.push(g); labs.push(gl); } // a study's own ground counts as a color
   const memo = new Int8Array(32768).fill(-1), near = (p: RGB) => { const a = clamp(p[0], 0, 255) >> 3, b = clamp(p[1], 0, 255) >> 3, e = clamp(p[2], 0, 255) >> 3, i = (a << 10) | (b << 5) | e; if (memo[i] < 0) { const l: Lab = toLab(a * 8 + 4, b * 8 + 4, e * 8 + 4); let q = 0, d = 9; labs.forEach((z, j) => { const v = dist(z, l); if (v < d) { d = v; q = j; } }); memo[i] = q; } return memo[i]; };
   const f = tex.make({ src, pal, near, W: w / k, H: h / k }), d = out.data;
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) { const p = f((x + 0.5) / k, (y + 0.5) / k); d[i] = p[0]; d[i + 1] = p[1]; d[i + 2] = p[2]; }

@@ -1,24 +1,23 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, untrack } from "solid-js";
 import { size } from "./share.ts";
-import { Survey } from "./Survey.tsx";
+import { CodeBox } from "./Side.tsx";
 import type { Model } from "./analyze.ts";
 import { Ranking } from "./Ranking.tsx";
 import { bad as terrible, bump, canRank, groupOf, idOf, order, place, ranks, unrank, wall } from "./ranking.ts";
 import { slide } from "./slide.ts";
 import { Themes } from "./Themes.tsx";
 import type { Study } from "./study.ts";
-import { PRESETS } from "./studies/index.ts";
-import { TEXTURES } from "./textures.ts";
-import { ask, brief, setLayout, setPicks, cur, idsFor, model, open, setView, STUDIES, view, group, night, setNight, kept, big, setBig } from "./state.ts";
+import { PRESETS, type Preset, type Source } from "./studies/index.ts";
+import { add, ask, brief, choose, openPreset, source, startFrom, starters, setLayout, setPicks, cur, idsFor, model, open, setView, STUDIES, view, group, night, setNight, kept, big, setBig } from "./state.ts";
 import { Pick } from "./Controls.tsx";
 import { THEMES } from "./brief.ts";
 import { BLOG } from "./blog.ts";
 
 /** Whether a study has something to change. Its card shows the sliders for that. */
 const tunes = (s: Study) => !!(s.own || s.wears || s.opts?.length);
-export type Tile = { key: string; study: Study; tex?: string; name: string; picks?: string[]; set?: Record<string, string>; preset?: boolean };
+export type Tile = { key: string; study: Study; tex?: string; name: string; picks?: string[]; preset?: Preset };
 /** What a card draws: the choices it was made with, or the ones you left on its study. */
-const tuned = (t: Tile) => (t.preset ? { set: t.set } : t.picks ? {} : kept()[t.study.id]);
+const tuned = (t: Tile) => (t.preset ? { set: t.preset.set } : t.picks ? {} : kept()[t.study.id]);
 export function justify(ts: Tile[], m: Model, w: number, want: number) {
   const gap = 14, out: { h: number; ts: { t: Tile; w: number }[] }[] = []; let row: { t: Tile; a: number }[] = [], a = 0;
   const flush = (last: boolean) => { const h = Math.min((w - gap * (row.length - 1)) / a, last ? want : want * 1.52); out.push({ h, ts: row.map((r) => ({ t: r.t, w: Math.floor(r.a * h * 10) / 10 })) }); row = []; a = 0; };
@@ -30,15 +29,27 @@ export function Wall() {
   let box!: HTMLDivElement;
   onMount(() => { const ro = new ResizeObserver(() => setW(box.clientWidth)); ro.observe(box); onCleanup(() => ro.disconnect()); });
   const tiles = createMemo(() => wall().map((s): Tile => ({ key: s.id, study: s, name: s.name })));
-  const prints = PRESETS.map((p): Tile => ({ ...p, key: p.name, preset: true }));
+  const cards = (s: Source) => PRESETS[s].map((p): Tile => ({ key: p.name, study: p.study, name: p.name, tex: p.tex, preset: p })), prints = { colors: cards("colors"), picture: cards("picture") };
   return (
     <main ref={box}>
       <nav>
-        <div class="tabs"><button classList={{ on: view() === "studies" }} onClick={() => setView("studies")}>Studies <em>{STUDIES.length}</em></button><button classList={{ on: view() === "prints" }} onClick={() => setView("prints")}>Prints <em>{PRESETS.length}</em></button><Show when={!BLOG}><button classList={{ on: view() === "themes" }} onClick={() => setView("themes")}>Themes <em>{THEMES.length}</em></button><button classList={{ on: view() === "textures" }} onClick={() => setView("textures")}>Textures <em>{TEXTURES.length}</em></button><Show when={canRank()}><button classList={{ on: view() === "ranking" }} onClick={() => setView("ranking")}>Your ranking <em>{order().length + terrible().length}</em></button></Show></Show></div>
+        <div class="tabs"><button classList={{ on: view() === "studies" }} onClick={() => setView("studies")}>Studies <em>{STUDIES.length}</em></button><button classList={{ on: view() === "prints" }} onClick={() => setView("prints")}>Prints <em>{PRESETS.colors.length + PRESETS.picture.length}</em></button><Show when={!BLOG}><button classList={{ on: view() === "themes" }} onClick={() => setView("themes")}>Themes <em>{THEMES.length}</em></button><Show when={canRank()}><button classList={{ on: view() === "ranking" }} onClick={() => setView("ranking")}>Your ranking <em>{order().length + terrible().length}</em></button></Show></Show></div>
         <Show when={view() === "studies" || view() === "prints"}><div class="looks"><Pick quiet name="Size" value={big()} items={[["S", "S"], ["M", "M"], ["L", "L"]]} set={(v) => setBig(v as "S")} /><Show when={view() === "studies" && STUDIES.some((s) => s.dark)}><Pick quiet name="Background" value={night() ? "dark" : "light"} items={[["light", "Light"], ["dark", "Dark"]]} set={(v) => setNight(v === "dark")} /></Show></div></Show>
       </nav>
-      <Show when={view() === "studies" || view() === "prints"} fallback={view() === "themes" ? <Themes w={w()} /> : view() === "ranking" ? <Ranking /> : <Survey />}><Grid tiles={view() === "prints" ? prints : tiles()} w={w()} want={(w() < 700 ? { S: 180, M: 230, L: 320 } : { S: 200, M: 290, L: 440 })[big()]} /></Show>
+      <Show when={view() === "prints"}><Bring /></Show>
+      <Show when={view() === "studies" || view() === "prints"} fallback={view() === "themes" ? <Themes w={w()} /> : <Ranking />}><Grid tiles={view() === "prints" ? prints[source()] : tiles()} w={w()} want={(w() < 700 ? { S: 180, M: 230, L: 320 } : { S: 200, M: 290, L: 440 })[big()]} /></Show>
     </main>);
+}
+
+/** The two ways into a print. Some need only colors, and the picture is made here. The others need a picture of yours. */
+function Bring() {
+  let pick!: HTMLInputElement;
+  return <div class="bring">
+    <Pick quiet name="Start from" value={source()} items={[["colors", "From colors"], ["picture", "From your picture"]]} set={(v) => startFrom(v as Source)} />
+    <Show when={source() === "colors"} fallback={<><input ref={pick} type="file" accept="image/*" multiple hidden onChange={(e) => { void add([...e.currentTarget.files!]); e.currentTarget.value = ""; }} /><button class="act main" onClick={() => pick.click()}>Use your own picture</button><p>Or drop or paste one anywhere. It stays in your browser.</p></>}>
+      <div class="pals" role="group" aria-label="Colors to begin with"><For each={starters}>{(s) => <button aria-label={`Use the colors ${s.name}`} aria-pressed={cur()?.flat && cur()!.name === s.name} onClick={() => void choose(s.item())}><For each={s.codes}>{(c) => <i style={{ background: c }} />}</For></button>}</For></div><CodeBox />
+    </Show>
+  </div>;
 }
 
 /** Rows of equal height that fill the width, so nothing moves when a drawing arrives. Cards keep their drawing when the order changes, and slide. */
@@ -54,13 +65,13 @@ export function Card(p: { t: Tile; x: number; y: number; w: number; h: number })
     setReady(false); setBad(false); let live = true; onCleanup(() => (live = false)); if (!cur()) return;
     go = async () => {
       const s = p.t.study, z = size(s, model()!, tuned(p.t)), scale = Math.min(0.7, (untrack(() => p.h) * Math.min(2, devicePixelRatio)) / z.h);
-      try { const o = await ask({ study: s.id, ids: idsFor(s), turn: 0, scale, night: night(), framed: true, ...tuned(p.t), tex: p.t.tex ?? kept()[s.id]?.tex, picks: p.t.picks, layout: p.t.picks ? "strips" : undefined }, true); if (!live) return o.bmp?.close(); cv.width = o.bmp!.width; cv.height = o.bmp!.height; cv.getContext("bitmaprenderer")!.transferFromImageBitmap(o.bmp!); setReady(true); } catch { if (live) setBad(true); }
+      try { const o = await ask({ study: s.id, ids: idsFor(s), turn: p.t.preset?.turn ?? 0, scale, night: night(), framed: true, ...tuned(p.t), tex: p.t.tex ?? (p.t.preset ? undefined : kept()[s.id]?.tex), picks: p.t.picks, layout: p.t.picks ? "strips" : undefined }, true); if (!live) return o.bmp?.close(); cv.width = o.bmp!.width; cv.height = o.bmp!.height; cv.getContext("bitmaprenderer")!.transferFromImageBitmap(o.bmp!); setReady(true); } catch { if (live) setBad(true); }
     };
     if (seen) void go();
   }));
   onMount(() => { const io = new IntersectionObserver((e) => { if (e[0].isIntersecting && !seen) { seen = true; io.disconnect(); if (!ready()) void go(); } }, { rootMargin: "900px" }); io.observe(root); onCleanup(() => io.disconnect()); });
   return (
-    <div class="card" style={{ width: `${p.w}px`, left: `${p.x}px`, top: `${p.y}px` }}><button ref={root} onClick={() => { if (p.t.picks) { setPicks(p.t.picks); setLayout("strips"); } open(p.t.study, p.t.tex, 0, p.t.set); }}>
+    <div class="card" style={{ width: `${p.w}px`, left: `${p.x}px`, top: `${p.y}px` }}><button ref={root} onClick={() => { if (p.t.picks) { setPicks(p.t.picks); setLayout("strips"); } p.t.preset ? openPreset(p.t.preset) : open(p.t.study, p.t.tex); }}>
       <span class="art" style={{ height: `${p.h}px` }}><canvas ref={cv} classList={{ in: ready() }} /><Show when={bad()}><span class="bad">This one could not be drawn for this picture.</span></Show></span>
       <b>{p.t.name}<Show when={tunes(p.t.study)}><svg role="img" aria-label="Has options" viewBox="0 0 16 16"><path d="M1.5 4.5h6m4 0h3M1.5 11.5h3m4 0h6" /><circle cx="9.5" cy="4.5" r="2" /><circle cx="6.5" cy="11.5" r="2" /></svg></Show></b>
     </button><Show when={canRank() && !p.t.picks && !p.t.preset}><RankButton id={idOf(p.t.study.id, p.t.tex)} /></Show></div>);

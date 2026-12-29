@@ -27,8 +27,8 @@ function field(m: Model, asp: number) {
 const wear = (m: Model, t: Tex | undefined, w: number, h: number, scale: number, f: (x: number, y: number) => ReturnType<typeof toRgb>, grain = 1) => { const c = canvas(w, h); pixels(ctxOf(c), w, h, f); if (t) applyTexture(c, m, t, scale, grain); return c as CanvasImageSource; };
 
 export const survey: Study = {
-  id: "survey", dark: true, name: "Texture survey", w: 1080, h: 1350,
-  says: "The same colors in up to five textures, side by side. Pick your own five under Textures.",
+  id: "survey", dark: true, name: "Five materials", w: 1080, h: 1350,
+  says: "The same colors in up to five materials, side by side. Pick your own below, or draw again for another five.",
   dims: (m, { layout = "strips", picks }) => { const n = (picks?.length ? picks : autoPicks(m)).length; return layout === "patch" ? { w: 480, h: 360 } : layout === "strips" ? { w: 372 * n, h: 2048 } : layout === "blots" ? { w: 372 * clamp(m.pal.length, 1, 10), h: 2048 } : { w: 1080, h: 1350 }; },
   draw(c, m, { w, h, seed, picks, layout = "strips", grain = 1 }) {
     const ids = picks?.length ? picks : autoPicks(m, Math.round((seed - m.seed) / 7919)), T = ids.map(texture).filter((t): t is Tex => !!t).slice(0, MOST), n = T.length, L = Math.max(...cast(m).big.map((s) => s.L)), g = ground(m, L > 0.86 ? 0.15 : 0.965, 0.012), ink = inkOn(g);

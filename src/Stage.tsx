@@ -1,13 +1,13 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { lch, css, toRgb, type Lab } from "./color.ts";
 import { frameSize, size, stripsOf } from "./share.ts";
-import { PRINTS, studyBy } from "./studies/index.ts";
-import { LAYOUTS } from "./studies/survey.ts";
+import { PRESETS, sourceOf, studyBy } from "./studies/index.ts";
+import { LAYOUTS, MOST, type Layout } from "./studies/survey.ts";
 import type { Study } from "./study.ts";
 import { reversed, targets } from "./studies/eye.ts";
 import { cap, nm, picture } from "./study.ts";
 import { texture, TEXTURES } from "./textures.ts";
-import { ask, canLink, cur, group, idsFor, link, model, night, open, say, setLayout, setNight, setStage, stage, tune, kept, setKept, page, setPage } from "./state.ts";
+import { ask, isPrint as printed, openPreset, setPicks, canLink, cur, group, idsFor, link, model, night, open, say, setLayout, setNight, setStage, stage, tune, kept, setKept, page, setPage } from "./state.ts";
 import { Icon, Pick, Switch, type IconName } from "./Controls.tsx";
 import type { Out } from "./pool.ts";
 import { Note } from "./Ranking.tsx";
@@ -20,7 +20,7 @@ import { zip } from "./zip.ts";
 
 export function Stage() {
   const [out, setOut] = createSignal<Out>(), [busy, setBusy] = createSignal(false), [err, setErr] = createSignal(""), [did, setDid] = createSignal(""), [guess, setGuess] = createSignal<Lab[]>(), [play, setPlay] = createSignal(false), [feed, setFeed] = createSignal(false), [trying, setTrying] = createSignal(false), [box, setBox] = createSignal({ w: 800, h: 700 }), [mark, setMark] = createSignal(true), [near, setNear] = createSignal(false), [past, setPast] = createSignal<Snap[]>([]), [every, setEvery] = createSignal(false);
-  const isPrint = () => PRINTS.includes(st().study), isSurvey = () => st().study.id === "survey";
+  const isPrint = () => printed(st().study), isSurvey = () => st().study.id === "survey";
   let cv!: HTMLCanvasElement, area!: HTMLDivElement;
   const st = () => stage()!, paged = () => page() && !st().study.own, z = createMemo(() => { const { w, h } = size(st().study, model()!, st()); return paged() ? frameSize(w, h) : { w, h }; });
   onMount(() => { const ro = new ResizeObserver(() => setBox({ w: area.clientWidth - 48, h: area.clientHeight - 48 })); ro.observe(area); const k = (e: KeyboardEvent) => { if (e.key === "Escape") return document.querySelector(":popover-open") ? undefined : play() ? setPlay(false) : near() ? setNear(false) : setStage(); if ((e.target as HTMLElement).matches("input:not([type=checkbox]),select,textarea")) return; if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1); }; addEventListener("keydown", k); document.documentElement.classList.add("staged"); onCleanup(() => { ro.disconnect(); removeEventListener("keydown", k); document.documentElement.classList.remove("staged"); }); });
@@ -33,7 +33,11 @@ export function Stage() {
     let full = false; ask({ ...job(), frame: paged(), scale: big }).then((o) => { full = true; show(o); if (live) setBusy(false); }, () => live && (setErr("This study could not be drawn for this picture."), setBusy(false)));
     ask({ ...job(), frame: paged(), scale: 0.25 }).then((o) => (full ? o.bmp?.close() : show(o)), () => {});
   }));
-  const along = createMemo(() => { const l = isPrint() ? PRINTS : inOrder(); return { l, at: l.indexOf(st().study) }; }), step = (d: number) => { const { l, at } = along(), n = l[(at + d + l.length) % l.length]; open(n); };
+  const step = (d: number) => {
+    if (isPrint()) { const l = PRESETS[sourceOf(st().study)], at = l.findIndex((p) => p.name === st().from); return openPreset(l[(Math.max(at, d < 0 ? 0 : -1) + d + l.length) % l.length]); }
+    const l = inOrder(); open(l[(l.indexOf(st().study) + d + l.length) % l.length]);
+  };
+  const flip = (t: string) => { const p = st().picks ?? []; if (!p.includes(t) && p.length === MOST) return say("Five is the most. Take one out first."); const l = p.includes(t) ? p.filter((x) => x !== t) : [...p, t]; setPicks(l); change({ picks: l.length ? l : undefined }); };
   const n = () => stripsOf(st().study, model()!, st());
   const ok = (s: string) => { setDid(s); setTimeout(() => setDid((d) => (d === s ? "" : d)), 1300); };
   const file = () => `${cur()!.name}-${st().study.id}${st().tex ? "-" + st().tex : ""}${Object.entries(st().set ?? {}).map(([k, v]) => (st().study.free?.[k] ? "" : "-" + v)).join("")}`.replace(/[^\w-]+/g, "-").toLowerCase();
@@ -43,12 +47,15 @@ export function Stage() {
   const fitted = () => Math.min(box().w / z().w, box().h / z().h), k = () => (near() ? Math.max(1, fitted() * 1.8) : fitted());
   // The point you click stays under the pointer.
   const zoom = (e: MouseEvent) => { const b = cv.getBoundingClientRect(), u = (e.clientX - b.left) / b.width, v = (e.clientY - b.top) / b.height; setNear(!near()); if (near()) area.scrollTo(u * cv.offsetWidth + 24 - (e.clientX - area.getBoundingClientRect().left), v * cv.offsetHeight + 24 - (e.clientY - area.getBoundingClientRect().top)); };
-  const snap = () => { const { turn, set, tex, grain } = st(); setPast([...past().slice(-59), { turn, set, tex, grain }]); }, change = (p: Partial<Snap>) => { snap(); tune(p); };
-  const again = () => { const { line: _, stops: __, a: ___, ...rest } = st().set ?? {}; change({ turn: 1 + Math.floor(Math.random() * 99999), set: Object.keys(rest).length ? rest : undefined }); }, undo = () => { const l = past(); tune(l.at(-1)!); setPast(l.slice(0, -1)); };
-  const changed = () => !!st().set || !!st().tex || !!st().turn || st().grain !== 1, reset = () => { change({ set: undefined, tex: undefined, turn: 0, grain: 1 }); };
+  const snap = () => { const { turn, set, tex, grain, picks } = st(); setPast([...past().slice(-59), { turn, set, tex, grain, picks }]); }, change = (p: Partial<Snap>) => { snap(); tune(p); };
+  const again = () => { const { line: _, stops: __, a: ___, ...rest } = st().set ?? {}; change({ turn: 1 + Math.floor(Math.random() * 99999), set: Object.keys(rest).length ? rest : undefined, picks: undefined }); }, undo = () => { const l = past(); tune(l.at(-1)!); setPast(l.slice(0, -1)); };
+  // A print goes back to the card it was opened from.
+  const base = (): Partial<Snap> => { const p = isPrint() ? PRESETS[sourceOf(st().study)].find((p) => p.name === st().from) : undefined; return { set: p?.set, tex: p?.tex, turn: p?.turn ?? 0, grain: 1, picks: undefined }; };
+  const same = (a: Partial<Snap>, b: Partial<Snap>) => JSON.stringify([a.set, a.tex, a.turn, a.grain, a.picks]) === JSON.stringify([b.set, b.tex, b.turn, b.grain, b.picks]), changed = () => !same(st(), base()), reset = () => change(base());
   const with_ = (id: string, v: string, or: string) => { const { [id]: _, ...rest } = st().set ?? {}; if (id === "n") delete rest.stops; const set = v === or ? rest : { ...rest, [id]: v }; return Object.keys(set).length ? set : undefined; };
-  const wears = () => byRank(st().study.wears ?? [], (t) => idOf(st().study.id, t)), some = () => (every() || wears().length <= 8 ? wears() : wears().filter((t, i) => i < 7 || t === st().tex));
+  const wears = () => byRank(st().study.wears ?? [], (t) => idOf(st().study.id, t)), some = () => (every() || wears().length <= 8 ? wears() : wears().filter((t, i) => i < (isPrint() ? 8 : 7) || t === st().tex));
   const Btn = (p: { id: string; icon: IconName; children: string; done?: string; main?: boolean; go: () => void }) => <button class="act" classList={{ main: p.main, all: p.main && !n() }} disabled={did() === p.id + "…"} onClick={p.go}><span classList={{ hide: did() === p.id }}><Icon is={p.icon} />{p.children}</span><span class="done" classList={{ show: did() === p.id }}>{p.done ?? "Saved"}</span></button>;
+  const Made = () => <Show when={st().study.wears}><div class="choice" role="group" aria-label={isPrint() ? "Made of" : "Finish"}><h3>{isPrint() ? "Or made of" : "Finish"} <Show when={wears().length > 8}><button class="more" onClick={() => setEvery(!every())}>{every() ? "Show fewer" : `Show all ${wears().length + (isPrint() ? 0 : 1)}`}</button></Show></h3><div class="chips"><Show when={!isPrint()}><Chip name="As drawn" on={!st().tex} how={{ ...st(), tex: undefined }} go={() => change({ tex: undefined })} /></Show><For each={some()}>{(t) => <Chip name={texture(t)!.name} on={st().tex === t} how={{ ...st(), tex: t }} go={() => change({ tex: t })} />}</For></div></div></Show>;
   return (
     <div class="stage" role="dialog" aria-label={st().study.name}>
       <div class="area" classList={{ near: near() }} ref={area} onClick={(e) => e.target === area && setStage()}>
@@ -67,12 +74,13 @@ export function Stage() {
           <Show when={!st().study.still || st().study.opts || st().study.wears}><div class="redo"><Show when={!st().study.still}><button class="act" onClick={again}><Icon is="again" />{/^gradient/.test(st().study.id) ? "New lines" : "Draw again"}</button></Show><button class="act" disabled={!past().length} onClick={undo}><Icon is="undo" />Undo</button><button class="act" disabled={!changed()} onClick={reset}><Icon is="reset" />Reset</button></div></Show>
           <Show when={isSurvey()}><Pick name="Layout" value={st().layout ?? "strips"} items={LAYOUTS as unknown as [string, string][]} set={(id) => { setLayout(id as "strips"); setStage({ ...st(), layout: id as "strips" }); }} /></Show>
           <Show when={st().study.dark}><Pick row name="Background" value={night() ? "dark" : "light"} items={[["light", "Light"], ["dark", "Dark"]]} set={(v) => setNight(v === "dark")} /></Show>
-          <For each={st().study.opts}>{(q) => { const def = q.or ?? q.items[0][0], at = () => st().set?.[q.id] ?? def; return q.plain ? <Pick row name={q.name} value={at()} items={q.items as [string, string][]} set={(v) => change({ set: with_(q.id, v, def) })} /> : <div class="choice" role="group" aria-label={q.name}><h3>{q.name}</h3><div class="chips"><For each={q.items}>{([v, name]) => <Chip name={name} on={at() === v} how={{ ...st(), set: with_(q.id, v, def) }} go={() => change({ set: with_(q.id, v, def) })} />}</For></div></div>; }}</For>
+          <For each={st().study.opts}>{(q) => { const def = q.or ?? q.items[0][0], at = () => st().set?.[q.id] ?? def; return q.plain ? <Pick row name={q.name} value={at()} items={q.items as [string, string][]} set={(v) => change({ set: with_(q.id, v, def) })} /> : <><div class="choice" role="group" aria-label={q.name}><h3>{q.name}</h3><div class="chips"><For each={q.items as [string, string][]}>{([v, name]) => <Chip name={name} on={at() === v && !(q.id === "screen" && st().tex)} how={{ ...st(), ...(q.id === "screen" ? { tex: undefined } : {}), set: with_(q.id, v, def) }} go={() => change({ set: with_(q.id, v, def), ...(q.id === "screen" ? { tex: undefined } : {}) })} />}</For></div></div>{q.id === "screen" ? <Made /> : undefined}</>; }}</For>
           <Show when={st().study.id === "gradients"}><PickOne go={(line) => { const { turn } = st(); setKept({ ...kept(), gradient: { turn, grain: 1, set: { line } } }); open(studyBy("gradient")!); }} /></Show>
           <Show when={st().study.id === "gradient"}><GradientEditor begin={snap} put={(set) => tune({ set })} file={`${cur()!.name}-gradient`.replace(/[^\w-]+/g, "-").toLowerCase()} /></Show>
-          <Show when={st().study.wears}><div class="choice" role="group" aria-label="Finish"><h3>Finish <Show when={wears().length > 8}><button class="more" onClick={() => setEvery(!every())}>{every() ? "Show fewer" : `Show all ${wears().length + 1}`}</button></Show></h3><div class="chips"><Chip name="As drawn" on={!st().tex} how={{ ...st(), tex: undefined }} go={() => change({ tex: undefined })} /><For each={some()}>{(t) => <Chip name={texture(t)!.name} on={st().tex === t} how={{ ...st(), tex: t }} go={() => change({ tex: t })} />}</For></div></div></Show>
-          <Show when={!isSurvey() && st().tex}><label class="grain"><span>Finish size</span><input type="range" min="0.5" max="2.5" step="0.1" value={st().grain} onChange={(e) => change({ grain: +e.currentTarget.value })} /></label></Show>
-          <Show when={!BLOG && !isSurvey() && !isPrint()}><button class="try" onClick={() => setTrying(!trying())}>{trying() ? "Hide textures" : st().study.wears ? "Try the other textures" : "Try a texture on this"}<span class="busy" classList={{ on: busy() }}>Drawing…</span></button><Show when={trying()}><div class="chips"><For each={TEXTURES.map((t) => t.id).filter((t) => !st().study.wears?.includes(t))}>{(t) => <Chip name={texture(t)!.name} on={st().tex === t} how={{ ...st(), tex: t }} go={() => tune({ tex: st().tex === t ? undefined : t })} />}</For></div></Show></Show>
+          <Show when={!isPrint()}><Made /></Show>
+          <Show when={!isPrint() && st().tex}><label class="grain"><span>Finish size</span><input type="range" min="0.5" max="2.5" step="0.1" value={st().grain} onChange={(e) => change({ grain: +e.currentTarget.value })} /></label></Show>
+          <Show when={isSurvey()}><For each={[...new Set(TEXTURES.map((t) => t.group))]}>{(g) => <div class="choice" role="group" aria-label={g}><h3>{g}</h3><div class="chips"><For each={TEXTURES.filter((t) => t.group === g)}>{(t) => <Chip name={t.name} on={!!st().picks?.includes(t.id)} how={{ study: st().study, turn: 0, picks: [t.id], layout: "patch" }} go={() => flip(t.id)} />}</For></div></div>}</For></Show>
+          <Show when={!BLOG && !isPrint()}><button class="try" onClick={() => setTrying(!trying())}>{trying() ? "Hide textures" : st().study.wears ? "Try the other textures" : "Try a texture on this"}<span class="busy" classList={{ on: busy() }}>Drawing…</span></button><Show when={trying()}><div class="chips"><For each={TEXTURES.map((t) => t.id).filter((t) => !st().study.wears?.includes(t))}>{(t) => <Chip name={texture(t)!.name} on={st().tex === t} how={{ ...st(), tex: t }} go={() => tune({ tex: st().tex === t ? undefined : t })} />}</For></div></Show></Show>
           <Show when={canRank() && !isPrint()}><div class="judge"><RankButton id={idOf(st().study.id, st().tex)} /><Note id={idOf(st().study.id, st().tex)} /></div></Show>
         </div>
         <div class="acts">
@@ -89,23 +97,23 @@ export function Stage() {
     </div>);
 }
 const chips = new Map<string, ImageBitmap>();
-type Snap = { turn: number; set?: Record<string, string>; tex?: string; grain: number };
-type How = { study: Study; set?: Record<string, string>; tex?: string; turn: number };
+type Snap = { picks?: string[]; turn: number; set?: Record<string, string>; tex?: string; grain: number };
+type How = { study: Study; set?: Record<string, string>; tex?: string; turn: number; picks?: string[]; layout?: Layout };
 /** One choice, drawn: this study as it would be with that choice made, so you see what it does before you press it. */
 function Chip(p: { name: string; on: boolean; how: How; go: () => void }) {
   let c!: HTMLCanvasElement; const z = createMemo(() => size(p.how.study, model()!, p.how)), W = 200, H = () => Math.round(W / Math.min(1.6, Math.max(1, z().w / z().h)));
-  const key = createMemo(() => JSON.stringify([idsFor(p.how.study), p.how.study.id, p.how.set, p.how.tex, p.how.turn, night() && p.how.study.dark]));
+  const key = createMemo(() => JSON.stringify([idsFor(p.how.study), p.how.study.id, p.how.set, p.how.tex, p.how.turn, p.how.picks, p.how.layout, night() && p.how.study.dark]));
   createEffect(on(key, (id) => {
     const put = (b: ImageBitmap) => { c.width = W; c.height = H(); const k = Math.max(W / b.width, H() / b.height); c.getContext("2d")!.drawImage(b, z().w / z().h > 1.6 ? 0 : (W - b.width * k) / 2, -(b.height * k - H()) * 0.25, b.width * k, b.height * k); }, had = chips.get(id); let live = true; onCleanup(() => (live = false)); if (had) return put(had);
-    void ask({ study: p.how.study.id, ids: idsFor(p.how.study), turn: p.how.turn, scale: Math.min(0.3, Math.max(W / z().w, H() / z().h) * 1.2), tex: p.how.tex, set: p.how.set, framed: true, night: night() }, true).then((o) => { if (chips.size > 300) chips.clear(); chips.set(id, o.bmp!); if (live) put(o.bmp!); }, () => {});
+    void ask({ study: p.how.study.id, ids: idsFor(p.how.study), turn: p.how.turn, scale: Math.min(0.3, Math.max(W / z().w, H() / z().h) * 1.2), tex: p.how.tex, set: p.how.set, picks: p.how.picks, layout: p.how.layout, framed: true, night: night() }, true).then((o) => { if (chips.size > 300) chips.clear(); chips.set(id, o.bmp!); if (live) put(o.bmp!); }, () => {});
   }));
   return <button class="chip" classList={{ on: p.on }} aria-pressed={p.on} onClick={p.go}><canvas ref={c} width={W} height={H()} /><span>{p.name}</span></button>;
 }
-/** How the first four strips look in a feed before anyone taps: X crops each one to the middle. */
+/** How the strips look in a feed: side by side at full height, in a row that slides. */
 function Feed(p: { n: number; get: () => Promise<Out> }) {
   const [u, setU] = createSignal<string[]>([]); let live = true;
   onMount(() => void p.get().then((o) => { const l = o.blobs.map((b) => URL.createObjectURL(b)); live ? setU(l) : l.forEach(URL.revokeObjectURL); })); onCleanup(() => { live = false; u().forEach(URL.revokeObjectURL); });
-  return <div class="feed"><div class="post"><For each={u().slice(0, 4)}>{(s) => <img src={s} alt="" />}</For></div><p>In a feed, four pictures are cropped to their middles. A tap shows each one whole.{p.n > 4 ? ` This rail has ${p.n}, so post it in parts or as one wide picture.` : ""}</p></div>;
+  return <div class="feed"><div class="post"><For each={u()}>{(s) => <img src={s} alt="" />}</For></div><p>{p.n > 1 ? `X shows ${p.n} tall pictures side by side, whole, in a row that slides.` : "X shows one tall picture whole."}</p></div>;
 }
 function Stare() {
   const [t, setT] = createSignal(20); let c!: HTMLCanvasElement; const m = model()!;

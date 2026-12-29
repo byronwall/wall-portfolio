@@ -1,8 +1,10 @@
 import { apart, type Model, type Swatch } from "../analyze.ts";
-import { clamp, css, hex, inkOn, lch, lerp, mixLab, toRgb, type RGB } from "../color.ts";
+import { clamp, css, hex, inkOn, lch, lerp, mixLab, shade, toLab, toRgb, type RGB } from "../color.ts";
 import { fbm, noise, smooth } from "../kit.ts";
-import { print, SCREENS, toneOf, toneOfPicture, type Screen, type Tone } from "../screen.ts";
-import { cap, chose, lead, nm, STRIP, text, type Opt, type Opts, type Study } from "../study.ts";
+import type { Ctx } from "../paint.ts";
+import { print, readTone, SCREENS, soften, toneOf, toneOfPicture, type Screen, type Spot, type Tone } from "../screen.ts";
+import { rnd } from "../textures.ts";
+import { cap, chose, lead, nm, STRIP, text, type Opt, type Pick5, type Study } from "../study.ts";
 
 // Pictures to post, made from the colors of a picture. Each is a source, a screen and a few inks, through `print` in ../screen.ts.
 
@@ -12,7 +14,7 @@ function keys(m: Model): Swatch[] {
   for (const s of l) if (o.length < 4 && o.every((q) => apart(q.lab, s.lab) > 0.09)) o.push(s);
   return o;
 }
-const keyOf = (m: Model, o: Opts) => { const l = keys(m); return l[(+chose(o, "color", "1") - 1) % l.length]; };
+const keyOf = (m: Model, o: Pick5) => { const l = keys(m); return l[(+chose(o, "color", "1") - 1) % l.length]; };
 const at = (s: Swatch, L: number, C = 1): RGB => toRgb(lch(L, s.C * C, s.H));
 /** An ink dark enough to print with, and a paper light enough to print on. */
 const ink = (s: Swatch) => at(s, Math.min(s.L, 0.5)), paper = (s: Swatch): RGB => toRgb(lch(0.96, Math.min(0.013, s.C), s.H)), black = (s: Swatch): RGB => toRgb(lch(0.17, Math.min(0.03, s.C), s.H));
@@ -30,36 +32,122 @@ function inksFor(m: Model, s: Swatch, how: string): RGB[] {
 const COLOR: Opt = { id: "color", name: "Color", items: [["1", "First"], ["2", "Second"], ["3", "Third"], ["4", "Fourth"]] };
 const SIZE: Opt = { id: "size", name: "Size", plain: true, or: "m", items: [["s", "Fine"], ["m", "Medium"], ["l", "Large"]] };
 const CELL: Record<string, number> = { s: 8, m: 12.5, l: 24 };
-const cellOf = (o: Opts, or = "m") => CELL[chose(o, "size", or)];
+const cellOf = (o: Pick5, or = "m") => CELL[chose(o, "size", or)];
 const named = (m: Model, how: string, s: Swatch) => (how === "own" ? "its own colors" : how === "tones" ? "four tones" : how === "two" ? `${nm(s)} and ${nm(other(m, s))}` : how === "color" ? `black on ${nm(s)}` : `${nm(s)} ink`);
 
+/** How the page is cut. X shows a wide, square or tall picture whole. */
+const FORMAT: Opt = { id: "cut", name: "Format", plain: true, items: [["whole", "Whole"], ["wide", "Wide"], ["square", "Square"], ["tall", "Tall"]] };
+const PAGE: Record<string, [number, number]> = { wide: [1600, 900], square: [1350, 1350], tall: [1200, 1500] };
+const pageOf = (o: Pick5, w: number, h: number) => { const [a, b] = PAGE[chose(o, "cut", "whole")] ?? [w, h]; return { w: a, h: b }; };
+/** The part of the picture a page shows, 0-1, from its middle. */
+const windowOf = (m: Model, w: number, h: number) => { const k = Math.min(m.w / w, m.h / h), u = (w * k) / m.w, v = (h * k) / m.h; return { x: (1 - u) / 2, y: (1 - v) / 2, u, v }; };
+const steps = (l: RGB[], n: number): RGB[] => { const q = l.map((c) => toLab(...c)); return Array.from({ length: n }, (_, i) => { const p = (i / (n - 1)) * (l.length - 1), j = Math.min(l.length - 2, p | 0); return toRgb(mixLab(q[j], q[j + 1], p - j)); }); };
+const TONES = 5;
+
+/** The picture as a few flat shapes with smooth edges, for a material to be laid on. */
+function flats(c: Ctx, m: Model, how: string, inks: RGB[], w: number, h: number) {
+  const z = windowOf(m, w, h), W = Math.round(w), H = Math.round(h), im = c.createImageData(W, H), d = im.data;
+  if (how !== "own") { const T = toneOfPicture(m), l = steps(inks, TONES); for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) { const q = l[Math.round(readTone(T, T.t, z.x + ((x + 0.5) / W) * z.u, z.y + ((y + 0.5) / H) * z.v) * (TONES - 1))]; d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; d[i + 3] = 255; } c.putImageData(im, 0, 0); return; }
+  // Each color as a soft mask; the strongest one wins at each place.
+  const l = lead(m, 9), to = m.pal.map((s) => l.reduce((b, q, i) => (apart(q.lab, s.lab) < apart(l[b].lab, s.lab) ? i : b), 0)), masks = l.map((_, i) => soften(Float32Array.from(m.map, (v) => (to[v] === i ? 1 : 0)), m.w, m.h, 1)), T = { w: m.w, h: m.h };
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) { const u = z.x + ((x + 0.5) / W) * z.u, v = z.y + ((y + 0.5) / H) * z.v; let b = 0, bv = -1; for (let j = 0; j < l.length; j++) { const q = readTone(T, masks[j], u, v); if (q > bv) { bv = q; b = j; } } const q = l[b].rgb; d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; d[i + 3] = 255; }
+  c.putImageData(im, 0, 0);
+}
+const cropped = (T: Tone, z: { x: number; y: number; u: number; v: number }): Tone => { if (z.u > 0.999 && z.v > 0.999) return T; const w = Math.max(1, Math.round(T.w * z.u)), h = Math.max(1, Math.round(T.h * z.v)); return toneOf(w, h, (a, b) => { const x = z.x + a * z.u, y = z.y + b * z.v; return [readTone(T, T.t, x, y), readTone(T, T.hgt, x, y)]; }); };
+
+/** What a print can be made of, best first. The other textures repeat a screen, bring colors of their own, or are too fine to see here. */
+const MADE = "satin ribbed wood leaded cutpaper knit engrave crumple corduroy herringbone mosaic linocut felt wax impasto sunprint pebble marble spray crayon block brushed facet beads stone chevron scales terrazzo aquatint pile tied wiped card linen bloom glaze ikat canvas twill stipple woodblock granulate pencil dabs denim cross led".split(" ");
+/** The ones that keep a picture readable. */
+const SHOWN = "satin linocut cutpaper wood ribbed spray sunprint crumple facet stone felt wax crayon stipple aquatint tied wiped impasto block brushed marble bloom corduroy knit woodblock linen granulate pencil chevron card photocopy".split(" ");
 export const halftone: Study = {
-  id: "halftone", shows: true, still: true, name: "Halftone", w: 1600, h: 1600,
-  says: "Your picture as a print: one screen, and inks taken from its own colors.",
-  dims: (m) => { const k = 1600 / Math.max(m.w, m.h); return { w: Math.max(200, m.w * k), h: Math.max(200, m.h * k) }; },
-  opts: [{ id: "screen", name: "Screen", items: SCREENS }, { id: "inks", name: "Inks", items: INKS }, COLOR, SIZE],
+  id: "halftone", shows: true, still: true, name: "Your picture", w: 1600, h: 1600, wears: SHOWN,
+  says: "Your picture as a print, or made of a material. The inks come from its own colors.",
+  dims: (m, o) => { const k = 1600 / Math.max(m.w, m.h); return pageOf(o, Math.max(200, m.w * k), Math.max(200, m.h * k)); },
+  opts: [{ id: "screen", name: "Printed in", items: SCREENS }, { id: "inks", name: "Inks", items: INKS }, COLOR, SIZE, FORMAT],
+  pal: (m, o) => { const how = chose(o, "inks", "paper"); return how === "own" ? m.pal.map((s) => s.rgb) : steps(inksFor(m, keyOf(m, o), how), TONES); },
   draw(c, m, o) {
-    const z = halftone.dims!(m, o), s = keyOf(m, o), how = chose(o, "inks", "paper"), screen = chose(o, "screen", "dots") as Screen;
-    print(c, 0, 0, o.w, o.h, { tone: toneOfPicture(m), screen, inks: inksFor(m, s, how), cell: cellOf(o), k: o.w / z.w, own: how === "own" ? m : undefined });
+    const z = halftone.dims!(m, o), s = keyOf(m, o), how = chose(o, "inks", "paper"), screen = chose(o, "screen", "dots") as Screen, inks = inksFor(m, s, how);
+    if (o.tex) { flats(c, m, how, inks, o.w, o.h); return `${cap(named(m, how, s))}, made of something else.`; }
+    print(c, 0, 0, o.w, o.h, { tone: cropped(toneOfPicture(m), windowOf(m, z.w, z.h)), screen, inks, cell: cellOf(o), k: o.w / z.w, own: how === "own" ? m : undefined, part: windowOf(m, z.w, z.h) });
     return `${SCREENS.find(([q]) => q === screen)![1]} in ${named(m, how, s)}.`;
   },
 };
 
 /** Cloth lit from one side. The height bends the lines, the slope shades them. */
-function cloth(seed: number): Tone {
-  const w = 480, h = 300, s = seed % 9973, ang = 0.5 + ((seed >>> 4) % 100) / 160, ca = Math.cos(ang), sa = Math.sin(ang), z = new Float32Array(w * h);
+function cloth(seed: number, wide: number): Tone {
+  const h = 320, w = Math.round(h * wide), s = seed % 9973, ang = 0.5 + ((seed >>> 4) % 100) / 160, ca = Math.cos(ang), sa = Math.sin(ang), z = new Float32Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = x / h, v = y / h, a = u * sa + v * ca, b = u * ca - v * sa, q = fbm(b * 0.9 + 3, a * 1.6 + 7, s, 3), r = 1 - Math.abs(2 * noise(a * 3.1 + q * 3.4, b * 0.75 + q * 1.2, s + 40) - 1); z[y * w + x] = 0.62 * r * r + 0.5 * q; }
   const g = (x: number, y: number) => z[clamp(y, 0, h - 1) * w + clamp(x, 0, w - 1)];
   return toneOf(w, h, (u, v) => { const x = (u * w) | 0, y = (v * h) | 0, dx = g(x + 2, y) - g(x - 2, y), dy = g(x, y + 2) - g(x, y - 2); return [clamp(0.46 + (dx * 5.2 + dy * 7.4) + (0.55 - g(x, y)) * 0.5, 0.05, 0.97), g(x, y) * 1.6]; });
 }
-export const folds: Study = {
-  id: "folds", name: "Folds", w: 1600, h: 1000,
-  says: "Cloth that was never in the picture, printed in its colors. Draw again for new folds.",
-  opts: [{ id: "screen", name: "Screen", or: "waves", items: SCREENS }, { id: "inks", name: "Inks", or: "paper", items: INKS.filter(([q]) => q !== "own") }, COLOR, SIZE],
+const fr = (v: number) => v - Math.floor(v);
+type Look = "glow" | "paper" | "one" | "black";
+const LOOKS: [Look, string][] = [["glow", "On dark"], ["paper", "On paper"], ["one", "One color"], ["black", "Color on black"]];
+/** Colors for a shape, from its ground and back to it. The lightest is in the middle; cool colors lead up to it and warm ones lead away. */
+function round(m: Model, s: Swatch, look: string): RGB[] {
+  if (look === "one") return [paper(s), at(s, 0.84, 0.7), at(s, 0.66), ink(s), at(s, 0.66), at(s, 0.84, 0.7), paper(s)];
+  if (look === "black") return [black(s), at(s, 0.34, 0.8), at(s, 0.58), at(s, 0.84), at(s, 0.58), at(s, 0.34, 0.8), black(s)];
+  const g = look === "glow" ? toRgb(lch(0.16, 0.02, s.H)) : paper(s), l = lead(m, 6).filter((q) => Math.abs(q.L - (look === "glow" ? 0.16 : 0.96)) > 0.12), top = [...l].sort((a, b) => b.L - a.L)[0]; if (!top) return [g, s.rgb, g];
+  const rest = l.filter((q) => q !== top).sort((a, b) => a.lab[2] - b.lab[2]), n = Math.ceil(rest.length / 2), up = rest.slice(0, n).sort((a, b) => a.L - b.L), down = rest.slice(n).sort((a, b) => b.L - a.L);
+  return [g, ...up.map((q) => q.rgb), top.rgb, ...down.map((q) => q.rgb), g];
+}
+/** The same colors one way: from the ground to the strongest. */
+function oneWay(m: Model, s: Swatch, look: string): RGB[] {
+  if (look === "one") return [paper(s), ink(s)]; if (look === "black") return [at(s, Math.max(s.L, 0.72)), black(s)];
+  const l = lead(m, 5).sort((a, b) => a.L - b.L).map((q) => q.rgb); return look === "glow" ? [black(s), ...l] : [paper(s), ...l.reverse()];
+}
+/** The colors of flat shapes: the ground first. */
+const setOf = (m: Model, s: Swatch, look: string): RGB[] => look === "one" ? [paper(s), at(s, 0.84, 0.7), at(s, 0.66), ink(s)] : look === "black" ? [black(s), at(s, 0.36, 0.8), at(s, 0.6), at(s, 0.84)] : [look === "glow" ? black(s) : paper(s), ...lead(m, 6).map((q) => q.rgb)];
+const SHAPES: [string, string][] = [["swirl", "Swirl"], ["rings", "Rings"], ["folds", "Folds"], ["liquid", "Liquid"], ["hills", "Hills"], ["tiles", "Tiles"], ["dusk", "Dusk"], ["orbs", "Balls"]];
+
+/** Hills one behind another, each darker toward its foot, under a sun. */
+function hills(l: RGB[], w: number, h: number, seed: number) {
+  const s = seed % 9973, n = Math.min(6, Math.max(4, l.length - 1)), by = l.slice(1).sort((a, b) => toLab(...b)[0] - toLab(...a)[0]), sx = w * (0.28 + 0.44 * rnd(s, 1)), sy = h * 0.27, R = Math.min(w, h) * 0.17, hot = [...by].sort((a, b) => Math.hypot(...toLab(...b).slice(1)) - Math.hypot(...toLab(...a).slice(1)))[0];
+  const ridge = Array.from({ length: n }, (_, i) => Float32Array.from({ length: Math.ceil(w) + 4 }, (_, x) => h * (0.36 + (i / n) * 0.56) - h * 0.2 * (fbm(((x - 2) / h) * (1.1 + i * 0.25) + i * 9, i * 3.7, s + i, 3) - 0.35)));
+  const col = Array.from({ length: n }, (_, i) => by[Math.round((i / Math.max(1, n - 1)) * (by.length - 1))]), low = col.map((c, i) => (i < n - 1 && col[i + 1] !== c ? col[i + 1] : shade(c, -0.16))), sky = l[0], haze = toRgb(mixLab(toLab(...sky), toLab(...col[0]), 0.7)), glow = shade(hot, 0.12);
+  return (X: number, Y: number, q: Spot) => { const x = clamp(Math.round(X) + 2, 0, w + 3) | 0; for (let i = n - 1; i >= 0; i--) { const e = Y - ridge[i][x]; if (e > 0) { q.a = col[i]; q.b = low[i]; q.t = clamp(e / (h * 0.24)) ** 1.3; return; } } const r = Math.hypot(X - sx, Y - sy); if (r < R) { q.a = glow; q.b = hot; q.t = clamp((Y - sy + R) / (2 * R)); return; } q.a = sky; q.b = haze; q.t = clamp(Y / (h * 0.6)) ** 1.6 * 0.9; };
+}
+/** A page of quarter circles, discs, leaves and bars, each shaded from one side. */
+function tiles(l: RGB[], w: number, h: number, seed: number) {
+  const s = seed % 9973, cols = w > h * 1.3 ? 6 : 4, S = w / cols, n = l.length, dark = l.map((c) => shade(c, toLab(...c)[0] > 0.45 ? -0.2 : 0.16));
+  const cell = (i: number, j: number) => { const a = (rnd(i, j, s) * n) | 0; let b = (rnd(i, j, s + 1) * (n - 1)) | 0; if (b >= a) b++; return { a, b: b % n, kind: (rnd(i, j, s + 2) * 6) | 0, turn: (rnd(i, j, s + 3) * 4) | 0 }; }, memo = new Map<number, ReturnType<typeof cell>>();
+  return (X: number, Y: number, q: Spot) => {
+    const i = Math.floor(X / S), j = Math.floor(Y / S), id = i * 512 + j; let c = memo.get(id); if (!c) memo.set(id, (c = cell(i, j))); let u = X / S - i, v = Y / S - j; for (let k = 0; k < c.turn; k++) [u, v] = [v, 1 - u];
+    const in_ = c.kind === 0 ? Math.hypot(u, v) < 1 : c.kind === 1 ? Math.hypot(u - 0.5, v - 0.5) < 0.42 : c.kind === 2 ? Math.hypot(u, v) < 1 && Math.hypot(1 - u, 1 - v) < 1 : c.kind === 3 ? Math.hypot(u - 0.5, v) < 0.5 || Math.hypot(u - 0.5, v - 1) < 0.5 : c.kind === 4 ? fr(u * 2.5) < 0.5 : Math.hypot(u, v) < 1 && fr(Math.hypot(u, v) * 2.5) < 0.6;
+    const k = in_ ? c.b : c.a; q.a = l[k]; q.b = dark[k]; q.t = clamp(in_ ? u * 0.55 + v * 0.45 : 0.25 * v);
+  };
+}
+/** Balls with light on one side, some in front of others. */
+function orbs(l: RGB[], w: number, h: number, seed: number) {
+  const s = seed % 9973, D = Math.min(w, h), n = 9, b = Array.from({ length: n }, (_, i) => ({ x: w * (0.08 + 0.84 * rnd(i, 1, s)), y: h * (0.08 + 0.84 * rnd(i, 2, s)), r: D * (0.3 - 0.022 * i) * (0.75 + 0.5 * rnd(i, 3, s)), c: 1 + (i % (l.length - 1)) })), hi = l.map((c) => shade(c, 0.13)), lo = l.map((c, i) => (i ? toRgb(mixLab(toLab(...c), toLab(...l[0]), 0.86)) : c));
+  return (X: number, Y: number, q: Spot) => { for (let i = n - 1; i >= 0; i--) { const o = b[i], u = (X - o.x) / o.r, v = (Y - o.y) / o.r; if (u * u + v * v < 1) { q.a = hi[o.c]; q.b = lo[o.c]; q.t = clamp(Math.hypot(u + 0.45, v + 0.5) / 1.5) ** 1.5; return; } } q.a = q.b = l[0]; q.t = 0; };
+}
+/** Shapes in one flat color each. A material brings its own shading. */
+const plain = (f: (X: number, Y: number, q: Spot) => void) => (X: number, Y: number, q: Spot) => { f(X, Y, q); q.t = 0; };
+/** Sources that are one number at each place. */
+function field(shape: string, wide: number, seed: number): Tone {
+  if (shape === "folds") return cloth(seed, wide);
+  const s = seed % 9973, ph = ((seed >>> 3) % 628) / 100, h = 420, flip = seed & 16 ? 1 : -1;
+  return toneOf(Math.round(h * wide), h, (a, v) => {
+    const u = (a - 0.5) * wide; let t: number;
+    if (shape === "swirl") { const y = v * 5.2 + ph * 0.25 - 0.6, x = flip * 0.27 * Math.sin(y) * Math.min(1.5, wide), k = Math.hypot(1, 0.27 * 5.2 * Math.cos(y) * 0.62); t = 0.5 + (u - x) / (0.86 + 0.16 * Math.sin(v * 3 + ph)) / k; }
+    else if (shape === "rings") { const r = Math.hypot(u - flip * wide * 0.62, v - 1.12) + 0.05 * (fbm(u * 1.2 + 4, v * 1.2, s, 2) - 0.5); t = fr(r * 6.5 + ph); }
+    else if (shape === "liquid") { const p = fbm(u * 1.3 + 5, v * 1.3 + 5, s, 3), q = fbm(u * 1.3 + 9, v * 1.3 + 2, s + 7, 3); t = fr(fbm(u * 1.1 + 2.6 * p, v * 1.1 + 2.6 * q, s + 3, 3) * 2.6 + ph * 0.16); }
+    else t = clamp(1.04 - v * 0.98 - 0.42 * (fbm(u * 1.4 + 3, v * 0.6, s, 2) - 0.5) - 0.16 * Math.cos(u * 2.4 + ph)); // dusk
+    return [clamp(t), t];
+  });
+}
+export const shapes: Study = {
+  id: "shapes", name: "Shapes", w: 1600, h: 1200, wears: MADE,
+  says: "Drawn from the colors alone, with nothing of the picture in it. Draw again for another.",
+  dims: (_, o) => pageOf(o, 1600, 1200),
+  opts: [{ id: "shape", name: "Shape", items: SHAPES }, { id: "screen", name: "Printed in", or: "grain", items: [["smooth", "Smooth"], ...SCREENS] }, { id: "inks", name: "Inks", items: LOOKS }, COLOR, SIZE, FORMAT],
+  pal: (m, o) => { const s = keyOf(m, o), look = chose(o, "inks", "glow"), shape = chose(o, "shape", "swirl"); if (shape === "hills" || shape === "tiles") return setOf(m, s, look); return steps(shape === "folds" || shape === "dusk" ? oneWay(m, s, look) : round(m, s, look), 14); },
   draw(c, m, o) {
-    const s = keyOf(m, o), how = chose(o, "inks", "paper"), k = o.w / 1600, screen = chose(o, "screen", "waves") as Screen;
-    print(c, 0, 0, o.w, o.h, { tone: cloth(o.seed), screen, inks: inksFor(m, s, how), cell: cellOf(o) * (screen === "waves" ? 0.8 : 1), k });
-    return `Folds in ${named(m, how, s)}.`;
+    const z = shapes.dims!(m, o), s = keyOf(m, o), look = chose(o, "inks", "glow"), shape = chose(o, "shape", "swirl"), screen = o.tex ? "smooth" : (chose(o, "screen", "grain") as Screen), k = o.w / z.w, cell = cellOf(o) * (screen === "waves" ? 0.8 : 1), flat = shape === "hills" ? hills : shape === "tiles" ? tiles : shape === "orbs" ? orbs : undefined, l = setOf(m, s, look);
+    if (flat) print(c, 0, 0, o.w, o.h, { tone: toneOf(2, 2, () => [0, 0]), screen, inks: [l[0], l[0]], cell, k, paint: o.tex && shape !== "orbs" ? plain(flat(l, z.w, z.h, o.seed)) : flat(l, z.w, z.h, o.seed) });
+    else print(c, 0, 0, o.w, o.h, { tone: field(shape, z.w / z.h, o.seed), screen, inks: shape === "folds" || shape === "dusk" ? oneWay(m, s, look) : round(m, s, look), cell, k });
+    return `${SHAPES.find(([q]) => q === shape)![1]} in ${look === "one" || look === "black" ? nm(s) : "the picture's colors"}.`;
   },
 };
 
