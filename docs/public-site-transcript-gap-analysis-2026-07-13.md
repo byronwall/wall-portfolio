@@ -120,7 +120,7 @@ Project pages should explain what the project is, why it exists, whether it is a
 - Stop deriving project lifecycle state from `publishedAt`.
 - Define a minimum flagship-project narrative: Overview, Why it exists, Evolution or Milestones, What changed, Lessons, What I would do differently, Next, and Updates.
 - Keep narrative sections in MDX initially. Only milestones that must be reused or sorted need structured data.
-- Enrich 3–5 projects first: Video to Context, TSX Data Flow, Srcly, Code Annotations, and one visually strong consumer/product project.
+- Enrich 3–5 projects first: Video to Context, TSX Data Flow, srcly, Code Annotations, and one visually strong consumer/product project.
 - Use related posts as much of the timeline. Hand-author only the milestone events that are not represented by posts.
 
 ### 3. There are no publication or visibility controls
@@ -228,7 +228,7 @@ The site may include opinionated “how this was made” material: final skill t
 - There is no `/reference` route or nav item.
 - There is no annotated-skill renderer or general audio/transcript annotation system.
 - `product-first-plan-review.mdx` is a promising skill-oriented post, and interactive MDX support proves specialized content is technically feasible.
-- Code Annotations, Markdown Helpers, Srcly, TSX Data Flow, and Video to Context are present as project pages, but they are not presented as a coherent reference collection.
+- Code Annotations, Markdown Helpers, srcly, TSX Data Flow, and Video to Context are present as project pages, but they are not presented as a coherent reference collection.
 
 #### What needs to be implemented
 
@@ -245,7 +245,7 @@ The transcript names a family of tools that should be public, explained, and imp
 | --- | --- | --- | --- |
 | Video to Context | Strong | Multiple substantial posts | Tie posts back to project; publish workflow/reference overview |
 | TSX Data Flow | Present | Migration and progress posts | Project linkage, real-project case studies, explicit lessons/roadmap |
-| Srcly/code quality | Present | Little or no dedicated narrative | Overview and real hotspot/refactor case study |
+| srcly/code quality | Present | Little or no dedicated narrative | Overview and real hotspot/refactor case study |
 | Code Annotations | Present | No dedicated post | Practical workflow post, marketplace/install link, evolution |
 | Markdown Helpers | Present | No dedicated post | Overview/use-case post and marketplace/install link |
 | JSON/log viewer | Not clearly identifiable as its own project | Not clearly covered | Decide product identity; add page and a practical example |

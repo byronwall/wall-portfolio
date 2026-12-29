@@ -143,7 +143,7 @@ export const PROJECT_SKILLS: Array<{ project: string; skill: string; summary: st
   {
     project: "srcly",
     skill: "srcly-code-quality",
-    summary: "Reads Srcly's headless reports to find code-quality hotspots and rank safe refactors.",
+    summary: "Reads srcly's headless reports to find code-quality hotspots and rank safe refactors.",
   },
   {
     project: "boxtown",

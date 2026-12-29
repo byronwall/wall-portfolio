@@ -1,18 +1,18 @@
 ---
-title: Showing the lines behind Srcly's metrics
+title: Showing the lines behind srcly's metrics
 publishedAt: 2026-10-15
-summary: "Srcly's code viewer now marks every line that contributes to a metric. The first thing the overlay did was expose a nesting bug that had been inflating hotspot scores for every long else-if chain."
+summary: "srcly's code viewer now marks every line that contributes to a metric. The first thing the overlay did was expose a nesting bug that had been inflating hotspot scores for every long else-if chain."
 image: "/images/posts/showing-the-lines-behind-srclys-metrics/03-nesting-overlay.jpeg"
 project: srcly
 type: debugging
 ---
 
-Srcly ranks files and functions by metrics: complexity, nesting, parameter count, `any` usage, TODOs and a dozen TSX-specific counts. A hotspot list is only useful if you believe the numbers. Until now, a number was all you got. `Explorer.tsx` has nesting 9. Which nine levels? You had to read the function and count braces yourself.
+srcly ranks files and functions by metrics: complexity, nesting, parameter count, `any` usage, TODOs and a dozen TSX-specific counts. A hotspot list is only useful if you believe the numbers. Until now, a number was all you got. `Explorer.tsx` has nesting 9. Which nine levels? You had to read the function and count braces yourself.
 
 The change is simple to describe. In the code viewer, click a metric and every line behind its count gets marked in the code, with a short note on why: `if`, `&&`, `depth 5`, `3 params`, `×3`.
 
 <figure className="not-prose my-6">
-  <img src="/images/posts/showing-the-lines-behind-srclys-metrics/01-complexity-overlay.jpeg" alt="Srcly code viewer with complexity selected: each branch line in onTreeKeyDown is marked with a note naming the construct that added to the count" className="w-full h-auto rounded-lg border border-neutral-200 dark:border-neutral-800" loading="lazy" />
+  <img src="/images/posts/showing-the-lines-behind-srclys-metrics/01-complexity-overlay.jpeg" alt="srcly code viewer with complexity selected: each branch line in onTreeKeyDown is marked with a note naming the construct that added to the count" className="w-full h-auto rounded-lg border border-neutral-200 dark:border-neutral-800" loading="lazy" />
   <figcaption>Complexity in <code>onTreeKeyDown</code>. Each marked line names what it added, and the ruler on the right shows every hit in the file.</figcaption>
 </figure>
 
@@ -39,7 +39,7 @@ The fix: an `if_statement` whose parent is an `else_clause` doesn't add a level.
 
 `onTreeKeyDown` went from nesting **9 to 4**, with complexity still 19. Every file with a long `else if` chain moves down the hotspot list, which is the point. The number had been ranking a writing style, not actual nesting.
 
-That bug had been there through every treemap and hotspot list Srcly has ever drawn. It went unnoticed because a 9 looks like a plausible number. It took seeing the lines to make it look wrong.
+That bug had been there through every treemap and hotspot list srcly has ever drawn. It went unnoticed because a 9 looks like a plausible number. It took seeing the lines to make it look wrong.
 
 ## Not showing measurements that don't exist
 
@@ -52,7 +52,7 @@ The metrics panel had a quieter version of the same problem. Opening a Python fu
 
 *`_get_scope_name` before and after: 22 rows of mostly irrelevant zeros, then 9 rows that apply, with scope next to file.*
 
-A zero for `useEffect` on a Python function isn't a measurement. It's noise that reads like a measurement. And it turned out to be broader than wrong-language rows. Most TS/TSX metrics are recorded only per file, never per function: all of them were 0 across 3,975 scope nodes on Srcly. So a function showing `any Usage 0` was claiming something Srcly never measured.
+A zero for `useEffect` on a Python function isn't a measurement. It's noise that reads like a measurement. And it turned out to be broader than wrong-language rows. Most TS/TSX metrics are recorded only per file, never per function: all of them were 0 across 3,975 scope nodes on srcly. So a function showing `any Usage 0` was claiming something srcly never measured.
 
 Each metric now declares its scope and the languages it applies to. The table has one row per metric, with scope and file columns. A file-only metric shows "—" for the scope, with a footnote. A real 0 still shows when the metric applies, because that zero is information.
 
@@ -67,6 +67,6 @@ The rest of the code viewer got rebuilt to make room for the overlay. The rail h
 
 *A polish pass worked through a 33-row defect list. Here the ruler had drifted below the lines it marks.*
 
-The next step is the same treatment for the metrics themselves. Srcly should separate a real zero from "not measured" everywhere, not just in this table, and show which lines produced a file's number, not just a function's. That work is under way.
+The next step is the same treatment for the metrics themselves. srcly should separate a real zero from "not measured" everywhere, not just in this table, and show which lines produced a file's number, not just a function's. That work is under way.
 
 Source: [byronwall/srcly](https://github.com/byronwall/srcly). Try it with `uvx srcly`.

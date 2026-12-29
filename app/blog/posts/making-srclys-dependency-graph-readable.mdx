@@ -1,17 +1,17 @@
 ---
-title: Making Srcly's dependency graph readable
+title: Making srcly's dependency graph readable
 publishedAt: 2026-10-15
-summary: "Six rounds of before-and-after screenshots that took Srcly's dependency graph from an unreadable layered hairball to boxes that carry the information, grouped neighbors, and hubs that stop flooding the screen."
+summary: "Six rounds of before-and-after screenshots that took srcly's dependency graph from an unreadable layered hairball to boxes that carry the information, grouped neighbors, and hubs that stop flooding the screen."
 image: "/images/posts/making-srclys-dependency-graph-readable/10-hubs-after.png"
 project: srcly
 type: feature
 ---
 
-Srcly has had a dependency view for a while. It was not useful. You pointed it at a folder and got a layered graph of every file, shrunk to fit the screen.
+srcly has had a dependency view for a while. It was not useful. You pointed it at a folder and got a layered graph of every file, shrunk to fit the screen.
 
 <figure className="not-prose my-6">
-  <img src="/images/posts/making-srclys-dependency-graph-readable/01-legacy-view.png" alt="Old Srcly dependency view: a long, thin layered graph of tiny unreadable boxes and hundreds of overlapping edges" className="w-full h-auto rounded-lg border border-neutral-200 dark:border-neutral-800" loading="lazy" />
-  <figcaption>The legacy view on Srcly's own client. Every file is there, and none of them can be read.</figcaption>
+  <img src="/images/posts/making-srclys-dependency-graph-readable/01-legacy-view.png" alt="Old srcly dependency view: a long, thin layered graph of tiny unreadable boxes and hundreds of overlapping edges" className="w-full h-auto rounded-lg border border-neutral-200 dark:border-neutral-800" loading="lazy" />
+  <figcaption>The legacy view on srcly's own client. Every file is there, and none of them can be read.</figcaption>
 </figure>
 
 The question I actually have when I open a dependency graph is narrower: for this folder or file, what uses it, what does it use, and how big and how messy are those things? Over two days that question turned into about ten PRs. Each one shipped with before-and-after screenshots on the same repo, and those screenshots were how I judged the work. This post walks through them in order.
@@ -21,7 +21,7 @@ The question I actually have when I open a dependency graph is narrower: for thi
 The rebuild starts from a focus. The view opens on the folder tree. Clicking a node makes it the focus, with importers on the left, the focus in the middle, and imports on the right. When a side has too many neighbors, they roll up into folders.
 
 <figure className="not-prose my-6">
-  <img src="/images/posts/making-srclys-dependency-graph-readable/02-folder-overview.png" alt="Srcly folder overview: a handful of folder boxes connected by weighted aggregate edges" className="w-full h-auto rounded-lg border border-neutral-200 dark:border-neutral-800" loading="lazy" />
+  <img src="/images/posts/making-srclys-dependency-graph-readable/02-folder-overview.png" alt="srcly folder overview: a handful of folder boxes connected by weighted aggregate edges" className="w-full h-auto rounded-lg border border-neutral-200 dark:border-neutral-800" loading="lazy" />
   <figcaption>The folder overview. File-level imports collapse into weighted edges between folders.</figcaption>
 </figure>
 
@@ -105,7 +105,7 @@ Coloring the treemap by LOC turned almost every tile red. LOC had no scale of it
 
 ## Where it stands
 
-Every round kept two guardrails: no edge through a box, and no slower first open or drill (about 100ms and 9ms on Srcly). Crossing counts are locked into `layout.test.ts` as baselines, so later changes can't quietly bring the mess back.
+Every round kept two guardrails: no edge through a box, and no slower first open or drill (about 100ms and 9ms on srcly). Crossing counts are locked into `layout.test.ts` as baselines, so later changes can't quietly bring the mess back.
 
 Some things are still open. Many faint dashed edges sharing a trunk can read as a hatched band. I'm also not convinced the dashed context edges help at all. Expanding a neighbor in place, without refocusing, is still just an idea, and I suspect it wouldn't look good.
 

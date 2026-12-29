@@ -31,7 +31,7 @@ The status chip is rendered from `status` front matter (`app/projects/[slug]/pag
 | TSX Data Flow | Active | 9 linked posts, latest Aug 15 | High |
 | Comic Book Creator | Active | Post "Keeping the original when cropping…" Sep 24 | High |
 | Video to Context | In use | Page calls it "an ongoing voice memo workflow"; `v2ctx@1.0.0` on npm (Jul 2) | High |
-| Srcly | Published | `srcly 0.1.32` on PyPI; README runs `uvx srcly` | High |
+| srcly | Published | `srcly 0.1.32` on PyPI; README runs `uvx srcly` | High |
 | Data Viz Copilot Usage (llmly) | Published | `llmly 0.1.3` on PyPI; post "Packaging llmly for PyPI" | High |
 | SolidStart Park UI Starter | Active | Post Jul 15 about derived projects feeding back; GitHub Pages demo | Medium |
 | Logo Dodo | Live | `demo: logododo.com` (not reachable from my sandbox, please confirm it is up) | Medium |
@@ -85,7 +85,7 @@ Five pages end in seven headings (Overview, Why it exists, Evolution and milesto
   - Jul 4: Prompt caching with `prompt_cache_key` to make repeated transcript calls cheap and visible.
 - **Questions:** Has it changed since early July? What would you do differently? What's next?
 
-### 2c. Srcly, Code Annotations, Logo Dodo (questions only)
+### 2c. srcly, Code Annotations, Logo Dodo (questions only)
 
 No linked posts exist for these, so the history has to come from you. For each, answer whichever of these you want on the page (a sentence or two each is plenty):
 
@@ -96,7 +96,7 @@ No linked posts exist for these, so the history has to come from you. For each, 
 5. What's next, or is it done?
 
 Extra per project:
-- **Srcly:** Its README links back to this page for "project background", so this is the page people land on from PyPI. Worth prioritizing.
+- **srcly:** Its README links back to this page for "project background", so this is the page people land on from PyPI. Worth prioritizing.
 - **Code Annotations:** Is it published to the Marketplace, or install-from-source only? The hero image is just the extension icon; **Evidence needed:** a screenshot of the sidebar or code lens in use.
 - **Logo Dodo:** No Source link on the page (the `logododo` repo isn't publicly readable). Intentional?
 
