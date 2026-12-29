@@ -68,11 +68,6 @@ export const metadata: Metadata = {
   },
 };
 
-const gaId = "G-GQQ3NPGZYD";
-// A crawler opens each page once with an iPhone-sized screen but no iPhone user agent.
-// Tag it with the user property visitor_type=crawler, so Analytics reports can filter it out.
-const gaScript = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());if(screen.width===375&&screen.height===812&&!/iPhone/.test(navigator.userAgent))gtag("set","user_properties",{visitor_type:"crawler"});gtag("config","${gaId}");`;
-
 const cx = (...classes) => classes.filter(Boolean).join(" ");
 
 // Runs before paint so the saved theme (or the OS setting) applies without a flash.
@@ -103,17 +98,7 @@ export default function RootLayout({
           </div>
           <Footer />
           {process.env.NODE_ENV === "development" ? <DevFeedbackOverlay /> : null}
-          {process.env.NODE_ENV === "production" ? (
-            <>
-              <Script
-                src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
-                strategy="afterInteractive"
-              />
-              <Script id="ga4" strategy="afterInteractive">
-                {gaScript}
-              </Script>
-            </>
-          ) : null}
+          <Script src="/ga.js" strategy="afterInteractive" />
         </div>
       </body>
     </html>
