@@ -1,9 +1,10 @@
 import { gradOf, packLine, packStops } from "./grad.ts";
 import { batch, createEffect, createMemo, createSignal, on } from "solid-js";
-import { analyze, fit, type Model } from "./analyze.ts";
+import { analyze, fit, MAX, modelOf, type Model } from "./analyze.ts";
+import { fromHex } from "./color.ts";
 import { dropWall, know, ask as send } from "./pool.ts";
 import { decode, encode, readSet } from "./share.ts";
-import { STUDIES, studyBy } from "./studies/index.ts";
+import { PRINTS, STUDIES, studyBy } from "./studies/index.ts";
 import { LAYOUTS } from "./studies/survey.ts";
 import { texture } from "./textures.ts";
 import type { Layout } from "./studies/survey.ts";
@@ -41,7 +42,7 @@ export const [shut, setShut] = createSignal(innerWidth < 1500);
 export const [big, setBig] = createSignal<"S" | "M" | "L">("S");
 /** Shows and saves a study as an art page: with the picture, its colors and their codes. */
 export const [page, setPage] = createSignal(false);
-export const [view, setView] = createSignal<"studies" | "themes" | "textures" | "ranking">("studies");
+export const [view, setView] = createSignal<"studies" | "prints" | "themes" | "textures" | "ranking">("studies");
 export const [note, setNote] = createSignal("");
 type Tune = { turn: number; tex?: string; grain: number; set?: Record<string, string> };
 export const [stage, setStage] = createSignal<{ study: Study; picks?: string[]; layout?: Layout } & Tune>();
@@ -75,6 +76,13 @@ export async function add(list: Iterable<File>) {
   if (ok.length) { count("color_study_add"); setChosen(); setItems([...ok, ...items()]); await choose(ok[0]); }
   if (bad.length) say(`Can't read ${bad.join(", ")}. Use a JPEG, PNG, WebP or GIF.`);
 }
+/** Starts from color codes in some text, with or without the #. Says whether there were enough. */
+export async function addColors(s: string) {
+  const l = [...new Set([...s.matchAll(/(?:#|\b)([0-9a-f]{6}|(?<=#)[0-9a-f]{3})\b/gi)].map(([, c]) => "#" + (c.length === 3 ? [...c].map((x) => x + x).join("") : c).toLowerCase()))].slice(0, MAX);
+  if (l.length < 2) return false;
+  const m = modelOf(l.map(fromHex)), it: Item = { id: next++, name: "Your colors", src: asUrl(m), own: true, model: m };
+  count("color_study_colors"); setChosen(); setItems([it, ...items()]); await choose(it); return true;
+}
 export function drop(it: Item) { const l = items().filter((i) => i !== it); setItems(l); if (cur() === it) void choose(l[0]); }
 
 /** What an agent, or you, said about each picture. The samples come with one. */
@@ -86,25 +94,26 @@ export const ask = async (a: Parameters<typeof send>[0], wall?: boolean) => { if
 export const model = () => cur()?.model;
 export const idsFor = (s: Study) => (s.many ? group() : cur() ? [cur()!.id] : []);
 const HOME = "/tools/color-studies";
-export const open = (study: Study, t?: string, turn = 0) => setStage({ study, turn, grain: 1, ...(kept()[study.id] as Tune | undefined ?? {}), ...(t ? { tex: t } : {}), ...(study.id === "survey" ? { picks: picks().length ? picks() : undefined, layout: layout() } : {}) });
+const isPrint = (s: Study) => PRINTS.includes(s);
+export const open = (study: Study, t?: string, turn = 0, set?: Record<string, string>) => setStage({ study, turn, grain: 1, ...(kept()[study.id] as Tune | undefined ?? {}), ...(isPrint(study) ? { set } : {}), ...(t ? { tex: t } : {}), ...(study.id === "survey" ? { picks: picks().length ? picks() : undefined, layout: layout() } : {}) });
 export const link = createMemo(() => { const m = model(), s = stage(); if (!m) return ""; const p = new URLSearchParams({ c: encode(m) }); if (cur()!.of) p.set("p", cur()!.of!); // so the credit travels with it
   if (s) { p.set("s", s.study.id); if (s.turn) p.set("r", String(s.turn)); if (s.tex) p.set("t", s.tex); if (s.picks) p.set("x", s.picks.join(".")); if (s.layout) p.set("l", s.layout); // A link holds no picture, so a gradient carries the stops it found.
   const set = s.study.id === "gradient" ? (() => { const g = gradOf(m, s.set, m.seed + s.turn * 7919); return { ...s.set, line: packLine(g.line), stops: packStops(g.stops), a: String(g.angle), ph: String(Math.round(g.phase * 100)) }; })() : s.set; if (set) p.set("k", Object.entries(set).map((e) => e.join(".")).join("_")); const b = brief(); if (s.study.theme && b) p.set("b", packBrief(b)); } return `${location.origin}${BLOG ? HOME : "/s"}?${p}`; });
 export const canLink = /^https?:/.test(location.protocol) && !document.documentElement.hasAttribute("data-artifact") && self === top;
 export { STUDIES };
 /** Opens the study a link or an address names, with its settings, or closes the one that is open. */
-const enter = (q: URLSearchParams) => { const s = studyBy(q.get("s")), x = q.get("x")?.split(".").filter((t) => texture(t)).slice(0, 5), l = LAYOUTS.find(([l]) => l === q.get("l")); if (x?.length) setPicks(x); if (l) setLayout(l[0]); if (!s) return setStage(); batch(() => { open(s, texture(q.get("t") ?? "") ? q.get("t")! : undefined, +(q.get("r") ?? 0) || 0); const set = readSet(s, q.get("k")); if (Object.keys(set).length) tune({ set }); }); };
+const enter = (q: URLSearchParams) => { const s = studyBy(q.get("s")), x = q.get("x")?.split(".").filter((t) => texture(t)).slice(0, 5), l = LAYOUTS.find(([l]) => l === q.get("l")); if (x?.length) setPicks(x); if (l) setLayout(l[0]); setView(s ? (isPrint(s) ? "prints" : view() === "prints" ? "studies" : view()) : q.get("v") === "prints" ? "prints" : view() === "prints" ? "studies" : view()); if (!s) return setStage(); batch(() => { open(s, texture(q.get("t") ?? "") ? q.get("t")! : undefined, +(q.get("r") ?? 0) || 0); const set = readSet(s, q.get("k")); if (Object.keys(set).length) tune({ set }); }); };
 // The address follows the sample, the study and the view, so a refresh changes nothing. A picture of your own never goes in it.
 const [ready, setReady] = createSignal(false); let leaving = false;
 function sync() {
   const s = stage(), it = cur()!, p = new URLSearchParams(), had = new URLSearchParams(location.search).has("s");
   if (it.model && it.model === shared) { p.set("c", q.get("c")!); if (it.of) p.set("p", it.of); } else if (!it.own && it !== samples[0]) p.set("p", it.name);
   if (s) { p.set("s", s.study.id); if (s.turn) p.set("r", String(s.turn)); if (s.tex) p.set("t", s.tex); if (s.picks) p.set("x", s.picks.join(".")); if (s.layout) p.set("l", s.layout); const set = Object.entries(s.set ?? {}); if (set.length) p.set("k", set.map((e) => e.join(".")).join("_")); }
-  if (big() !== "S") p.set("z", big()); if (asked() !== undefined) p.set("d", asked() ? "1" : "0"); if (page()) p.set("f", "1");
+  if (view() === "prints" && !s) p.set("v", "prints"); if (big() !== "S") p.set("z", big()); if (asked() !== undefined) p.set("d", asked() ? "1" : "0"); if (page()) p.set("f", "1");
   const to = location.pathname + (p.size ? `?${p}` : "") + location.hash;
   // Opening a study adds a step, so Back closes it. Closing one takes that step back.
   if (!s && had && history.state?.over) { leaving = true; history.back(); } else if (s && !had) history.pushState({ over: true }, "", to); else if (to !== location.pathname + location.search + location.hash) history.replaceState(history.state, "", to);
 }
-export const track = () => { if (!/^https?:/.test(location.protocol) || self !== top) return; createEffect(on([ready, cur, stage, big, asked, page], () => { if (ready() && cur()) sync(); })); addEventListener("popstate", () => { if (!leaving) enter(new URLSearchParams(location.search)); leaving = false; sync(); }); };
+export const track = () => { if (!/^https?:/.test(location.protocol) || self !== top) return; createEffect(on([ready, cur, stage, view, big, asked, page], () => { if (ready() && cur()) sync(); })); addEventListener("popstate", () => { if (!leaving) enter(new URLSearchParams(location.search)); leaving = false; sync(); }); };
 { const z = q.get("z"), d = q.get("d"); if (z === "M" || z === "L") setBig(z); if (q.get("f") === "1") setPage(true); if (d) setAsked(d === "1"); }
 void choose((!shared && samples.find((s) => s.name === q.get("p"))) || items()[0]).then(() => { const b = unpackBrief(q.get("b")); if (shared && b) setBrief(b); batch(() => { enter(q); setReady(true); }); });

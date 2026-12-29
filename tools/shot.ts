@@ -4,9 +4,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import type { Canvas } from "@napi-rs/canvas";
 import { load } from "./node.ts";
-import { STUDIES } from "../src/studies/index.ts";
+import { PRINTS, STUDIES as shown } from "../src/studies/index.ts";
 import { render } from "../src/share.ts";
 
+const STUDIES = [...shown, ...PRINTS];
 const [imgs, which, sc = "0.4", child] = process.argv.slice(2);
 mkdirSync("tmp", { recursive: true });
 const names = imgs.split(","), ids = which === "all" ? STUDIES.map((s) => s.id) : which.split(",");

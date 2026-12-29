@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { lch, css, toRgb, type Lab } from "./color.ts";
 import { frameSize, size, stripsOf } from "./share.ts";
-import { studyBy } from "./studies/index.ts";
+import { PRINTS, studyBy } from "./studies/index.ts";
 import { LAYOUTS } from "./studies/survey.ts";
 import type { Study } from "./study.ts";
 import { reversed, targets } from "./studies/eye.ts";
@@ -20,7 +20,7 @@ import { zip } from "./zip.ts";
 
 export function Stage() {
   const [out, setOut] = createSignal<Out>(), [busy, setBusy] = createSignal(false), [err, setErr] = createSignal(""), [did, setDid] = createSignal(""), [guess, setGuess] = createSignal<Lab[]>(), [play, setPlay] = createSignal(false), [feed, setFeed] = createSignal(false), [trying, setTrying] = createSignal(false), [box, setBox] = createSignal({ w: 800, h: 700 }), [mark, setMark] = createSignal(true), [near, setNear] = createSignal(false), [past, setPast] = createSignal<Snap[]>([]), [every, setEvery] = createSignal(false);
-  const isSurvey = () => st().study.id === "survey";
+  const isPrint = () => PRINTS.includes(st().study), isSurvey = () => st().study.id === "survey";
   let cv!: HTMLCanvasElement, area!: HTMLDivElement;
   const st = () => stage()!, paged = () => page() && !st().study.own, z = createMemo(() => { const { w, h } = size(st().study, model()!, st()); return paged() ? frameSize(w, h) : { w, h }; });
   onMount(() => { const ro = new ResizeObserver(() => setBox({ w: area.clientWidth - 48, h: area.clientHeight - 48 })); ro.observe(area); const k = (e: KeyboardEvent) => { if (e.key === "Escape") return document.querySelector(":popover-open") ? undefined : play() ? setPlay(false) : near() ? setNear(false) : setStage(); if ((e.target as HTMLElement).matches("input:not([type=checkbox]),select,textarea")) return; if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1); }; addEventListener("keydown", k); document.documentElement.classList.add("staged"); onCleanup(() => { ro.disconnect(); removeEventListener("keydown", k); document.documentElement.classList.remove("staged"); }); });
@@ -33,7 +33,7 @@ export function Stage() {
     let full = false; ask({ ...job(), frame: paged(), scale: big }).then((o) => { full = true; show(o); if (live) setBusy(false); }, () => live && (setErr("This study could not be drawn for this picture."), setBusy(false)));
     ask({ ...job(), frame: paged(), scale: 0.25 }).then((o) => (full ? o.bmp?.close() : show(o)), () => {});
   }));
-  const along = createMemo(() => { const l = inOrder(); return { l, at: l.indexOf(st().study) }; }), step = (d: number) => { const { l, at } = along(), n = l[(at + d + l.length) % l.length]; open(n); };
+  const along = createMemo(() => { const l = isPrint() ? PRINTS : inOrder(); return { l, at: l.indexOf(st().study) }; }), step = (d: number) => { const { l, at } = along(), n = l[(at + d + l.length) % l.length]; open(n); };
   const n = () => stripsOf(st().study, model()!, st());
   const ok = (s: string) => { setDid(s); setTimeout(() => setDid((d) => (d === s ? "" : d)), 1300); };
   const file = () => `${cur()!.name}-${st().study.id}${st().tex ? "-" + st().tex : ""}${Object.entries(st().set ?? {}).map(([k, v]) => (st().study.free?.[k] ? "" : "-" + v)).join("")}`.replace(/[^\w-]+/g, "-").toLowerCase();
@@ -60,7 +60,7 @@ export function Stage() {
         
       </div>
       <aside class="ctl" aria-label={`Controls for ${st().study.name}`}>
-        <div class="bar"><button class="act" onClick={() => setStage()}>‹ All studies</button><Show when={!st().study.own}><Switch on={page()} set={setPage}>Art page</Switch></Show><button class="icon" aria-label="Previous study" onClick={() => step(-1)}>‹</button><button class="icon" aria-label="Next study" onClick={() => step(1)}>›</button></div>
+        <div class="bar"><button class="act" onClick={() => setStage()}>‹ {isPrint() ? "All prints" : "All studies"}</button><Show when={!st().study.own}><Switch on={page()} set={setPage}>Art page</Switch></Show><button class="icon" aria-label="Previous study" onClick={() => step(-1)}>‹</button><button class="icon" aria-label="Next study" onClick={() => step(1)}>›</button></div>
         <div class="body2">
           <h2>{st().study.name}</h2>
           <p class="says">{st().study.says}</p>
@@ -72,8 +72,8 @@ export function Stage() {
           <Show when={st().study.id === "gradient"}><GradientEditor begin={snap} put={(set) => tune({ set })} file={`${cur()!.name}-gradient`.replace(/[^\w-]+/g, "-").toLowerCase()} /></Show>
           <Show when={st().study.wears}><div class="choice" role="group" aria-label="Finish"><h3>Finish <Show when={wears().length > 8}><button class="more" onClick={() => setEvery(!every())}>{every() ? "Show fewer" : `Show all ${wears().length + 1}`}</button></Show></h3><div class="chips"><Chip name="As drawn" on={!st().tex} how={{ ...st(), tex: undefined }} go={() => change({ tex: undefined })} /><For each={some()}>{(t) => <Chip name={texture(t)!.name} on={st().tex === t} how={{ ...st(), tex: t }} go={() => change({ tex: t })} />}</For></div></div></Show>
           <Show when={!isSurvey() && st().tex}><label class="grain"><span>Finish size</span><input type="range" min="0.5" max="2.5" step="0.1" value={st().grain} onChange={(e) => change({ grain: +e.currentTarget.value })} /></label></Show>
-          <Show when={!BLOG && !isSurvey()}><button class="try" onClick={() => setTrying(!trying())}>{trying() ? "Hide textures" : st().study.wears ? "Try the other textures" : "Try a texture on this"}<span class="busy" classList={{ on: busy() }}>Drawing…</span></button><Show when={trying()}><div class="chips"><For each={TEXTURES.map((t) => t.id).filter((t) => !st().study.wears?.includes(t))}>{(t) => <Chip name={texture(t)!.name} on={st().tex === t} how={{ ...st(), tex: t }} go={() => tune({ tex: st().tex === t ? undefined : t })} />}</For></div></Show></Show>
-          <Show when={canRank()}><div class="judge"><RankButton id={idOf(st().study.id, st().tex)} /><Note id={idOf(st().study.id, st().tex)} /></div></Show>
+          <Show when={!BLOG && !isSurvey() && !isPrint()}><button class="try" onClick={() => setTrying(!trying())}>{trying() ? "Hide textures" : st().study.wears ? "Try the other textures" : "Try a texture on this"}<span class="busy" classList={{ on: busy() }}>Drawing…</span></button><Show when={trying()}><div class="chips"><For each={TEXTURES.map((t) => t.id).filter((t) => !st().study.wears?.includes(t))}>{(t) => <Chip name={texture(t)!.name} on={st().tex === t} how={{ ...st(), tex: t }} go={() => tune({ tex: st().tex === t ? undefined : t })} />}</For></div></Show></Show>
+          <Show when={canRank() && !isPrint()}><div class="judge"><RankButton id={idOf(st().study.id, st().tex)} /><Note id={idOf(st().study.id, st().tex)} /></div></Show>
         </div>
         <div class="acts">
           <div class="flips"><Switch on={mark()} set={setMark}>byroni.us credit</Switch><Show when={n()}><Switch on={feed()} set={setFeed}>Preview as a post</Switch></Show></div>

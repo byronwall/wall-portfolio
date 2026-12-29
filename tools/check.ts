@@ -5,8 +5,8 @@ import { fork } from "node:child_process"; // Processes, not threads: threads sh
 import { createCanvas, load } from "./node.ts";
 import { analyze, type Model } from "../src/analyze.ts";
 import { decode, encode, render } from "../src/share.ts";
-import { aside, PICTURE, STUDIES as shown } from "../src/studies/index.ts";
-const STUDIES = [...shown, ...aside];
+import { aside, PICTURE, PRINTS, STUDIES as shown } from "../src/studies/index.ts";
+const STUDIES = [...shown, ...aside, ...PRINTS];
 import { blot } from "../src/studies/places.ts";
 import { LAYOUTS, survey } from "../src/studies/survey.ts";
 import { gradOf, jsOf, paint, SHAPES } from "../src/grad.ts";

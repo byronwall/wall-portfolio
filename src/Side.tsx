@@ -4,7 +4,7 @@ import { css, inkOn } from "./color.ts";
 import { CREDITS } from "./credits.ts";
 import { PICTURE } from "./studies/index.ts";
 import { cap, pct } from "./study.ts";
-import { add, choose, cur, drop, group, items, model, open, say, setShut, shut, stage, toggle } from "./state.ts";
+import { add, addColors, choose, cur, drop, group, items, model, open, say, setShut, shut, stage, toggle } from "./state.ts";
 
 const many = () => !!stage()?.study.many;
 /** The picture you are looking at, and its colors. Open, it also holds the other pictures; closed, they wait behind one button. */
@@ -35,6 +35,7 @@ function Shelf(p: { done?: () => void }) {
       const lit = () => (many() ? group().includes(it.id) : cur() === it);
       return <span class="item" classList={{ on: lit() }}><button aria-label={it.name} aria-pressed={lit()} onClick={() => { if (many()) return toggle(it); void choose(it); p.done?.(); }}><img src={it.thumb ?? it.src} alt="" /></button><Show when={it.own}><button class="x" aria-label={`Remove ${it.name}`} onClick={() => drop(it)}>×</button></Show></span>;
     }}</For></div>
+    <Show when={!many()}><input class="codes" aria-label="Start from color codes" placeholder="Or type codes: #942702 #F8F8F8" spellcheck={false} onKeyDown={async (e) => { if (e.key !== "Enter") return; const box = e.currentTarget; if (!(await addColors(box.value))) return say("Type two or more codes, such as #942702 #F8F8F8."); box.value = ""; p.done?.(); }} /></Show>
   </div>;
 }
 /** Every color of the picture. A click copies one. */

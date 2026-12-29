@@ -13,6 +13,7 @@ import * as scales from "./scales.ts";
 import * as gradient from "./gradient.ts";
 import * as more from "./more.ts";
 import * as themes from "./themes.ts";
+import * as prints from "./prints.ts";
 const all = [...Object.values(breakdown), ...Object.values(apart), ...Object.values(evidence), ...Object.values(places), ...Object.values(eye), ...Object.values(themes), ...Object.values(more), ...Object.values(scales), ...Object.values(gradient), rug, job, survey].filter((v): v is Study => typeof v === "object" && "draw" in v);
 // The order on the wall, Byron's from 28 December: the first two rows of small cards should sell it. Anything not named here follows.
 const ORDER = "blot metro job islands houses pots tubes palette comb gradients roots press contact scales shadesin gradient rug fan handshakes tracks race terrain orbits matter jar stack flags kit pass deal".split(" ");
@@ -27,4 +28,15 @@ const kept = (s: Study): Study[] => { if (ASIDE.includes(s.id)) return []; if (!
 export const STUDIES: Study[] = all.sort((a, b) => rank(a) - rank(b)).flatMap(kept);
 /** The image itself, so a texture can go straight on it. */
 export const PICTURE: Study = { id: "picture", shows: true, name: "The picture", says: "Your picture, made of something else.", w: 1080, h: 1080, fit: true, draw(c, m, { w, h }) { c.imageSmoothingEnabled = true; c.drawImage(picture(m) as CanvasImageSource, 0, 0, w, h); return m.name === "shared palette" ? "The colors of a picture, and where they sat." : "Your picture, made of something else."; } };
-export const studyBy = (id: string | null) => [...STUDIES, ...aside, PICTURE].find((s) => s.id === id);
+/** Made to be posted, not to explain the picture. They have a tab of their own. */
+export const PRINTS: Study[] = [prints.halftone, prints.folds, prints.ribbon, prints.bands, prints.pair];
+/** What the Prints wall shows: a print with some choices already made. */
+export type Preset = { study: Study; name: string; set?: Record<string, string> };
+export const PRESETS: Preset[] = [
+  { study: prints.halftone, name: "Dots" }, { study: prints.folds, name: "Folds" }, { study: prints.halftone, name: "Dots, black on color", set: { inks: "color", size: "s" } }, { study: prints.bands, name: "Painted bands" },
+  { study: prints.halftone, name: "Bent lines", set: { screen: "waves", color: "2" } }, { study: prints.ribbon, name: "Ribbon" }, { study: prints.pair, name: "Color pair" },
+  { study: prints.halftone, name: "Dots in its own colors", set: { inks: "own" } }, { study: prints.halftone, name: "Straight lines", set: { screen: "lines", color: "3", size: "s" } }, { study: prints.bands, name: "Painted clouds", set: { pull: "cloud" } },
+  { study: prints.halftone, name: "Dither, four tones", set: { screen: "dither", inks: "tones" } }, { study: prints.folds, name: "Folds in dots", set: { screen: "dots", inks: "color" } }, { study: prints.ribbon, name: "Ribbon, melted", set: { shape: "melt", words: "off" } },
+  { study: prints.halftone, name: "Grain", set: { screen: "grain", inks: "two" } }, { study: prints.halftone, name: "Pixels", set: { screen: "pixels", inks: "tones" } },
+];
+export const studyBy = (id: string | null) => [...STUDIES, ...PRINTS, ...aside, PICTURE].find((s) => s.id === id);

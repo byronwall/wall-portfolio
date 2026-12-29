@@ -19,6 +19,10 @@ pnpm check:draw     # draws everything on every sample and on awkward inputs
 - **A sky, a sunset, a neon sign.** Gradient turns a line across it into CSS, Tailwind, SVG, canvas code or an image.
 - **Something ugly.** A receipt, a parking lot, a cluttered desk. If a study looks good on that, it is a good study.
 
+## Prints
+
+The Prints tab makes pictures to post: halftones, folds, a ribbon in five finishes, painted bands and color-pair strips. Each one is a source (your picture, or a generated shape), a screen and a few inks from the palette. All but Painted bands go through `print` in `src/screen.ts`. `src/studies/prints.ts` holds the five prints, and `PRESETS` in `src/studies/index.ts` holds the cards on the wall. To start from a palette with no picture, type or paste two or more color codes.
+
 ## Rank and comment
 
 Press OK or Terrible on any display, then move it inside its group with − and +. The ranking orders the finishes of a study and puts Terrible studies last. `ORDER` in `src/studies/index.ts` sets the order of the wall, and Previous and Next follow it. Your ranking lists both groups with a comment box each. There is one ranking for all pictures. The local server saves it in `feedback/ranking.json`; a page with no server does not show ranking.

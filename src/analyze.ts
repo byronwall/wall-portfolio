@@ -179,6 +179,13 @@ export function build(name: string, w: number, h: number, raw: Uint8Array, rgbs:
   return { name, seed: hash(pal.map((p) => p.hex).join("")), w, h, map, pal, adj, blobs: regions(map, w, h), px };
 }
 
+/** A picture made from colors alone, for a palette with no photo: equal waves of each, in the order given. */
+export function modelOf(rgbs: RGB[], name = "palette"): Model {
+  const w = 240, h = 180, raw = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) raw[y * w + x] = Math.min(rgbs.length - 1, Math.max(0, Math.floor((y / h + 0.07 * Math.sin((x / w) * 6.6)) * rgbs.length)));
+  return build(name, w, h, raw, rgbs);
+}
+
 function regions(map: Uint8Array, w: number, h: number): Blob[] {
   const seen = new Uint8Array(map.length), out: Blob[] = [], st: number[] = [];
   for (let s = 0; s < map.length; s++) {
