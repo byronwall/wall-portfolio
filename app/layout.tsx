@@ -68,9 +68,6 @@ export const metadata: Metadata = {
   },
 };
 
-const gaId = "G-GQQ3NPGZYD";
-const gaScript = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());gtag("config","${gaId}");`;
-
 const cx = (...classes) => classes.filter(Boolean).join(" ");
 
 // Runs before paint so the saved theme (or the OS setting) applies without a flash.
@@ -101,17 +98,7 @@ export default function RootLayout({
           </div>
           <Footer />
           {process.env.NODE_ENV === "development" ? <DevFeedbackOverlay /> : null}
-          {process.env.NODE_ENV === "production" ? (
-            <>
-              <Script
-                src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
-                strategy="afterInteractive"
-              />
-              <Script id="ga4" strategy="afterInteractive">
-                {gaScript}
-              </Script>
-            </>
-          ) : null}
+          <Script src="/ga.js" strategy="afterInteractive" />
         </div>
       </body>
     </html>
