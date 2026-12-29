@@ -46,7 +46,7 @@ In the app, Themes has the same instructions behind Copy agent prompt, and Edit 
 
 - `src/analyze.ts` turns a picture into a `Model`: the palette, where each color sits, which colors touch.
 - `src/studies/` holds the studies. Each is one `draw` function that works from the `Model`.
-- `src/smooth.js` draws the smooth shapes (sheet, silk, petals, crescent, tubes). The canvas export is the text of this file, so it stays plain JavaScript with no imports.
+- `src/smooth.js` draws the smooth shapes (edge, silk, horizon, petals, ring, tubes, strands, glass). The canvas export is the text of this file, so it stays plain JavaScript with no imports.
 - `src/grad.ts` finds gradients in a picture and writes each export. `pnpm check:draw` runs the exported canvas code and compares it with what the tool draws.
 - `src/textures.ts` holds the textures. Each is one function from a place to a color. Words are drawn after the texture, so they stay sharp.
 - `src/share.ts` packs the palette and a 40-cell map into a link of about 900 characters. The picture is never in the link.

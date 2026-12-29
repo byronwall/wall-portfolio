@@ -49,7 +49,7 @@ const shapes = (...l: number[]) => ({ id: "shape", name: "Shape", items: l.map((
 export const gradient: Study = {
   id: "gradient", shows: true, name: "Gradient", ...CARD, own: true, dark: true, free: FREE,
   says: "One line across the picture, turned into a gradient. A stop goes wherever the color along the line changes most, at the place where it changes.",
-  opts: [shapes(4, 5, 6, 7, 8, 3, 2, 0, 1), { id: "n", name: "Most stops", plain: true, or: "5", items: [["2", "2"], ["3", "3"], ["5", "5"], ["8", "8"]] }],
+  opts: [shapes(4, 5, 6, 7, 8, 9, 10, 11, 3, 2, 0, 1), { id: "n", name: "Most stops", plain: true, or: "5", items: [["2", "2"], ["3", "3"], ["5", "5"], ["8", "8"]] }],
   draw(c, m, o) {
     const { w, h } = o, u = w / 1080, gr = gradOf(m, o.set, o.seed), g = ground(m, 0.965, 0.006), ink = inkOn(g), F = Math.round(830 * u), { stops } = gr; fill(c, g, w, h); c.drawImage(field(w, F, gr), 0, 0);
     const y = F + 40 * u, box = map(c, m, 48 * u, y, 270 * u, 270 * u, u, [gr]), x0 = 48 * u + box.w + 40 * u, x1 = w - 48 * u, W = x1 - x0;
@@ -62,12 +62,12 @@ export const gradient: Study = {
   },
 };
 
-/** One form for each line, so that dark grounds do not sit side by side. */
-const MIX = ["silk", "sheet", "petals", "crescent", "tubes"];
+/** Five shapes that look good side by side, one for each line. */
+const MIX = ["silk", "horizon", "edge", "strands", "petals"];
 export const gradients: Study = {
   id: "gradients", shows: true, name: "Five gradients", ...CARD, own: true, dark: true,
   says: "Five lines across the picture, each a gradient. The bars put every stop where the color really changes, not at even steps.",
-  opts: [{ id: "shape", name: "Shape", items: [["mix", "One of each"], ...shapes(4, 5, 6, 7, 8, 2, 3, 0, 1).items] }],
+  opts: [{ id: "shape", name: "Shape", items: [["mix", "Mixed"], ...shapes(4, 5, 6, 7, 8, 9, 10, 11, 2, 3, 0, 1).items] }],
   draw(c, m, o) {
     const { w, h } = o, u = w / 1080, g = ground(m, 0.965, 0.006), ink = inkOn(g), P = 14 * u, cw = (w - 96 * u - 4 * P) / 5, F = 716 * u, y1 = 48 * u + F + 64 * u, tall = 388 * u; fill(c, g, w, h);
     const all = [0, 1, 2, 3, 4].map((k) => gradOf(m, { ...o.set, bend: "60", shape: !o.set?.shape || o.set.shape === "mix" ? MIX[k] : o.set.shape }, o.seed, k)), box = map(c, m, 48 * u, y1, 300 * u, tall, u, all.map((q, k) => ({ line: q.line, n: k + 1 }))), x0 = 48 * u + box.w + 70 * u, x1 = w - 48 * u, W = x1 - x0, D = all.map((q) => drops(q.stops.map((s) => x0 + (s.at / 100) * W), 113 * u, x0, x1 + 4 * u, 12)), sum = D.reduce((t, d) => t + d.rows, 0), lh = Math.min(22 * u, (tall - 5 * 36 * u) / sum), rest = Math.min(26 * u, (tall - 5 * 28 * u - sum * lh) / 4); let y = y1;

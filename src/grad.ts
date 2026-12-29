@@ -7,9 +7,9 @@ import { at as pixel } from "./study.ts";
 /** A gradient taken from a picture: a line across it, and the few colors that rebuild what the line crosses. */
 export type Stop = { c: RGB; at: number }; // at: 0-100, whole numbers
 export type Line = [number, number, number, number]; // x0 y0 x1 y1, 0-1 of the picture
-export const SHAPES = [["straight", "Straight"], ["round", "Round"], ["waves", "Waves"], ["folds", "Folds"], ["sheet", "Sheet"], ["silk", "Silk"], ["petals", "Petals"], ["crescent", "Crescent"], ["tubes", "Tubes"]] as [string, string][];
+export const SHAPES = [["straight", "Straight"], ["round", "Round"], ["waves", "Waves"], ["folds", "Folds"], ["edge", "Edge"], ["silk", "Silk"], ["horizon", "Horizon"], ["petals", "Petals"], ["ring", "Ring"], ["tubes", "Tubes"], ["strands", "Strands"], ["glass", "Glass"]] as [string, string][];
 /** The shapes drawn by smooth.js: one main form, from the darkest stop to the lightest. */
-export const SMOOTH = ["sheet", "silk", "petals", "crescent", "tubes"];
+export const SMOOTH = ["edge", "silk", "horizon", "petals", "ring", "tubes", "strands", "glass"];
 export const isSmooth = (g: { shape: string }) => SMOOTH.includes(g.shape);
 export type Grad = { line: Line; stops: Stop[]; angle: number; shape: string; bend: number; grain: number; phase: number };
 export const hexRgb = (s: string): RGB => [0, 2, 4].map((i) => parseInt(s.replace("#", "").slice(i, i + 2), 16)) as RGB;
@@ -58,7 +58,7 @@ export const packStops = (s: Stop[]) => s.map((q) => `${hex(q.c).slice(1)}:${q.a
 export const FREE: Record<string, RegExp> = { line: /^\d{1,4}(-\d{1,4}){3}$/, stops: /^[0-9a-f]{6}:\d{1,3}(~[0-9a-f]{6}:\d{1,3}){1,11}$/, a: /^\d{1,3}$/, bend: /^\d{1,3}$/, ph: /^\d{1,3}$/, grain: /^\d{1,3}$/ };
 /** The gradient the settings describe. Anything not set comes from the picture. */
 export function gradOf(m: Model, set: Record<string, string> | undefined, seed: number, k = 0): Grad {
-  const s = set ?? {}, shape = s.shape ?? "sheet", line = s.line ? (s.line.split("-").map((v) => +v / 1000) as Line) : lines(m, seed)[k], num = (id: string, or: number, top = 100) => (s[id] ? clamp(+s[id], 0, top) : or);
+  const s = set ?? {}, shape = s.shape ?? "edge", line = s.line ? (s.line.split("-").map((v) => +v / 1000) as Line) : lines(m, seed)[k], num = (id: string, or: number, top = 100) => (s[id] ? clamp(+s[id], 0, top) : or);
   const stops = s.stops ? s.stops.split("~").map((q) => { const [c, a] = q.split(":"); return { c: hexRgb(c), at: clamp(+a, 0, 100) }; }).sort((a, b) => a.at - b.at) : (SMOOTH.includes(shape) ? clearOn : stopsOn)(m, line, +(s.n ?? 5));
   return { line, stops, angle: num("a", angleOf(m, line), 359), shape, bend: num("bend", 50), grain: num("grain", 25), phase: num("ph", Math.round((((seed + k * 131) % 997) / 997) * 100)) / 100 };
 }
