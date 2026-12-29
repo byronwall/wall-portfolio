@@ -1,12 +1,16 @@
 import type { Model } from "./analyze.ts";
 import { chroma, clamp, dist, hex, lerp, mixLab, toLab, toRgb, type Lab, type RGB } from "./color.ts";
 import { rng } from "./kit.ts";
+import { smoothGradient } from "./smooth.js";
 import { at as pixel } from "./study.ts";
 
 /** A gradient taken from a picture: a line across it, and the few colors that rebuild what the line crosses. */
 export type Stop = { c: RGB; at: number }; // at: 0-100, whole numbers
 export type Line = [number, number, number, number]; // x0 y0 x1 y1, 0-1 of the picture
-export const SHAPES = [["straight", "Straight"], ["round", "Round"], ["waves", "Waves"], ["folds", "Folds"]] as [string, string][];
+export const SHAPES = [["straight", "Straight"], ["round", "Round"], ["waves", "Waves"], ["folds", "Folds"], ["sheet", "Sheet"], ["silk", "Silk"], ["petals", "Petals"], ["crescent", "Crescent"], ["tubes", "Tubes"]] as [string, string][];
+/** The shapes drawn by smooth.js: one main form, from the darkest stop to the lightest. */
+export const SMOOTH = ["sheet", "silk", "petals", "crescent", "tubes"];
+export const isSmooth = (g: { shape: string }) => SMOOTH.includes(g.shape);
 export type Grad = { line: Line; stops: Stop[]; angle: number; shape: string; bend: number; grain: number; phase: number };
 export const hexRgb = (s: string): RGB => [0, 2, 4].map((i) => parseInt(s.replace("#", "").slice(i, i + 2), 16)) as RGB;
 
@@ -23,6 +27,12 @@ function fit(l: Lab[], n: number): Stop[] {
   return on.map((i) => ({ c: toRgb(l[i]).map(Math.round) as RGB, at: Math.round((i / N) * 100) }));
 }
 export const stopsOn = (m: Model, line: Line, n: number) => fit(soften(along(m, line, 101), 4), n);
+/** Clear, unlike colors on the line, for a form that shows few of them. Dull middle tones come last. */
+export function clearOn(m: Model, line: Line, n: number): Stop[] {
+  const l = soften(along(m, line, 101), 1), worth = l.map((q) => 0.25 + 4 * chroma(q) + (q[0] < 0.3 ? 0.4 : q[0] > 0.9 ? 0.3 : 0)), on = [worth.indexOf(Math.max(...worth))];
+  while (on.length < n) { let b = -1, e = 0.035; l.forEach((q, i) => { if (on.some((j) => Math.abs(i - j) < 4)) return; const d = Math.min(...on.map((j) => dist(q, l[j]))) * worth[i]; if (d > e) { e = d; b = i; } }); if (b < 0) break; on.push(b); }
+  if (on.length < 2) return stopsOn(m, line, n); return on.sort((a, b) => a - b).map((i) => ({ c: toRgb(l[i]).map(Math.round) as RGB, at: i }));
+}
 /** The direction of the line on the picture, as CSS counts it: 0 is up, 90 is right. */
 export const angleOf = (m: Model, [x0, y0, x1, y1]: Line) => { const dx = (x1 - x0) * m.w, dy = (y1 - y0) * m.h; return Math.hypot(dx, dy) < 1e-6 ? 180 : (Math.round((Math.atan2(dx, -dy) * 180) / Math.PI) + 360) % 360; };
 
@@ -48,9 +58,9 @@ export const packStops = (s: Stop[]) => s.map((q) => `${hex(q.c).slice(1)}:${q.a
 export const FREE: Record<string, RegExp> = { line: /^\d{1,4}(-\d{1,4}){3}$/, stops: /^[0-9a-f]{6}:\d{1,3}(~[0-9a-f]{6}:\d{1,3}){1,11}$/, a: /^\d{1,3}$/, bend: /^\d{1,3}$/, ph: /^\d{1,3}$/, grain: /^\d{1,3}$/ };
 /** The gradient the settings describe. Anything not set comes from the picture. */
 export function gradOf(m: Model, set: Record<string, string> | undefined, seed: number, k = 0): Grad {
-  const s = set ?? {}, line = s.line ? (s.line.split("-").map((v) => +v / 1000) as Line) : lines(m, seed)[k], num = (id: string, or: number, top = 100) => (s[id] ? clamp(+s[id], 0, top) : or);
-  const stops = s.stops ? s.stops.split("~").map((q) => { const [c, a] = q.split(":"); return { c: hexRgb(c), at: clamp(+a, 0, 100) }; }).sort((a, b) => a.at - b.at) : stopsOn(m, line, +(s.n ?? 5));
-  return { line, stops, angle: num("a", angleOf(m, line), 359), shape: s.shape ?? "folds", bend: num("bend", 50), grain: num("grain", 25), phase: num("ph", Math.round((((seed + k * 131) % 997) / 997) * 100)) / 100 };
+  const s = set ?? {}, shape = s.shape ?? "sheet", line = s.line ? (s.line.split("-").map((v) => +v / 1000) as Line) : lines(m, seed)[k], num = (id: string, or: number, top = 100) => (s[id] ? clamp(+s[id], 0, top) : or);
+  const stops = s.stops ? s.stops.split("~").map((q) => { const [c, a] = q.split(":"); return { c: hexRgb(c), at: clamp(+a, 0, 100) }; }).sort((a, b) => a.at - b.at) : (SMOOTH.includes(shape) ? clearOn : stopsOn)(m, line, +(s.n ?? 5));
+  return { line, stops, angle: num("a", angleOf(m, line), 359), shape, bend: num("bend", 50), grain: num("grain", 25), phase: num("ph", Math.round((((seed + k * 131) % 997) / 997) * 100)) / 100 };
 }
 /** The color at 0-100. */
 export function colorAt(stops: Stop[], v: number): RGB { const j = stops.findIndex((s) => s.at >= v); if (j <= 0) return stops[j < 0 ? stops.length - 1 : 0].c; const a = stops[j - 1], b = stops[j]; return b.at === a.at ? b.c : toRgb(mixLab(toLab(...a.c), toLab(...b.c), (v - a.at) / (b.at - a.at))); }
@@ -68,15 +78,17 @@ function placer(g: Grad, w: number, h: number) {
   };
 }
 const N = 1024;
+const smoothOf = (g: Grad) => ({ shape: g.shape, angle: g.angle, bend: g.bend / 100, grain: g.grain / 100, phase: g.phase, stops: g.stops.map((s): [string, number] => [hex(s.c), s.at]) });
 /** Fills RGBA pixels with the gradient. */
 export function paint(d: Uint8ClampedArray, w: number, h: number, g: Grad) {
+  if (isSmooth(g)) return smoothGradient(d, w, h, smoothOf(g));
   const lut = new Uint8ClampedArray(N * 3); for (let i = 0; i < N; i++) lut.set(colorAt(g.stops, (i / (N - 1)) * 100).map(Math.round), i * 3);
   const t = placer(g, w, h), n = (g.grain / 100) * 0.16;
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) { let e = Math.imul(x, 374761393) + Math.imul(y, 668265263); e = Math.imul(e ^ (e >>> 13), 1274126177); const v = t(x + 0.5, y + 0.5) + (((e ^ (e >>> 16)) >>> 0) / 4294967296 - 0.5) * n, k = Math.round((v < 0 ? 0 : v > 1 ? 1 : v) * (N - 1)) * 3; d[i] = lut[k]; d[i + 1] = lut[k + 1]; d[i + 2] = lut[k + 2]; d[i + 3] = 255; }
 }
 
 const list = (g: Grad, sep = ", ") => g.stops.map((s) => `${hex(s.c)} ${s.at}%`).join(sep);
-export const bent = (g: Grad) => g.shape === "waves" || g.shape === "folds";
+export const bent = (g: Grad) => g.shape === "waves" || g.shape === "folds" || isSmooth(g);
 /** The CSS value. A bent gradient gives its straight version. */
 export const cssOf = (g: Grad) => (g.shape === "round" ? `radial-gradient(in oklab circle farthest-corner at ${Math.round(g.line[0] * 100)}% ${Math.round(g.line[1] * 100)}%, ${list(g)})` : `linear-gradient(in oklab ${g.angle}deg, ${list(g)})`);
 export function svgOf(g: Grad, w = 1600, h = 900) {
@@ -87,8 +99,17 @@ export function svgOf(g: Grad, w = 1600, h = 900) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">\n  <defs>${open}\n${tags}\n  </${round ? "radial" : "linear"}Gradient></defs>\n  <rect width="${w}" height="${h}" fill="url(#g)"/>\n</svg>`;
 }
 const jsonOf = (g: Grad) => JSON.stringify({ shape: g.shape, angle: g.angle, ...(g.shape === "round" ? { center: g.line.slice(0, 2) } : {}), ...(bent(g) ? { bend: g.bend, phase: g.phase } : {}), grain: g.grain, mix: "oklab", stops: g.stops.map((s) => ({ color: hex(s.c), at: s.at })), line: g.line }, null, 2);
+/** The text of smooth.js, for the export. The built page has a short, unreadable copy of the function, so main.tsx gives the file itself. */
+let source = ""; export const setSource = (s: string) => (source = s);
 /** A function with no imports that draws the same gradient on a canvas, bend and grain included. */
 export const jsOf = (g: Grad) => {
+  if (isSmooth(g)) return `function drawGradient(canvas) {
+  const w = canvas.width, h = canvas.height, ctx = canvas.getContext("2d"), im = ctx.createImageData(w, h);
+  smoothGradient(im.data, w, h, ${JSON.stringify(smoothOf(g))});
+  ctx.putImageData(im, 0, 0);
+}
+
+${(source || smoothGradient.toString()).replace("export function", "function").trim()}`;
   const where = g.shape === "round" ? `const cx = ${g.line[0]} * w, cy = ${g.line[1]} * h;
     return Math.hypot(x - cx, y - cy) / Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy));` : `const X = x - w / 2, Y = y - h / 2, p = (X * s - Y * c) / len + 0.5${bent(g) ? ", q = (X * c + Y * s) / Math.max(w, h)" : ""};
     ${g.shape === "waves" ? `return p + bend * 0.4 * (Math.sin(T * (q * 0.9 + phase)) + 0.45 * Math.sin(T * (q * 2.1 + p * 0.7 + phase * 1.7)));` : g.shape === "folds" ? `const k = p * 1.7 + bend * 1.1 * (Math.sin(T * (q * 0.8 + p * 0.35 + phase)) + 0.5 * Math.sin(T * (q * 1.7 - p * 0.6 + phase * 2.3)));
