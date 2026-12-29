@@ -30,8 +30,8 @@ export const STUDIES: Study[] = all.sort((a, b) => rank(a) - rank(b)).flatMap(ke
 export const PICTURE: Study = { id: "picture", shows: true, name: "The picture", says: "Your picture, made of something else.", w: 1080, h: 1080, fit: true, draw(c, m, { w, h }) { c.imageSmoothingEnabled = true; c.drawImage(picture(m) as CanvasImageSource, 0, 0, w, h); return m.name === "shared palette" ? "The colors of a picture, and where they sat." : "Your picture, made of something else."; } };
 /** Made to be posted, not to explain the picture. They have a tab of their own, in two parts: some need only colors, and some need a picture. */
 export type Source = "colors" | "picture";
-export const PRINTS: Study[] = [prints.shapes, prints.ribbon, prints.bands, survey, prints.halftone, prints.pair];
-export const sourceOf = (s: Study): Source => (s === prints.halftone || s === prints.pair ? "picture" : "colors");
+export const PRINTS: Study[] = [prints.shapes, prints.ribbon, survey, prints.halftone];
+export const sourceOf = (s: Study): Source => (s === prints.halftone ? "picture" : "colors");
 /** What the Prints wall shows: a print with some choices already made. */
 export type Preset = { study: Study; name: string; set?: Record<string, string>; tex?: string; turn?: number };
 const shape = (name: string, shape: string, more: Record<string, string> = {}, tex?: string, turn = 3): Preset => ({ study: prints.shapes, name, set: { shape, ...more }, tex, turn });
@@ -40,15 +40,15 @@ export const PRESETS: Record<Source, Preset[]> = {
   colors: [
     shape("Swirl in grain", "swirl"), shape("Embroidered tiles", "tiles", {}, "satin"), shape("Hills", "hills"), shape("Folds behind ribbed glass", "folds", {}, "ribbed"),
     { study: prints.ribbon, name: "Ribbon" }, shape("Balls", "orbs"), shape("Rings in dots", "rings", { screen: "dots" }), shape("Wood inlay", "tiles", { cut: "square", inks: "paper" }, "wood", 8),
-    { study: prints.bands, name: "Painted bands" }, shape("Liquid, cut from paper", "liquid", {}, "cutpaper", 5), shape("Stained glass swirl", "swirl", { cut: "tall" }, "leaded", 6), shape("Folds in bent lines", "folds", { inks: "one", screen: "waves" }),
+    shape("Liquid, cut from paper", "liquid", {}, "cutpaper", 5), shape("Stained glass swirl", "swirl", { cut: "tall" }, "leaded", 6), shape("Folds in bent lines", "folds", { inks: "one", screen: "waves" }),
     shape("Hills in linocut", "hills", { inks: "paper" }, "linocut", 9), shape("Dusk in dither", "dusk", { screen: "dither" }), { study: survey, name: "Five materials" }, shape("Knitted rings", "rings", { inks: "paper", cut: "square" }, "knit", 4),
-    { study: prints.ribbon, name: "Ribbon, melted", set: { shape: "melt" } }, shape("Balls in felt", "orbs", { inks: "paper" }, "felt", 7), shape("Tiles in grain", "tiles", { cut: "square" }, undefined, 12), shape("Crumpled dusk", "dusk", { cut: "tall" }, "crumple"),
+    { study: prints.ribbon, name: "Ribbon, melted", set: { shape: "melt" } }, shape("Balls in felt", "orbs", { inks: "paper" }, "felt", 7), shape("Tiles in grain", "tiles", { cut: "square", screen: "grain" }, undefined, 12), shape("Crumpled dusk", "dusk", { cut: "tall" }, "crumple"),
   ],
   picture: [
-    photo("Dots"), photo("Embroidered", { inks: "own" }, "satin"), photo("Dots, black on color", { inks: "color" }), photo("Linocut", { inks: "own" }, "linocut"),
-    { study: prints.pair, name: "Color pair" }, photo("Bent lines", { screen: "waves" }), photo("Cut paper", { inks: "own" }, "cutpaper"), photo("Dots in its own colors", { inks: "own" }),
-    photo("Ribbed glass, two colors", { inks: "two" }, "ribbed"), photo("Dither, four tones", { screen: "dither", inks: "tones" }), photo("Sun print", {}, "sunprint"), photo("Straight lines", { screen: "lines" }),
-    photo("Wood inlay", { inks: "own" }, "wood"), photo("Grain, two colors", { screen: "grain", inks: "two" }), photo("Pixels", { screen: "pixels", inks: "own" }), photo("Crumpled poster", { inks: "tones" }, "crumple"),
+    photo("Dots", { cut: "wide", x: "72", y: "61", z: "72" }), photo("Dots, blue on cream", { inks: "blue", cut: "tall" }), photo("Dots on solid ink", { inks: "blue", ground: "ink", cut: "wide", x: "29", y: "61", z: "60" }), photo("Bent lines", { screen: "waves", inks: "brick" }),
+    photo("Dither", { screen: "dither", inks: "plum", cut: "square" }), photo("Straight lines", { screen: "lines", inks: "pine" }), photo("Ribbed glass", {}, "ribbed"), photo("Linocut", { inks: "blue" }, "linocut"),
+    photo("Dither, four tones", { screen: "dither", inks: "tones" }), photo("Cut paper", { inks: "brick" }, "cutpaper"), photo("Sun print", { inks: "paper" }, "sunprint"), photo("Crumpled poster", { inks: "tones" }, "crumple"),
+    photo("Dots in its own colors", { inks: "own" }), photo("Embroidered", { inks: "own" }, "satin"), photo("Wood inlay", { inks: "own" }, "wood"), photo("Pixels", { screen: "pixels", inks: "own" }),
   ],
 };
 export const studyBy = (id: string | null) => [...STUDIES, ...PRINTS, ...aside, PICTURE].find((s) => s.id === id);

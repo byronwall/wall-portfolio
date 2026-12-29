@@ -17,7 +17,7 @@ import { picture, type Study } from "./study.ts";
 export type Item = { id: number; name: string; src: string; own: boolean; of?: string; thumb?: string; model?: Model; flat?: boolean };
 const files = import.meta.glob<string>("../public/samples/*.jpg", { eager: true, query: "?url", import: "default" });
 const thumbs = import.meta.glob<string>("../public/thumbs/*.jpg", { eager: true, query: "?url", import: "default" });
-const order = ["plum", "dance", "cliffs", "market", "violet", "robe", "neon", "poster", "tunnel", "reef", "fans", "river", "doors", "lunch", "spring", "orange", "flowers", "tokyo", "birds", "panels", "mural", "harbor", "night", "table", "poppies", "dashboard", "fog"];
+const order = ["plum", "dance", "cliffs", "market", "violet", "robe", "neon", "poster", "tunnel", "reef", "herakles", "epikouros", "youth", "fans", "river", "doors", "lunch", "spring", "orange", "flowers", "tokyo", "birds", "panels", "mural", "harbor", "night", "table", "poppies", "dashboard", "fog"];
 let next = 1;
 const samples = Object.entries(files).map(([p, src]): Item => ({ id: next++, name: p.split("/").pop()!.replace(".jpg", ""), src, thumb: thumbs[p.replace("samples", "thumbs")], own: false })).map((i) => ({ ...i, of: i.name })).sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
 
@@ -48,9 +48,11 @@ export const [page, setPage] = createSignal(false);
 export const [view, setView] = createSignal<"studies" | "prints" | "themes" | "ranking">("studies");
 /** Which half of Prints is open: the ones that need only colors, or the ones that need a picture. */
 export const [source, setSource] = createSignal<Source>("colors");
-let photo: Item | undefined;
+let photo: Item | undefined, mine = !!shared || q.has("p"); // mine: you chose this picture, or a link did
+/** What each view opens on, until you choose for yourself. */
+const first = () => (view() !== "prints" ? samples[0] : source() === "colors" ? starters.find((s) => s.name === "late show")!.item() : samples.find((s) => s.name === "herakles")!);
 /** Colors alone make a poor picture, so the second half goes back to the last real one. */
-export const startFrom = (s: Source) => { setSource(s); if (s === "picture" && cur()?.flat) void choose(photo && items().includes(photo) ? photo : samples[0]); };
+export const startFrom = (s: Source) => { setSource(s); if (mine && s === "picture" && cur()?.flat) void choose(photo && items().includes(photo) ? photo : first()); };
 export const [note, setNote] = createSignal("");
 type Tune = { turn: number; tex?: string; grain: number; set?: Record<string, string> };
 export const [stage, setStage] = createSignal<{ study: Study; picks?: string[]; layout?: Layout; from?: string } & Tune>();
@@ -72,7 +74,8 @@ async function load(it: Item, src: Blob | string = it.src) {
   const p = await pixelsOf(src), m = analyze(p.small, it.name); m.px = p.px; m.by = creditLine(it.of); it.model = m; know(it.id, m); return it;
 }
 let want = 0;
-export async function choose(it: Item) {
+export async function choose(it: Item, own = true) {
+  if (own) mine = true;
   const n = ++want; dropWall(); await load(it); if (n !== want) return;
   // Stops belong to the picture they came from. The line can stay.
   const s = stage(), free = (t: Tune) => { if (!t.set?.stops) return t; const { stops: _, ...set } = t.set; return { ...t, set: Object.keys(set).length ? set : undefined }; };
@@ -117,13 +120,14 @@ const enter = (q: URLSearchParams) => { const s = studyBy(q.get("s")), x = q.get
 const [ready, setReady] = createSignal(false); let leaving = false;
 function sync() {
   const s = stage(), it = cur()!, p = new URLSearchParams(), had = new URLSearchParams(location.search).has("s");
-  if (it.model && it.model === shared) { p.set("c", q.get("c")!); if (it.of) p.set("p", it.of); } else if (!it.own && it !== samples[0]) p.set("p", it.name);
+  if (it.model && it.model === shared) { p.set("c", q.get("c")!); if (it.of) p.set("p", it.of); } else if (!it.own && mine) p.set("p", it.name);
   if (s) { p.set("s", s.study.id); if (s.turn) p.set("r", String(s.turn)); if (s.tex) p.set("t", s.tex); if (s.picks) p.set("x", s.picks.join(".")); if (s.layout) p.set("l", s.layout); const set = Object.entries(s.set ?? {}); if (set.length) p.set("k", set.map((e) => e.join(".")).join("_")); }
   if (view() === "prints" && !s) p.set("v", source() === "picture" ? "photo" : "prints"); if (big() !== "S") p.set("z", big()); if (asked() !== undefined) p.set("d", asked() ? "1" : "0"); if (page()) p.set("f", "1");
   const to = location.pathname + (p.size ? `?${p}` : "") + location.hash;
   // Opening a study adds a step, so Back closes it. Closing one takes that step back.
   if (!s && had && history.state?.over) { leaving = true; history.back(); } else if (s && !had) history.pushState({ over: true }, "", to); else if (to !== location.pathname + location.search + location.hash) history.replaceState(history.state, "", to);
 }
-export const track = () => { if (!/^https?:/.test(location.protocol) || self !== top) return; createEffect(on([ready, cur, stage, view, source, big, asked, page], () => { if (ready() && cur()) sync(); })); addEventListener("popstate", () => { if (!leaving) enter(new URLSearchParams(location.search)); leaving = false; sync(); }); };
+export const track = () => { if (!/^https?:/.test(location.protocol) || self !== top) return; createEffect(on([ready, view, source], () => { if (ready() && !mine && cur() !== first()) void choose(first(), false); })); createEffect(on([ready, cur, stage, view, source, big, asked, page], () => { if (ready() && cur()) sync(); })); addEventListener("popstate", () => { if (!leaving) enter(new URLSearchParams(location.search)); leaving = false; sync(); }); };
 { const z = q.get("z"), d = q.get("d"); if (z === "M" || z === "L") setBig(z); if (q.get("f") === "1") setPage(true); if (d) setAsked(d === "1"); }
-void choose((!shared && samples.find((s) => s.name === q.get("p"))) || starters.find((s) => s.name === q.get("p"))?.item() || items()[0]).then(() => { const b = unpackBrief(q.get("b")); if (shared && b) setBrief(b); batch(() => { enter(q); setReady(true); }); });
+if (!mine) { const s = studyBy(q.get("s")); if (s ? isPrint(s) : /^(prints|photo)$/.test(q.get("v") ?? "")) { setView("prints"); setSource(s ? sourceOf(s) : q.get("v") === "photo" ? "picture" : "colors"); } }
+void choose((!shared && samples.find((s) => s.name === q.get("p"))) || starters.find((s) => s.name === q.get("p"))?.item() || (mine ? items()[0] : first()), mine).then(() => { const b = unpackBrief(q.get("b")); if (shared && b) setBrief(b); batch(() => { enter(q); setReady(true); }); });

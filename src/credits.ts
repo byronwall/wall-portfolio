@@ -3,7 +3,11 @@ export type Credit = { title: string; by?: string; from: string; url: string };
 /** One line for the foot of a saved picture. No sample name means someone brought their own. */
 export const creditLine = (sample?: string) => { if (!sample) return "Image supplied by user"; const c = CREDITS[sample]; return c ? `Image: ${[c.title, c.by, c.from].filter(Boolean).join(", ")}` : "Image made for this tool"; };
 const wiki = (f: string) => `https://commons.wikimedia.org/wiki/File:${f}`;
+const met = (id: number) => `https://www.metmuseum.org/art/collection/search/${id}`;
 export const CREDITS: Record<string, Credit> = {
+  herakles: { title: "Marble head of Herakles", from: "The Metropolitan Museum of Art", url: met(252932) },
+  epikouros: { title: "Marble head of Epikouros", from: "The Metropolitan Museum of Art", url: met(248475) },
+  youth: { title: "Marble head of a youth", from: "The Metropolitan Museum of Art", url: met(248895) },
   plum: { title: "Plum Park in Kameido", by: "Utagawa Hiroshige, 1857", from: "Rijksmuseum", url: wiki("De_pruimenboomgaard_te_Kameido-Rijksmuseum_RP-P-1956-743.jpeg") },
   dance: { title: "Dance at Le Moulin de la Galette", by: "Pierre-Auguste Renoir, 1876", from: "Musée d’Orsay", url: wiki("Pierre-Auguste_Renoir,_Le_Moulin_de_la_Galette.jpg") },
   cliffs: { title: "Cosmic Cliffs", by: "NASA, ESA, CSA, STScI", from: "Webb telescope", url: wiki("NASA%E2%80%99s_Webb_Reveals_Cosmic_Cliffs,_Glittering_Landscape_of_Star_Birth.jpg") },

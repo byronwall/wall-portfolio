@@ -2,8 +2,9 @@ import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Sh
 import { lch, css, toRgb, type Lab } from "./color.ts";
 import { frameSize, size, stripsOf } from "./share.ts";
 import { PRESETS, sourceOf, studyBy } from "./studies/index.ts";
+import { roams, windowOf } from "./studies/prints.ts";
 import { LAYOUTS, MOST, type Layout } from "./studies/survey.ts";
-import type { Study } from "./study.ts";
+import type { Opt, Study } from "./study.ts";
 import { reversed, targets } from "./studies/eye.ts";
 import { cap, nm, picture } from "./study.ts";
 import { texture, TEXTURES } from "./textures.ts";
@@ -26,10 +27,19 @@ export function Stage() {
   onMount(() => { const ro = new ResizeObserver(() => setBox({ w: area.clientWidth - 48, h: area.clientHeight - 48 })); ro.observe(area); const k = (e: KeyboardEvent) => { if (e.key === "Escape") return document.querySelector(":popover-open") ? undefined : play() ? setPlay(false) : near() ? setNear(false) : setStage(); if ((e.target as HTMLElement).matches("input:not([type=checkbox]),select,textarea")) return; if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1); }; addEventListener("keydown", k); document.documentElement.classList.add("staged"); onCleanup(() => { ro.disconnect(); removeEventListener("keydown", k); document.documentElement.classList.remove("staged"); }); });
   const job = () => ({ study: st().study.id, ids: idsFor(st().study), turn: st().turn, tex: st().tex, grain: st().grain, picks: st().picks, layout: st().layout, set: st().set, night: night(), framed: paged(), guess: guess(), credit: mark() ? CREDIT : undefined });
   createEffect(on(createMemo(() => st().study), () => { setGuess(); setPlay(false); setFeed(false); setTrying(false); setNear(false); setPast([]); setEvery(false); }));
-  createEffect(on([stage, guess, cur, () => paged() && mark(), paged, night, group], () => {
+  // Drags the picture inside its page. While it moves, only a small drawing is made, and the next one waits for it.
+  const [drag, setDrag] = createSignal(false), moves = () => !!st().study.free?.x; let goal: Record<string, string> | undefined, idle = true, moved = false;
+  const push = () => { if (goal && idle) { idle = false; tune({ set: goal }); goal = undefined; } };
+  const grab = (e: PointerEvent) => {
+    moved = false; if (!moves() || e.button) return; const w = windowOf(model()!, st()), at = { x: ((0.5 - w.x) / w.u) * 100, y: ((0.5 - w.y) / w.v) * 100 }, b = cv.getBoundingClientRect(), a = size(st().study, model()!, st()), W = (b.width * a.w) / z().w, H = (b.height * a.h) / z().h; cv.setPointerCapture(e.pointerId);
+    const go = (v: PointerEvent) => { const dx = v.clientX - e.clientX, dy = v.clientY - e.clientY; if (!moved) { if (Math.hypot(dx, dy) < 4) return; moved = true; idle = true; snap(); setDrag(true); } const o = { ...st().set, x: String(Math.round(at.x + (dx / W) * 100)), y: String(Math.round(at.y + (dy / H) * 100)) }, q = windowOf(model()!, { ...st(), set: o }); goal = { ...o, x: String(Math.round(((0.5 - q.x) / q.u) * 100)), y: String(Math.round(((0.5 - q.y) / q.v) * 100)) }; push(); };
+    const end = () => { cv.removeEventListener("pointermove", go); cv.removeEventListener("pointerup", end); cv.removeEventListener("pointercancel", end); if (moved) { idle = true; push(); setDrag(false); } }; cv.addEventListener("pointermove", go); cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+  };
+  createEffect(on([stage, guess, cur, () => paged() && mark(), paged, night, group, drag], () => {
     let live = true; onCleanup(() => (live = false)); setErr(""); setBusy(true); const big = z().w > 1400 ? 0.75 : 1;
     // A small one first, so a click answers at once; the full one replaces it.
     const show = (o: Out) => { if (!live) return o.bmp?.close(); cv.width = o.bmp!.width; cv.height = o.bmp!.height; cv.getContext("bitmaprenderer")!.transferFromImageBitmap(o.bmp!); setOut(o); };
+    if (drag()) { ask({ ...job(), frame: paged(), scale: 0.5 }).then(show, () => {}).finally(() => { idle = true; push(); }); return; }
     let full = false; ask({ ...job(), frame: paged(), scale: big }).then((o) => { full = true; show(o); if (live) setBusy(false); }, () => live && (setErr("This study could not be drawn for this picture."), setBusy(false)));
     ask({ ...job(), frame: paged(), scale: 0.25 }).then((o) => (full ? o.bmp?.close() : show(o)), () => {});
   }));
@@ -46,20 +56,22 @@ export function Stage() {
   const copyPng = () => act("copy", async () => { await navigator.clipboard.write([new ClipboardItem({ "image/png": png("png").then((o) => o.blobs[0]) })]); });
   const fitted = () => Math.min(box().w / z().w, box().h / z().h), k = () => (near() ? Math.max(1, fitted() * 1.8) : fitted());
   // The point you click stays under the pointer.
-  const zoom = (e: MouseEvent) => { const b = cv.getBoundingClientRect(), u = (e.clientX - b.left) / b.width, v = (e.clientY - b.top) / b.height; setNear(!near()); if (near()) area.scrollTo(u * cv.offsetWidth + 24 - (e.clientX - area.getBoundingClientRect().left), v * cv.offsetHeight + 24 - (e.clientY - area.getBoundingClientRect().top)); };
+  const zoom = (e: MouseEvent) => { if (moved) return; const b = cv.getBoundingClientRect(), u = (e.clientX - b.left) / b.width, v = (e.clientY - b.top) / b.height; setNear(!near()); if (near()) area.scrollTo(u * cv.offsetWidth + 24 - (e.clientX - area.getBoundingClientRect().left), v * cv.offsetHeight + 24 - (e.clientY - area.getBoundingClientRect().top)); };
   const snap = () => { const { turn, set, tex, grain, picks } = st(); setPast([...past().slice(-59), { turn, set, tex, grain, picks }]); }, change = (p: Partial<Snap>) => { snap(); tune(p); };
   const again = () => { const { line: _, stops: __, a: ___, ...rest } = st().set ?? {}; change({ turn: 1 + Math.floor(Math.random() * 99999), set: Object.keys(rest).length ? rest : undefined, picks: undefined }); }, undo = () => { const l = past(); tune(l.at(-1)!); setPast(l.slice(0, -1)); };
   // A print goes back to the card it was opened from.
   const base = (): Partial<Snap> => { const p = isPrint() ? PRESETS[sourceOf(st().study)].find((p) => p.name === st().from) : undefined; return { set: p?.set, tex: p?.tex, turn: p?.turn ?? 0, grain: 1, picks: undefined }; };
   const same = (a: Partial<Snap>, b: Partial<Snap>) => JSON.stringify([a.set, a.tex, a.turn, a.grain, a.picks]) === JSON.stringify([b.set, b.tex, b.turn, b.grain, b.picks]), changed = () => !same(st(), base()), reset = () => change(base());
   const with_ = (id: string, v: string, or: string) => { const { [id]: _, ...rest } = st().set ?? {}; if (id === "n") delete rest.stops; const set = v === or ? rest : { ...rest, [id]: v }; return Object.keys(set).length ? set : undefined; };
+  /** What a choice changes. Some also change a print's material, or an option they work with. */
+  const picked = (q: Opt, v: string): Partial<Snap> => { const [id, ...l] = q.needs ?? [], has = st().set?.[id!] ?? "", set = with_(q.id, v, q.or ?? q.items[0][0]); return { set: id && !l.includes(has) ? { ...set, [id]: l[0] } : set, ...(q.id === "screen" ? { tex: undefined } : {}) }; }, idleOpt = (q: Opt) => (q.id === "screen" && !!st().tex) || (!!q.needs && !q.needs.slice(1).includes(st().set?.[q.needs[0]] ?? ""));
   const wears = () => byRank(st().study.wears ?? [], (t) => idOf(st().study.id, t)), some = () => (every() || wears().length <= 8 ? wears() : wears().filter((t, i) => i < (isPrint() ? 8 : 7) || t === st().tex));
   const Btn = (p: { id: string; icon: IconName; children: string; done?: string; main?: boolean; go: () => void }) => <button class="act" classList={{ main: p.main, all: p.main && !n() }} disabled={did() === p.id + "…"} onClick={p.go}><span classList={{ hide: did() === p.id }}><Icon is={p.icon} />{p.children}</span><span class="done" classList={{ show: did() === p.id }}>{p.done ?? "Saved"}</span></button>;
   const Made = () => <Show when={st().study.wears}><div class="choice" role="group" aria-label={isPrint() ? "Made of" : "Finish"}><h3>{isPrint() ? "Or made of" : "Finish"} <Show when={wears().length > 8}><button class="more" onClick={() => setEvery(!every())}>{every() ? "Show fewer" : `Show all ${wears().length + (isPrint() ? 0 : 1)}`}</button></Show></h3><div class="chips"><Show when={!isPrint()}><Chip name="As drawn" on={!st().tex} how={{ ...st(), tex: undefined }} go={() => change({ tex: undefined })} /></Show><For each={some()}>{(t) => <Chip name={texture(t)!.name} on={st().tex === t} how={{ ...st(), tex: t }} go={() => change({ tex: t })} />}</For></div></div></Show>;
   return (
     <div class="stage" role="dialog" aria-label={st().study.name}>
       <div class="area" classList={{ near: near() }} ref={area} onClick={(e) => e.target === area && setStage()}>
-        <canvas ref={cv} role="img" aria-label={`${st().study.name}. ${out()?.line ?? ""}`} classList={{ gone: play() || feed() }} style={{ width: `${z().w * k()}px`, height: `${z().h * k()}px` }} onClick={zoom} />
+        <canvas ref={cv} role="img" aria-label={`${st().study.name}. ${out()?.line ?? ""}`} classList={{ gone: play() || feed(), hand: moves() }} onPointerDown={grab} style={{ width: `${z().w * k()}px`, height: `${z().h * k()}px` }} onClick={zoom} />
         <Show when={feed() && out()}><Feed n={n()} get={() => png("strips")} /></Show>
         <Show when={play() && st().study.id === "stare"}><Stare /></Show>
         <Show when={play() && st().study.id === "memory"}><Memory done={(g) => { setGuess(g); setPlay(false); }} /></Show>
@@ -74,7 +86,8 @@ export function Stage() {
           <Show when={!st().study.still || st().study.opts || st().study.wears}><div class="redo"><Show when={!st().study.still}><button class="act" onClick={again}><Icon is="again" />{/^gradient/.test(st().study.id) ? "New lines" : "Draw again"}</button></Show><button class="act" disabled={!past().length} onClick={undo}><Icon is="undo" />Undo</button><button class="act" disabled={!changed()} onClick={reset}><Icon is="reset" />Reset</button></div></Show>
           <Show when={isSurvey()}><Pick name="Layout" value={st().layout ?? "strips"} items={LAYOUTS as unknown as [string, string][]} set={(id) => { setLayout(id as "strips"); setStage({ ...st(), layout: id as "strips" }); }} /></Show>
           <Show when={st().study.dark}><Pick row name="Background" value={night() ? "dark" : "light"} items={[["light", "Light"], ["dark", "Dark"]]} set={(v) => setNight(v === "dark")} /></Show>
-          <For each={st().study.opts}>{(q) => { const def = q.or ?? q.items[0][0], at = () => st().set?.[q.id] ?? def; return q.plain ? <Pick row name={q.name} value={at()} items={q.items as [string, string][]} set={(v) => change({ set: with_(q.id, v, def) })} /> : <><div class="choice" role="group" aria-label={q.name}><h3>{q.name}</h3><div class="chips"><For each={q.items as [string, string][]}>{([v, name]) => <Chip name={name} on={at() === v && !(q.id === "screen" && st().tex)} how={{ ...st(), ...(q.id === "screen" ? { tex: undefined } : {}), set: with_(q.id, v, def) }} go={() => change({ set: with_(q.id, v, def), ...(q.id === "screen" ? { tex: undefined } : {}) })} />}</For></div></div>{q.id === "screen" ? <Made /> : undefined}</>; }}</For>
+          <For each={st().study.opts?.filter((q) => !q.when || q.when(model()!))}>{(q) => { const def = q.or ?? q.items[0][0], at = () => st().set?.[q.id] ?? def; return q.plain ? <Pick row name={q.name} value={at()} items={q.items as [string, string][]} set={(v) => change({ set: with_(q.id, v, def) })} /> : <><div class="choice" role="group" aria-label={q.name}><h3>{q.name}</h3><div class="chips"><For each={q.items as [string, string][]}>{([v, name]) => <Chip name={name} on={at() === v && !idleOpt(q)} how={{ ...st(), ...picked(q, v) }} go={() => change(picked(q, v))} />}</For></div></div>{q.id === "screen" ? <Made /> : undefined}</>; }}</For>
+          <Show when={moves()}><label class="grain zoomer"><b>Picture size</b><input type="range" min={roams(model()!, st()) ? 50 : 100} max="300" step="1" value={+(st().set?.z ?? 100)} onInput={(e) => { if (!drag()) { idle = true; snap(); setDrag(true); } goal = with_("z", e.currentTarget.value, "100") ?? {}; push(); }} onChange={() => { idle = true; push(); setDrag(false); }} /></label></Show>
           <Show when={st().study.id === "gradients"}><PickOne go={(line) => { const { turn } = st(); setKept({ ...kept(), gradient: { turn, grain: 1, set: { line } } }); open(studyBy("gradient")!); }} /></Show>
           <Show when={st().study.id === "gradient"}><GradientEditor begin={snap} put={(set) => tune({ set })} file={`${cur()!.name}-gradient`.replace(/[^\w-]+/g, "-").toLowerCase()} /></Show>
           <Show when={!isPrint()}><Made /></Show>

@@ -8,7 +8,7 @@ export type Opts = { w: number; h: number; r: Rng; seed: number; all: Model[]; g
 /** The texture survey's own choices. */
 export type Pick5 = { picks?: string[]; layout?: "strips" | "bands" | "chart" | "blots" | "patch"; grain?: number; set?: Record<string, string>; night?: boolean; framed?: boolean; tex?: string }; // framed: the colors and their codes are listed beside the study
 /** One choice a study offers. The first item is the default, unless `or` names another. */
-export type Opt = { id: string; name: string; items: [string, string][]; plain?: boolean; or?: string };
+export type Opt = { id: string; name: string; items: [string, string][]; plain?: boolean; or?: string; needs?: string[]; when?: (m: Model) => boolean }; // needs: another option, then its values that this one works with; choosing here sets the first of them
 /** What was chosen, or the default. */
 export const chose = (o: Pick5, id: string, or: string) => o.set?.[id] ?? or;
 export type Study = {

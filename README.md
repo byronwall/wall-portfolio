@@ -23,8 +23,8 @@ pnpm check:draw     # draws everything on every sample and on awkward inputs
 
 The Prints tab makes pictures to post. It has two halves, split by what you bring:
 
-- **From colors** needs no picture. It draws eight shapes (swirl, rings, folds, liquid, hills, tiles, dusk, balls), a ribbon, painted bands and five materials side by side. The colors come from a starter palette, typed codes or any picture.
-- **From your picture** prints a picture of yours, or makes it of a material. The samples only show what each print does.
+- **From colors** needs no picture. It draws eight shapes (swirl, rings, folds, liquid, hills, tiles, dusk, balls), a ribbon and five materials side by side. The colors come from a starter palette, typed codes or any picture.
+- **From your picture** prints a picture of yours, or makes it of a material. One thing lit from the side on a plain background works best: the tool finds that background and clears it, and the picture can then sit partly off the page. Three museum photos of marble heads show this. A busy picture keeps its background.
 
 A print is a source, a screen (dots, lines, grain and so on) or a material (one of the textures), and a few inks. `src/screen.ts` holds the screens, `src/studies/prints.ts` holds the prints and the materials each one offers, and `PRESETS` in `src/studies/index.ts` holds the cards on the wall. The starter palettes are in `src/state.ts`.
 
@@ -53,7 +53,7 @@ In the app, Themes has the same instructions behind Copy agent prompt, and Edit 
 
 Spilled out, which draws several pictures at once, is set aside in `src/studies/index.ts` until there is a section for that kind of study.
 
-Seven of the sample pictures in `public/samples` were painted by `tools/samples.ts`. The other twenty are public-domain, CC0 or Unsplash License pictures from Wikimedia Commons, the Cleveland Museum of Art, StockSnap, rawpixel and Unsplash, credited in `src/credits.ts`. `public/thumbs` holds a 180-pixel copy of each.
+Seven of the sample pictures in `public/samples` were painted by `tools/samples.ts`. The other twenty-three are public-domain, CC0 or Unsplash License pictures from Wikimedia Commons, the Metropolitan Museum of Art, the Cleveland Museum of Art, StockSnap, rawpixel and Unsplash, credited in `src/credits.ts`. `public/thumbs` holds a 180-pixel copy of each.
 
 With **Art page** on, the stage shows a page like a plate in an art book, and Save and Copy write that page. With it off, they write the study alone. The page is `frame` in `src/share.ts`: the study with wide margins, then the source picture with separate swatches beside it, in one row or two. A study on a plain quiet ground lends it to the page. The codes are set in Newsreader, which is used nowhere else. The address holds the sample, the open study with its settings, Art page, the size and the background, so a refresh changes nothing; your own picture never goes in it. A saved image that shows the picture names who made it at the bottom left: every Art page, and each study marked `shows`. `creditLine` in `src/credits.ts` writes that line, and a copied link keeps the name of its sample. A click on the picture opens it by itself with zoom and pan (`src/View.tsx`); it comes before the first study in Previous and Next. `src/Controls.tsx` has the shared controls: a Pick chooses one of a few, a Switch turns one thing on or off, and a filled button is the one main action. A study gets `framed` when its colors are on the page, and leaves out its own list of colors. No picture carries a title or a caption. Studies that show the source themselves (`own`) are saved as they are.
 
