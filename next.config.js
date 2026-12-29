@@ -33,6 +33,12 @@ const nextConfig = {
       { source: "/skills/solid-ssr", destination: "/skills", permanent: true },
       { source: "/projects/plan-viewer", destination: "/projects/planboard", permanent: true },
       { source: "/projects/product-grid-management", destination: "/projects/boxtown", permanent: true },
+      // Sites that byroni.us served from GitHub Pages before this portfolio. They still live there.
+      {
+        source: "/:site(excel-vba-book|bUTL|project|decision-helper)/:path*",
+        destination: "https://byronwall.github.io/:site/:path*",
+        permanent: true,
+      },
     ];
   },
 };

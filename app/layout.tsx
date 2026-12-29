@@ -69,10 +69,9 @@ export const metadata: Metadata = {
 };
 
 const gaId = "G-GQQ3NPGZYD";
-// Keeps two kinds of visit out of the Analytics numbers:
-// - A crawler that opens each page once with an iPhone-sized screen but no iPhone user agent. It sends nothing.
-// - Pages that return 404. They send no page view, but a reader who moves on to a real page still counts.
-const gaScript = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}(function(){if(screen.width===375&&screen.height===812&&!/iPhone/.test(navigator.userAgent))return;var nav=performance.getEntriesByType("navigation")[0];gtag("js",new Date());gtag("config","${gaId}",nav&&nav.responseStatus===404?{send_page_view:false}:{})})()`;
+// A crawler opens each page once with an iPhone-sized screen but no iPhone user agent.
+// Tag it with the user property visitor_type=crawler, so Analytics reports can filter it out.
+const gaScript = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());if(screen.width===375&&screen.height===812&&!/iPhone/.test(navigator.userAgent))gtag("set","user_properties",{visitor_type:"crawler"});gtag("config","${gaId}");`;
 
 const cx = (...classes) => classes.filter(Boolean).join(" ");
 
