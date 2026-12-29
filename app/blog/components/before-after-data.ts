@@ -31,7 +31,7 @@ const same = (w: number, h: number): Comparison["size"] => ({ before: [w, h], af
 
 export const COMPARISONS: Record<string, Comparison> = {
   "srcly-2x2": {
-    title: "Srcly 2×2",
+    title: "srcly 2×2",
     size: same(760, 728),
     changes: [
       { text: "The name and count you just clicked, said again", before: [[5, 490, 138, 22]], after: [[6, 493, 248, 21]] },
@@ -71,7 +71,7 @@ export const COMPARISONS: Record<string, Comparison> = {
     ],
   },
   "srcly-landing": {
-    title: "Srcly landing page",
+    title: "srcly landing page",
     size: same(1280, 1360),
     changes: [
       { text: "Folder names in the navigation became words", before: [[18, 20, 598, 26]], after: [[18, 20, 672, 26]] },
@@ -113,7 +113,7 @@ export const COMPARISONS: Record<string, Comparison> = {
     ],
   },
   "srcly-findings": {
-    title: "Srcly findings",
+    title: "srcly findings",
     size: same(1120, 580),
     changes: [
       { text: "Missed: two different totals", note: "missed", before: [[8, 17, 300, 22], [262, 85, 144, 21]], after: [[8, 17, 210, 22], [262, 85, 144, 21]] },

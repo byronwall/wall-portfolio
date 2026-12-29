@@ -9,7 +9,7 @@ image: "/images/posts/how-to-stress-test-a-code-parser/og.png"
 ogImage: "/images/posts/how-to-stress-test-a-code-parser/og.png"
 ---
 
-[Srcly](https://github.com/byronwall/srcly) is my tool for looking at a whole codebase at once. You point it at a folder and it goes through every file: TypeScript, Python, Markdown, CSS and a bunch of others. It uses [tree-sitter](https://tree-sitter.github.io/tree-sitter/) to parse each one, measures the functions inside, and writes one big tree of JSON.
+[srcly](https://github.com/byronwall/srcly) is my tool for looking at a whole codebase at once. You point it at a folder and it goes through every file: TypeScript, Python, Markdown, CSS and a bunch of others. It uses [tree-sitter](https://tree-sitter.github.io/tree-sitter/) to parse each one, measures the functions inside, and writes one big tree of JSON.
 
 I had agents rebuild that scan to make it faster, once in Python and once in Blood, a new systems language. That's [its own post](/blog/asked-for-blood-got-faster-python). What matters here is that the JSON had to come out the same as before.
 
@@ -31,7 +31,7 @@ Before you compare anything, run the trusted version a few times and see if it a
 for i in 1 2 3; do python3 -c "print({'depth', 'props', 'hooks'})" | shasum; done
 ```
 
-That's the same line of Python three times, and you'll usually get different answers. Python doesn't keep a set in the same order from one run to the next. Srcly had one of those in its output. An early check on a small folder said the old scan was stable. Then the new Python got marked as different on a real repo, because the old scan didn't match itself. The fix was to ignore the order of that one list of keys.
+That's the same line of Python three times, and you'll usually get different answers. Python doesn't keep a set in the same order from one run to the next. srcly had one of those in its output. An early check on a small folder said the old scan was stable. Then the new Python got marked as different on a real repo, because the old scan didn't match itself. The fix was to ignore the order of that one list of keys.
 
 Now you need something to do the comparing. This is a small version you can run. The parser being tested is a regular expression that looks for Python functions, and the one it has to match is Python's own.
 
@@ -177,7 +177,7 @@ Here's what the weird files found in srcly:
 
 Nobody is going to write 254 nested functions. A program that generates code could, and one bad file shouldn't cost you the other 2,000.
 
-So that one got fixed. Srcly now counts all 254 and lists the first 200 levels, and the file says that 54 more weren't listed. Not every deep file works. CSS nested 1,000 levels still fails, but it's only that file and the rest of the scan finishes.
+So that one got fixed. srcly now counts all 254 and lists the first 200 levels, and the file says that 54 more weren't listed. Not every deep file works. CSS nested 1,000 levels still fails, but it's only that file and the rest of the scan finishes.
 
 ## Go after the program around the parser
 

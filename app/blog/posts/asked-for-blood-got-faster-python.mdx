@@ -11,7 +11,7 @@ ogImage: "/images/posts/asked-for-blood-got-faster-python/og.png"
 
 ![Time to scan the srcly repo. Python before: 3.04 seconds. Python after: 0.64 seconds, 4.7x faster. Blood: 0.29 seconds, 10.6x faster.](/images/posts/asked-for-blood-got-faster-python/og.png)
 
-[Srcly](https://github.com/byronwall/srcly) is my tool for looking at a whole codebase at once. You point it at a repo and it goes through every file, measures the functions inside, and builds a tree the app can draw. Its own repo has 1,841 files and a scan of it took about 3 seconds. [explorEDA](https://exploreda.dev) has 2,578 files and took 3.8.
+[srcly](https://github.com/byronwall/srcly) is my tool for looking at a whole codebase at once. You point it at a repo and it goes through every file, measures the functions inside, and builds a tree the app can draw. Its own repo has 1,841 files and a scan of it took about 3 seconds. [explorEDA](https://exploreda.dev) has 2,578 files and took 3.8.
 
 The part that does the scanning is Python. [Blood](https://blood-lang.org/) is a new systems language whose repo went public on December 12. I asked Claude which of my projects would benefit from it, then had it find some piece of srcly to rewrite in Blood with a before and after, and tell me what it would take to see a drastic improvement.
 
