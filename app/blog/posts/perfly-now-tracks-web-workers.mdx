@@ -1,0 +1,79 @@
+---
+title: perfly now tracks web workers instead of missing them
+publishedAt: 2026-12-28
+summary: "perfly 0.3.0 records a page and all of its web workers. A click that 0.2.0 timed at 4 ms now reads 751 ms, with the file and line of the slow code."
+project: perfly
+type: feature
+layout: interactive
+articleHero: false
+image: "/images/posts/perfly-now-tracks-web-workers/og.png"
+ogImage: "/images/posts/perfly-now-tracks-web-workers/og.png"
+---
+
+[perfly](/projects/perfly) is my tool for finding out why something is slow. As of 0.3.0, it records a page's web workers along with the page. Before this, it only recorded the page, so if your slow code was in a worker, perfly didn't see it.
+
+I found that out with my [color studies tool](/tools/color-studies), which draws 30 studies of a picture in 8 workers. ([There's a post about it](/blog/color-studies).) Claude had made it more than twice as fast this week without using perfly. So I had another session run perfly on the version from before those fixes, write down what it said, and then look at the answers.
+
+I want to be able to say "find the problem on this web page" and have an agent go drive the page and come back with the line of code. 0.2.0 couldn't do that here.
+
+## Before and after
+
+The test loads the page, picks a picture called plum, opens the Blotting paper study and saves it. This is 0.2.0:
+
+![perfly 0.2.0 on five steps in the tool. Most of the steps are thin lines near 10 ms, and one long gray bar says Blotting paper took 30 seconds](/images/posts/perfly-now-tracks-web-workers/before.webp)
+
+Higher is slower, and the scale goes up by 10 each time. The gray bar at the top is opening Blotting paper. It says 30 seconds and that the reason is unknown. In the text output for that same run, the click is 0 ms.
+
+These are the same steps on the same version of the tool, with the workers recorded:
+
+![The new perfly on the same five steps. Four long green bars between 750 and 2,250 ms, with three worker rows below them](/images/posts/perfly-now-tracks-web-workers/after.webp)
+
+| ms | 0.2.0 | 0.3.0 | Real |
+| --- | --- | --- | --- |
+| Load | 164 | 958 | 786 |
+| Pick plum | 3.7 | 751 | 654 |
+| Blotting paper | 146 | 1,228 | 1,035 |
+| Save | 12.6 | 2,271 | ? |
+
+Real is without perfly, and I don't have that one for the save. Those are the middle of three runs. perfly made the page 15 to 22% slower while it recorded, so use it to find the code and then time your fix without it.
+
+The 3.7 ms was correct for the page itself, which hands out the work and waits. The other 650 ms was in the workers.
+
+## It names the code in the worker
+
+0.2.0 ran three times and never named a function that draws a study. 0.3.0 does it in all three runs, with the file and line from the source map:
+
+```text
+F3  load /tools/color-studies/
+    spends 445 ms of 985 ms in
+    the function at breakdown.ts:18.
+```
+
+That one made an object for every pixel in the picture and then sorted them, twice. Fixing it took one drawing of those studies from about 360 to 60 ms.
+
+![Blotting paper with nine colors from a print. Each one climbs its strip and separates into several shades](/images/posts/color-studies/blotter.jpg)
+
+Blotting paper is the other big one. For every wet pixel, it worked out the same constant color again. perfly points at that loop or at something it calls in all three runs. Fixing the loop took a full-size drawing from about 1,450 to 680 ms.
+
+## How it follows the work
+
+The first version of this followed the messages between the page and its workers. That worked for this page, but perfly was still finding out what caused what by patching browser functions one at a time. Anything it didn't patch was invisible.
+
+It turns out Chrome already keeps track of this. When you record a trace, it writes down which piece of code started which other piece, for the page and every worker. perfly now reads that. A click ends when the page and all of its workers are quiet, and the work in the workers counts for the click that asked for it.
+
+## Other changes in 0.3.0
+
+- `--do` can type, press keys, upload a file and wait for something to show up, so an agent can go through a whole flow and not only click.
+- What you type is not saved in the recording.
+- If the page asks a question in a dialog, perfly says no unless you add `--do 'answer yes'`. It could be asking to delete something.
+- With `--show`, where you use the page yourself, Ctrl-C now keeps the recording.
+
+## What it still misses
+
+The other session found and fixed a dozen or so slow spots, and perfly didn't find any that it had missed.
+
+It nearly missed one of the best ones. Touching shapes was checking every corner against every edge over and over, and fixing that made it 5 times faster. perfly has that function at about 2% of the time, far down the list, because it is one study out of 30. The other session timed each study on its own, and then it was obvious.
+
+perfly also suggested some things that don't help. It said to start the longest drawings first, to save up to 169 ms. The other session had tried changing the order, and it went from 458.3 to 458.1 ms.
+
+0.3.0 is on npm, and it all went in with [one pull request](https://github.com/byronwall/perfly/pull/33). If your page uses workers, don't trust what 0.2.0 said about it.
