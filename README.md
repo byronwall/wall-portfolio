@@ -13,7 +13,7 @@ Your blocks and cuts stay in this browser. The address holds the rest of the loo
 `src/plates` holds the blocks, `src/press.ts` cuts and prints them, `src/slide.ts` is the loop, `src/repeat.ts` makes the export files, and `src/Label.tsx` is the label.
 `node tools/sheet.mjs` makes the contact sheets and `node tools/try.mjs` and `node tools/views.mjs` check the controls and the views. All need the app to run, and take Playwright from `../plan-viewer`.
 
-Curwen and Die Fläche plates are traced from photos of work from 1928 and before. `tools/trace/` lays every repeat in a photo over the others, averages them, and cuts out each ink; `parity.py` sets each photo beside the tool's print. New blocks only take ideas from later papers.
+Curwen and Die Fläche plates are traced from photos of work from 1928 and before. `tools/trace/` lays every repeat in a photo over the others, averages them, and cuts out each ink; Run `avg.py`, then `morph.py` (flames only: its photo holds barely one repeat), `cut.py` and `put.mjs`. `parity.py` sets each photo beside the tool's print. New blocks only take ideas from later papers.
 
 ## Publish
 

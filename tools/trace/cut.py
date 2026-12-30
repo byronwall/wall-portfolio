@@ -1,8 +1,8 @@
-import re,cv2,numpy as np,json,sys,potrace,warnings; warnings.filterwarnings("ignore"); sys.path.insert(0,"tools/trace"); from cfg import C
+import re,cv2,numpy as np,json,sys,potrace,warnings; warnings.filterwarnings("ignore"); sys.path.insert(0,"tmp/trace"); from cfg import C
 from scipy import ndimage as nd
 from multiprocessing import Pool
 import hand
-P={p["id"]:p for p in json.load(open("tools/trace/plates.json"))}
+P={p["id"]:p for p in json.load(open("tmp/trace/plates.json"))}
 hexa=lambda h:np.float32([int(h[k:k+2],16) for k in (5,3,1)]); tohex=lambda c:"#%02x%02x%02x"%tuple(int(round(float(v))) for v in np.clip(c[::-1],0,255))
 L=lambda c:cv2.cvtColor(np.float32(c).reshape(1,-1,3)/255,cv2.COLOR_BGR2LAB)[0]
 ACROSS={"squares":10.4,"garden":2.3,"mills":7,"quilt":4.6,"tulips":4,"wheels":4.4,"coral":4.6,"sprigs":4.8,"baskets":3,"urns":1.9,"shells":4.6}; SIZE=1000
