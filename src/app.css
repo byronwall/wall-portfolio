@@ -1,0 +1,47 @@
+/* One face, two inks. The page takes its paper and its type color from the plate on the press.
+   Signals: italic = you can change it. Hover = the word fills with ink. Pressed = lighter fill. Chosen = a rule under it. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #e9e0cc; }
+body { font: 400 17px/1.3 "Libre Bodoni", "Bodoni 72", Didot, serif; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; outline: none; }
+h1, h2, p { margin: 0; font-weight: 400; } i { font-style: italic; }
+.page { position: fixed; inset: 0; color: var(--ink); }
+.sheet { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; } .sheet.pulling { cursor: grabbing; }
+.bad { position: absolute; inset: 40% 20%; text-align: center; font-size: 22px; }
+
+.label { position: absolute; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+.type { width: 100%; padding: 26px 42px; display: flex; flex-direction: column; align-items: center; }
+.type h1 { height: 50px; font-size: 37px; line-height: 50px; letter-spacing: .1em; margin-right: -.1em; text-transform: uppercase; white-space: nowrap; } .type h1.long { font-size: 26px; letter-spacing: .08em; }
+.by { font-style: italic; font-size: 16px; margin-bottom: 14px; } .by a { color: inherit; text-decoration: none; }
+.lines { position: relative; width: 100%; }
+.line { position: relative; display: grid; grid-template-columns: 82px 1fr 92px; align-items: center; gap: 0 14px; height: 29px; padding: 0 8px; margin: 0 -8px; cursor: ew-resize; outline: none; touch-action: none; }
+.line > span:first-child { text-align: right; font-size: 15px; } .line > i { font-size: 18px; white-space: nowrap; }
+.rail { position: relative; height: 13px; border-bottom: 1px solid; } .rail b { position: absolute; bottom: -4.5px; left: calc(var(--at) * 100%); width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: currentColor; }
+.rail.stops { border: 0; background: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px calc((100% - 1px) / var(--n))) bottom / 100% 5px no-repeat; }
+.dabs { display: flex; align-items: center; gap: 5px; height: 40px; margin: 14px 0 8px; } .dabs > button:not(.word) { width: 34px; height: 34px; } .dabs svg, .shelf svg { display: block; width: 100%; height: 100%; overflow: visible; } .dabs path, .shelf path { fill: currentColor; stroke: transparent; stroke-width: 1.6; } .dabs .bare path { stroke: var(--ink); stroke-width: 1; } .dabs .word { margin-left: 9px; }
+.word { font-style: italic; font-size: 17px; line-height: 26px; padding: 0 8px; white-space: nowrap; }
+.foot { display: flex; justify-content: center; gap: 4px; } .num { width: 218px; font-variant-numeric: tabular-nums; } .turn { font-style: normal; font-size: 22px; width: 32px; }
+.shelf { position: absolute; inset: -4px -8px; display: grid; grid-template-columns: repeat(7, 38px); justify-content: center; align-content: center; gap: 8px 10px; background: var(--paper); } .shelf > button:not(.word) { width: 38px; height: 38px; } .shelf .word { grid-column: span 3; line-height: 38px; } .shelf input { position: absolute; right: 60px; bottom: 30px; width: 1px; height: 1px; opacity: 0; padding: 0; border: 0; }
+.tab { position: absolute; left: 22px; bottom: 22px; display: flex; align-items: center; gap: 5px; height: 38px; padding: 0 14px; background: var(--paper); color: var(--ink); font-style: italic; font-size: 18px; } .tab i { width: 12px; height: 12px; border-radius: 50%; } .tab i:last-of-type { margin-right: 6px; }
+
+.book { position: fixed; inset: 0; overflow: hidden auto; padding: 54px clamp(24px, 4vw, 72px) 70px; background: #e9e0cc; color: #231f1b; scrollbar-gutter: stable; --ink: #231f1b; --paper: #e9e0cc; }
+.book header { display: flex; flex-direction: column; align-items: center; gap: 6px; } .book h1 { font-size: 40px; letter-spacing: .08em; text-transform: uppercase; text-align: center; text-wrap: balance; line-height: 1.15; } .book header p { font-style: italic; font-size: 19px; }
+.book section { margin-top: 44px; } .book h2 { font-size: 24px; letter-spacing: .07em; text-transform: uppercase; } .book section > p { font-style: italic; margin: 1px 0 16px; }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 22px 18px; }
+.swatch { text-align: left; } .swatch canvas { display: block; width: 100%; height: auto; aspect-ratio: 300 / 380; } .swatch span { display: flex; gap: 9px; margin-top: 5px; padding: 1px 6px; margin-left: -6px; } .swatch b { font-weight: 400; min-width: 20px; font-variant-numeric: tabular-nums; } .swatch[aria-current=true] i { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+
+@media (max-width: 460px) {
+  .type { padding: 26px 30px; } .type h1 { font-size: 30px; } .type h1.long { font-size: 21px; }
+  .line { grid-template-columns: 60px 1fr 74px; gap: 0 10px; } .line > i { font-size: 17px; }
+  .dabs { gap: 2px; } .dabs .word { margin-left: 2px; } .word { font-size: 15px; padding: 0 5px; } .num { width: 196px; }
+  .shelf { grid-template-columns: repeat(7, 32px); gap: 8px; } .shelf > button:not(.word) { width: 32px; height: 32px; }
+}
+
+/* States */
+.line:focus-visible, .word:focus-visible, .tab:focus-visible, .swatch:focus-visible span { background: var(--ink); color: var(--paper); }
+.dabs > button:focus-visible path, .shelf > button:focus-visible path, .dabs > [aria-expanded=true] path, .shelf > [aria-pressed=true] path { stroke: var(--ink); }
+@media (hover: hover) {
+  .line:hover, .word:hover, .tab:hover, .swatch:hover span { background: var(--ink); color: var(--paper); }
+  .by a:hover { background: var(--ink); color: var(--paper); } .dabs > button:hover path, .shelf > button:hover path { stroke: var(--ink); }
+}
+.line:active, .word:active, .tab:active, .swatch:active span, .by a:active { background: color-mix(in srgb, var(--ink) 76%, var(--paper)); color: var(--paper); } .dabs > button:active path, .shelf > button:active path { opacity: .75; }

@@ -1,0 +1,17 @@
+import { light } from "./press.ts";
+/** Sets of ink to print any plate in. Each goes from paper to darkest. */
+const SETS = [
+  ["#f3ead6", "#e8b23a", "#e2573b", "#3f7f6b", "#1e2b3c"], ["#e9e4d4", "#a9bcc4", "#d98b72", "#5d6f8e", "#22242e"], ["#f7e6d3", "#f29f86", "#d8435a", "#7d2a4d", "#2a1730"],
+  ["#eef0df", "#c8cf7a", "#6fa56d", "#2f6c60", "#142f33"], ["#f5efe2", "#f2c1c4", "#6fa9b8", "#d2492f", "#1f3b63"], ["#dfd0ae", "#c99a3c", "#a8482b", "#566047", "#23201b"],
+  ["#1d2233", "#33507a", "#d86f52", "#e9b64f", "#f4ead4"], ["#143c38", "#2f7a68", "#e07f63", "#f0c56a", "#f6ecd6"], ["#5a1a2b", "#a5343c", "#e58a5b", "#f1c27b", "#f8ead2"], ["#f4f1ea", "#c9c4b8", "#8d877c", "#4b4742", "#191817"],
+];
+/** Prints a plate in another set: its lightest ink takes the lightest of the set, and so on, so the drawing keeps its contrast. */
+export function dress(inks: string[], n: number): string[] {
+  if (n % (SETS.length + 1) === 0) return inks;
+  const set = SETS[(n % (SETS.length + 1)) - 1], up = [...set].sort((a, b) => light(b) - light(a)), order = inks.map((_, i) => i).sort((a, b) => light(inks[b]) - light(inks[a])), flip = light(set[0]) < 0.4;
+  const out: string[] = []; order.forEach((i, r) => { const t = inks.length === 1 ? 0 : (r / (inks.length - 1)) * (up.length - 1), q = flip ? up.length - 1 - t : t; out[i] = up[Math.round(q)]; });
+  const seen = new Set<string>(); out.forEach((c, i) => { if (seen.has(c)) out[i] = up.find((q) => !seen.has(q)) ?? c; seen.add(out[i]); }); return out;
+}
+export const DRESSES = SETS.length + 1;
+/** The shelf: one row of papers, then inks by color. */
+export const SHELF = ["#f6eedc", "#efe2c4", "#d9c39a", "#c9c6bd", "#e9b9b2", "#ee8177", "#e2492f", "#a8322b", "#5b1a2a", "#eba524", "#cdb13a", "#93a23c", "#3f9f6c", "#2f6c60", "#143c38", "#5fb3ae", "#1f86a4", "#8397ae", "#4f7cc6", "#1f4480", "#26306a", "#8a4a86", "#33281c", "#17171d"];
