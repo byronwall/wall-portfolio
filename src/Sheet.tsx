@@ -8,7 +8,8 @@ import { away, go, keep, kept, look, plate, reink, run, setAway, setLook, settin
 /** How far the label lies from the middle. It starts to the left, so most of the sheet is clear. */
 export const [spot, setSpot] = createSignal<[number, number]>(kept("spot", [innerWidth > 1000 ? -innerWidth * 0.24 : 0, 0]));
 export const [lifted, setLifted] = createSignal(false);
-export const LABEL = { w: 430, h: 466 };
+// A touch screen has no hover, so there the names under the pictures always show and the label is taller.
+export const LABEL = { w: 430, h: matchMedia("(hover: none)").matches ? 470 : 436 };
 // How far the page has gone from a cover to a border, and how far the label is put away.
 export const [bord, setBord] = createSignal(setting() === "border" ? 1 : 0), [gone, setGone] = createSignal(away() ? 1 : 0);
 export const soft = (v: number) => (v < 0.5 ? 4 * v ** 3 : 1 - (2 - 2 * v) ** 3 / 2);

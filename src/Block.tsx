@@ -17,7 +17,7 @@ const theInk = () => Math.min(ink(), look.inks.length - 1);
 /** Where the block lies on the screen: its scale, how far the sheet moves to show it, and the matrix from the block to the window. */
 export type Bench = { k: number; pan: [number, number]; to: M; card: Box };
 export function bench(p: Plate, W: number, H: number): Bench {
-  const slim = W < 760, card = slim ? { x: 14, y: H - 470, w: W - 28, h: 456 } : { x: 34, y: Math.max(14, (H - 492) / 2), w: 376, h: Math.min(492, H - 28) }, area = slim ? { x: 0, y: 0, w: W, h: card.y } : { x: card.x + card.w, y: 0, w: W - card.x - card.w, h: H };
+  const slim = W < 760, card = slim ? { x: 14, y: H - 542, w: W - 28, h: 528 } : { x: 34, y: Math.max(14, (H - 540) / 2), w: 376, h: Math.min(540, H - 28) }, area = slim ? { x: 0, y: 0, w: W, h: card.y } : { x: card.x + card.w, y: 0, w: W - card.x - card.w, h: H };
   const k = Math.min((area.h * 0.6) / p.h, (area.w * 0.6) / p.w), m = grid(p, look).subs[0], c = at(m, p.w / 2, p.h / 2), pan: [number, number] = [area.x + area.w / 2 - W / 2 - k * c[0], area.y + area.h / 2 - H / 2 - k * c[1]];
   return { k, pan, to: mul([k, 0, 0, k, W / 2 + pan[0], H / 2 + pan[1]], m), card };
 }
