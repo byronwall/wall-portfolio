@@ -21,7 +21,7 @@ try {
   await pg.mouse.move(200, 150); await pg.mouse.down(); await pg.mouse.move(330, 152, { steps: 8 }); await pg.mouse.up(); ok("drag slides rows", (await q()).has("m"), (await q()).get("m"));
   await line("repeat").click(); await tab("print"); await line("laid").click(); let u = await q(); ok("words step on", u.get("s") === "straight" && u.get("l") === "ripple"); await shot("ripple");
   await line("laid").click(); await pg.mouse.move(1200, 420); await pg.waitForTimeout(200); await shot("glass"); await line("laid").click(); await pg.waitForTimeout(200); await shot("wheel"); await line("laid").click();
-  const box = await line("ink").boundingBox(); await pg.mouse.move(box.x + 30, box.y + 10); await pg.mouse.down(); await pg.mouse.move(box.x + 120, box.y + 10, { steps: 6 }); await pg.mouse.up(); ok("drag a line", +(await q()).get("w") > 0.7);
+  const box = await line("ink").boundingBox(), w0 = +((await q()).get("w") ?? 0.12); await pg.mouse.move(box.x + 30, box.y + 10); await pg.mouse.down(); await pg.mouse.move(box.x + 120, box.y + 10, { steps: 6 }); await pg.mouse.up(); ok("drag a line", +(await q()).get("w") - w0 > 0.3, [w0, (await q()).get("w")]);
   await tab("layout"); ok("nothing on the label moved", same(r0, await rects()));
   await pg.locator(".dabs button").nth(2).click(); await shot("shelf"); await pg.locator(".shelf button").nth(17).click(); ok("ink changes", (await q()).get("i")?.includes("8397ae")); await pg.keyboard.press("Escape"); ok("Escape shuts the shelf", (await pg.locator(".shelf").count()) === 0);
   await pg.locator("text=as it was").click(); u = await q(); ok("reset", [...u.keys()].join() === "p", u.toString());

@@ -1,121 +1,19 @@
 import type { Plate } from "../plate.ts";
-import { blob, brush, curve, ell, fill, hatch, inside, line, over, path, petal, poly, put, rect, round, spin, type Mark } from "../shapes.ts";
+import { TRACED } from "./traced.ts";
 
-// Redrawn from the Curwen Press pattern papers of 1928 and before, in @buxtonw's thread. Numbers are places measured on the photos.
+// Curwen Press pattern papers of 1928 and before, from @buxtonw's thread.
 const link = "https://x.com/buxtonw/status/2137530255896121679", by = "Curwen Press, 1928";
 
-const mills: Plate = (() => {
-  const mill = (bars: Mark[]): Mark[] => [...spin([line(1, 5, poly(0, 0, 66, 0, 66, -66)), ...[16, 29, 42, 55].map((x) => line(1, 4, path(x, 0, x, -x)))], 0, 0, 4), ...bars];
-  const up = [0, 1, 2, 3, 4, 5].map((k) => line(1, 5, path(66 + k * 13.6, 66, 66 + k * 13.6, 134))), flat = [0, 1, 2, 3, 4, 5].map((k) => line(1, 5, path(66, 66 + k * 13.6, 134, 66 + k * 13.6)));
-  return { id: "mills", name: "Red mills", by, link, w: 200, h: 400, inks: ["#cdb994", "#cf3a20"], across: 6, marks: [...put(mill(up), 100, 100), ...put(mill(flat), 100, 300)] };
-})();
-
-const quilt: Plate = (() => {
-  const C = 161, dots = [[-24, -24], [0, -24], [24, -24], [-12, 0], [12, 0], [-24, 24], [0, 24], [24, 24]];
-  const net = hatch(0, 0, 322, 322, 9, 0) + hatch(0, 0, 322, 322, 9, 90);
-  const corner: Mark[] = [fill(0, poly(44, 122, 122, 122, 122, 44)), fill(1, poly(84, -44, 122, -44, 84, -6)), fill(1, poly(84, 44, 122, 44, 84, 6))];
-  return { id: "quilt", name: "Green quilt", by, link, w: 322, h: 322, inks: ["#e9e2cf", "#3f9f6c"], across: 4.4, marks: [line(1, 1.7, net), fill(0, ell(C, C, 1)),
-    ...put([...spin(corner, 0, 0, 4), ...spin([fill(0, poly(0, -84, 38, -122, 0, -160, -38, -122))], 0, 0, 4), fill(0, rect(-82, -82, 164, 164)), fill(1, poly(0, -80, 80, 0, 0, 80, -80, 0)), fill(0, rect(-40, -40, 80, 80)), ...dots.map(([x, y], i) => (i % 2 ? fill(1, ell(x, y, 2.6)) : line(1, 3.4, `M${x + 4} ${y - 5}A6 6 0 1 0 ${x + 4} ${y + 5}`))),
-      ...spin([line(1, 2.4, path(-38, -122, 0, -160, 38, -122, 0, -84, -38, -122))], 0, 0, 4)], C, C),
-    ...put([fill(1, poly(0, -82, 82, 0, 0, 82, -82, 0))], 0, 0)] };
-})();
-
-const wheels: Plate = (() => {
-  const arc = (r: number, a: number, b: number) => { const p: number[] = []; for (let k = 0; k <= 9; k++) { const t = ((a + ((b - a) * k) / 9) * Math.PI) / 180; p.push(250 + r * Math.cos(t), 246 + r * Math.sin(t)); } return p; };
-  return { id: "wheels", name: "Blue wheels", by, link, w: 633, h: 553, lat: [633, -111, 246, 553], inks: ["#e4decb", "#5b83c4", "#6fbd86"], across: 3.4, marks: [
-    fill(1, brush(arc(190, 128, 262), 60, 96, 84, 40, 6)), line(0, 5, path(...arc(222, 150, 235))), line(0, 3, path(...arc(176, 165, 215)), path(...arc(196, 160, 205))), fill(1, brush(arc(238, 150, 322), 8, 13, 13, 10, 5)), line(1, 7, curve(...arc(218, 190, 326))), fill(2, brush(arc(194, 256, 334), 10, 38, 38, 36)), line(1, 7, curve(...arc(170, 215, 330)), curve(...arc(138, 175, 336))),
-    line(1, 5, hatch(380, 6, 234, 360, 19, -46, inside(372, 196, 556, 20, 613, 8, 613, 322, 560, 366, 420, 262))), line(1, 6, hatch(380, 130, 180, 200, 24, 46, inside(384, 190, 440, 140, 520, 226, 480, 320, 420, 262))), line(1, 6, path(613, 14, 613, 322)), fill(1, poly(613, 216, 613, 322, 560, 366, 470, 318)), line(0, 3, hatch(520, 200, 90, 120, 21, -46, inside(540, 290, 610, 214, 610, 270, 560, 316))),
-    fill(1, poly(4, 432, 237, 114, 230, 308, 213, 566)), line(0, 4, path(150, 250, 168, 330), path(120, 290, 142, 366), path(96, 326, 112, 392)), line(0, 3, path(214, 164, 150, 250), path(222, 176, 186, 226)),
-    fill(1, poly(237, 114, 300, 160, 356, 214, 420, 262, 560, 344, 556, 368, 400, 344, 230, 308, 232, 226, 344, 262)), fill(2, blob(237, 118, 266, 146, 300, 196, 306, 216, 284, 218, 264, 204, 234, 196)), fill(0, poly(234, 200, 266, 210, 322, 234, 342, 260, 234, 222)), fill(0, brush([320, 292, 370, 302, 450, 330], 4, 34, 6)), line(1, 3, path(330, 306, 440, 334), path(340, 294, 450, 324)),
-    fill(0, poly(230, 308, 556, 368, 213, 566)), fill(2, blob(280, 376, 330, 372, 418, 386, 404, 402, 340, 424, 286, 438)), fill(0, ell(322, 392, 17, 6, -6)), fill(1, ell(276, 382, 4), ell(272, 450, 4), ell(282, 440, 3)),
-    fill(1, poly(4, 432, 213, 566, 247, 674)), line(0, 4, path(60, 482, 206, 590), path(110, 536, 216, 616)), fill(1, poly(213, 566, 556, 367, 400, 500, 300, 556, 214, 578)), line(1, 7, path(556, 368, 247, 672)), line(1, 3.4, hatch(220, 420, 300, 250, 20, -42, inside(300, 556, 480, 440, 270, 640, 262, 610)))] };
-})();
-
-const petals8 = (i: number, r0: number, r1: number, w: number) => spin([fill(i, petal(r0, r1, w, 0.62))], 0, 0, 8, 4);
-const sprigs: Plate = (() => {
-  const star: Mark[] = [...petals8(1, 19, 58, 25), line(3, 6, ell(0, 0, 11)), fill(1, ell(-1, 1, 2.6))];
-  const cloud = line(3, 5, curve(-52, 18, -44, 2, -28, -2, -24, -18, -2, -22, 6, -8, 22, -4, 22, 14, 10, 24, -4, 14, -10, 26, -24, 28, -30, 16));
-  const leaf = (p: number[], w: number): Mark[] => [fill(2, brush(p, 4, w, w * 0.9, 3)), fill(3, brush(p.map((v, k) => v + (k % 2 ? 7 : -3)), 2, 6, 7, 2))];
-  const a = [...leaf([-24, -34, -8, -56, -14, -78, -34, -84], 23), ...leaf([-40, 24, -64, 18, -82, -2], 22), ...leaf([22, -20, 48, -34, 66, -14, 76, 12], 19), ...leaf([10, 16, 26, 26, 16, 52], 21), ...leaf([34, 2, 52, 18, 40, 48], 20), cloud];
-  const b = [...leaf([4, -28, 18, -52, 6, -78], 23), ...leaf([-36, 22, -66, 16, -88, -4], 22), ...leaf([30, 0, 58, -14, 64, -52], 18), ...leaf([24, 22, 48, 36, 82, 18], 16), ...leaf([4, 26, 6, 48, -14, 74], 19), cloud];
-  return { id: "sprigs", name: "Orange stars", by, link, w: 281, h: 278, inks: ["#d5c19b", "#e2512b", "#3b9160", "#25211c"], across: 5, marks: [...put(star, 215, 70), ...put(a, 76, 76), ...put(star, 76, 214, 14), ...put(b, 220, 212)] };
-})();
-
-const baskets: Plate = (() => {
-  const bloom: Mark[] = [...Array.from({ length: 8 }, (_, k) => put([fill(1, petal(9, 46, 27, 0.6)), fill(3, brush([-9, -20, -11, -34, -2, -47], 3, 8, 3))], 0, 0, k * 45 + (k % 3) * 5, 1, 0.86 + (k % 2) * 0.16)).flat()];
-  const comb = Array.from({ length: 11 }, (_, k) => fill(3, brush([-2 + k * 1, 14 + k * 9.6, -26 - k * 2.2, 4 + k * 9.6, -46 + Math.abs(k - 5) * 2, 12 + k * 9], 7, 5, 2)));
-  return { id: "baskets", name: "Bread and roses", by, link, w: 485, h: 175, lat: [485, 0, 245, -178], inks: ["#d3bf9a", "#dc7468", "#cdc73a", "#1f1c1a"], across: 3, marks: put([
-    ...comb, line(3, 3, path(-32, 6, -8, 96), path(-18, 0, 4, 104)),
-    fill(2, blob(20, 8, 60, -14, 98, -16, 78, 60, 40, 150, 16, 160, 4, 96, 2, 44)), line(3, 6, curve(58, -10, 18, 40, 4, 100, 18, 158)), line(3, 5, curve(98, -14, 62, 24, 36, 84, 30, 150)), line(3, 6, curve(98, -18, 106, 10, 84, 74)), fill(2, blob(46, 140, 66, 134, 58, 178, 40, 184, 36, 164)), line(3, 6, curve(68, 136, 62, 172, 44, 186, 36, 166)),
-    ...[[52, 32], [34, 62], [72, 4]].flatMap(([x, y]) => [line(3, 4, path(x - 7, y - 6, x + 7, y + 6), path(x + 7, y - 7, x - 6, y + 7))]),
-    ...put(bloom, 78, 118, 10, 0.98), ...put(bloom, 162, -6, 40), ...put(bloom, 224, 70, 80, 1.08), fill(2, round(144, 98, (t) => 33 + 6 * Math.cos(t * 2 * Math.PI * 9))), ...spin([line(3, 5, path(0, -16, 0, -29))], 144, 98, 10), fill(3, ell(144, 98, 6)), ...put([line(3, 5, round(0, 0, (t) => 21 + 6 * Math.cos(t * 2 * Math.PI * 5))), fill(1, ell(0, 0, 9))], 108, 192)], 130, 30) };
-})();
-
-const urns: Plate = (() => {
-  const ring = (a: number, b: number): Mark[] => [fill(a, ell(0, 0, 10.5)), fill(0, ell(0, 0, 6.4)), fill(b, ell(0, 0, 3.9))];
-  const dome = (eye: number, pip: number): Mark[] => [fill(3, "M2.5 45Q3 22 18 9Q32 -1 49 -1Q66 -1 81 9Q96 21 97.5 45Q50 47 2.5 45z"), fill(0, rect(49.2, -3, 1.8, 50)), fill(0, ell(50, 28, 11.5)), fill(eye, ell(50, 28, 9.6)), fill(0, ell(50, 28, 5.6)), fill(0, rect(49.1, 17, 1.8, 7), rect(49.1, 33, 1.8, 7)), fill(pip, ell(50, 28, 3.8))];
-  const foot = (i: number): Mark[] => [fill(i, "M36 172Q50 170 64 172Q65 180 74 185H26Q35 181 36 172z"), fill(i, blob(26, 188, 50, 187, 75, 188, 75, 193, 50, 193, 26, 193))];
-  const blue: Mark[] = [...dome(1, 2), fill(2, blob(3, 50, 50, 48, 97, 50, 98, 84, 97, 116, 50, 117, 3, 116, 2, 84)), ...[8, 32, 66, 89].map((x) => fill(3, blob(x - 6, 119.5, x + 6, 119.5, x + 6, 122.5, x - 6, 122.5))), ...[19, 47, 78].map((x) => fill(1, ell(x, 121, 3))), fill(2, "M3 126Q50 124 97 126Q96 150 78 162Q64 168 50 168Q34 168 20 161Q4 149 3 126z"), fill(1, rect(43, 167, 14, 5)), ...foot(2)];
-  const red: Mark[] = [...dome(2, 1), fill(1, blob(3, 50, 50, 48.5, 96, 50, 97, 60, 50, 61, 3, 60)), line(3, 1.6, ell(50, 65.5, 3)), fill(1, "M2 71Q50 69 98 71Q99 110 96 134Q90 160 64 167Q50 170 36 167Q10 160 4 134Q1 110 2 71z"), ...foot(1)];
-  return { id: "urns", name: "Urns", by: "Curwen Press, 1920s", link, w: 200, h: 396, inks: ["#f3f1e8", "#fb5134", "#1261b4", "#1d8e5c"], across: 2.1, marks: [...put(blue, 0, 4), ...put(red, 100, 4), ...put(red, 0, 202), ...put(blue, 100, 202), ...put(ring(3, 2), 0, 190), ...put(ring(3, 1), 100, 190), ...put(ring(3, 1), 0, 388), ...put(ring(3, 2), 100, 388)] };
-})();
-
-const coral: Plate = (() => {
-  const sh = (...d: string[]): Mark[] => [...put([fill(2, ...d)], -6, 5), fill(3, ...d)], tick = (x: number, y: number, a: number, l: number) => brush([x - Math.cos(a) * l, y - Math.sin(a) * l, x, y, x + Math.cos(a) * l, y + Math.sin(a) * l], 5, 11, 5);
-  const teeth = (...p: number[]) => fill(0, poly(...p));
-  return { id: "coral", name: "Coral reef", by, link, w: 628, h: 860, inks: ["#fbe3c0", "#f9674f", "#9d4a20", "#b9a04c"], ground: 1, across: 4, marks: [
-    ...sh(poly(325, 80, 380, 100, 425, 82, 448, 104, 490, 155, 436, 165, 444, 196, 482, 220, 552, 180, 445, 256, 405, 232, 375, 268, 318, 235, 352, 200, 362, 158, 372, 128)), fill(1, poly(385, 166, 414, 170, 382, 220, 360, 208)),
-    ...sh(brush([474, 122, 530, 66, 596, 4], 9, 11, 7)), ...sh(...[[492, 100], [522, 76], [550, 50], [576, 24]].map(([x, y]) => tick(x, y, 0.85, 32))),
-    ...sh(brush([436, 330, 520, 293, 580, 306, 626, 346], 4, 30, 24, 3)), ...sh(brush([450, 380, 514, 442, 540, 540, 546, 700], 9, 13, 18, 12)), ...sh(brush([530, 497, 580, 503, 642, 482], 12, 25, 3)), ...sh(brush([32, 518, 80, 470, 156, 456], 4, 30, 16)), ...sh(brush([240, 492, 296, 462, 354, 444], 14, 23, 5)),
-    ...sh(brush([350, 500, 362, 590, 380, 700], 5, 27, 9)), ...sh(brush([472, 590, 452, 650, 446, 704], 6, 27, 8)), ...sh(brush([216, 580, 186, 650, 140, 760], 7, 11, 7)), ...sh(...[600, 626, 654, 684, 714].map((y, k) => tick(206 - k * 15, y, 0.35, 34 - k * 1.5))), ...sh(brush([210, 694, 300, 680, 400, 704], 5, 20, 5)),
-    ...sh(poly(590, 155, 648, 155, 646, 215), poly(635, 540, 686, 600, 634, 625), poly(556, 625, 610, 605, 586, 672)),
-    ...sh(ell(75, 210, 32, 13, 35), ell(170, 230, 34, 15, -38), ell(84, 288, 41, 14, 2), ell(125, 262, 13, 32, -22), ell(180, 318, 37, 12, -3), ell(140, 372, 15, 28, 28), ell(258, 195, 12, 31, -8), ell(266, 254, 28, 12, -48), ell(240, 300, 31, 13, 52)),
-    ...sh(brush([84, 838, 130, 868, 196, 832], 10, 22, 10)), ...sh(brush([110, 866, 90, 920, 104, 978], 14, 22, 3)), ...sh(brush([160, 866, 160, 920, 176, 966], 14, 21, 3)),
-    teeth(268, 352, 300, 312, 340, 296, 385, 294, 425, 310, 448, 342, 454, 385, 430, 468, 434, 390, 402, 426, 410, 372, 372, 402, 384, 350, 344, 384, 352, 334, 318, 362, 322, 328, 296, 354, 300, 330), teeth(204, 354, 214, 398, 238, 386, 232, 424, 258, 436, 240, 462, 238, 500, 222, 544, 232, 602, 206, 552, 172, 510, 165, 470, 180, 430, 192, 400),
-    ...spin([fill(0, poly(0, -80, -15, -46, 15, -46))], 268, 850, 8), fill(0, ell(268, 850, 34)), fill(1, ell(268, 850, 13)), teeth(420, 752, 530, 752, 534, 884, 440, 884, 492, 858, 436, 846, 488, 822, 430, 812, 480, 786)] };
-})();
-
-/** Two printings of a loose hand: the blue and the pink are meant to miss each other a little. */
-const garden: Plate = (() => {
-  const lobes = (r: number, a: number, n: number, p = 0) => round(0, 0, (t) => r + a * Math.abs(Math.cos((t + p) * Math.PI * n)) ** 0.7, 98);
-  const eye: Mark[] = [fill(1, round(0, 0, (t) => 43 + 4 * Math.sin(t * 44)), poly(2, -62, 14, -34, -8, -34), poly(26, -56, 28, -26, 8, -32), poly(56, -36, 40, -8, 26, -28)), fill(0, ell(-15, -8, 9, 9), ell(-3, 20, 8, 7), ell(18, 4, 7, 5, -30), poly(4, -44, 12, -22, 0, -18), poly(38, -30, 30, -12, 22, -16))];
-  const rose: Mark[] = [line(1, 23, lobes(106, 24, 8)), ...over(line(2, 29, lobes(70, 26, 8, 0.02))), ...eye];
-  const pip = (i: number, r: number): Mark[] => [fill(i, blob(-r, r * 0.24, -r * 0.4, -r * 0.62, r * 0.96, -r * 0.6, r * 0.74, r * 0.3, 0, r * 0.7)), fill(0, ell(0, 0, r * 0.3, r * 0.2, -24))];
-  // A leaf is green with the blue key line half on it, so the inner half of the line prints dark.
-  const leaf = (d: string): Mark[] => [line(1, 24, d), fill(3, d), ...over(line(1, 21, d))];
-  const long = blob(748, 117, 700, 92, 656, 88, 610, 108, 562, 150, 518, 186, 482, 246, 444, 318, 412, 352, 396, 328, 388, 366, 340, 400, 292, 450, 332, 462, 400, 447, 460, 415, 505, 350, 537, 293, 575, 225, 612, 172, 652, 130, 702, 110);
-  return { id: "garden", name: "Cottage garden", by, link, w: 905, h: 420, lat: [905, 5, 452, 420], inks: ["#ece5d3", "#3a7cb5", "#ea8b7e", "#66bd78"], across: 1.9, marks: [
-    ...put(rose, 220, 162),
-    line(1, 23, curve(566, 110, 552, 52, 520, 26, 486, 28, 490, 70, 450, 60, 430, 88, 446, 118, 422, 146, 430, 186, 494, 196)), line(1, 15, curve(424, 204, 440, 230, 484, 228)), ...over(line(2, 27, curve(550, 126, 538, 78, 502, 52, 494, 88, 458, 80, 465, 114, 448, 146, 458, 174, 494, 180)), fill(2, ell(511, 128, 31, 33))),
-    ...over(fill(2, blob(685, 181, 716, 196, 750, 226, 774, 252, 757, 309, 736, 318, 722, 279, 684, 300, 616, 276, 603, 230, 646, 196))), fill(0, poly(640, 226, 690, 220, 716, 246, 676, 258, 664, 242)), line(1, 20, curve(660, 186, 612, 208, 588, 246, 606, 280, 640, 292)), line(1, 20, curve(716, 292, 710, 332, 748, 342, 790, 280)), fill(1, blob(646, 158, 688, 147, 739, 140, 789, 170, 780, 238, 757, 230, 746, 204, 714, 193, 678, 178, 654, 176)), fill(0, ell(704, 164, 9, 6), ell(738, 164, 8, 6), ell(736, 186, 10, 6), ell(766, 190, 6, 8)),
-    ...leaf(long), ...over(fill(1, brush([322, 440, 400, 402, 474, 310], 4, 13, 4))),
-    ...leaf(poly(798, 118, 880, 106, 928, 142, 912, 172, 976, 256, 988, 302, 974, 346, 932, 262, 900, 296, 866, 204, 826, 236, 806, 144)), ...over(line(1, 13, curve(806, 126, 862, 142, 912, 176))),
-    ...leaf(blob(858, 290, 888, 338, 884, 412, 822, 440, 800, 424, 810, 392, 758, 374, 784, 344)),
-    ...put(pip(2, 34), 60, 35, -30), ...put(pip(2, 40), 345, 300, -24), ...put(pip(2, 36), 178, 402, -50), ...put(pip(2, 33), 437, 482, -20), ...put(pip(2, 32), 936, 76, -20), ...put(pip(3, 29), 375, 62), ...put(pip(3, 30), 712, 408, -8), ...put(pip(3, 31), 700, 480, 20), ...put(pip(3, 22), 222, 396, 10), ...put(pip(3, 30), 274, 352, -20), ...put(pip(3, 23), 262, 414, 10)] };
-})();
-
-const squares: Plate = (() => {
-  const cell = (k: number, x: number, y: number): Mark[] => put([fill(2, blob(20, 36, 34, 18, 62, 20, 80, 44, 82, 80, 62, 92, 34, 78)), ...(k === 0 ? [fill(3, ell(50, 54, 22, 30, 6)), fill(2, ell(50, 54, 9, 16, 6))] : k === 1 ? [fill(2, ell(50, 54, 31, 38)), fill(3, blob(50, 34, 64, 46, 60, 66, 46, 76, 36, 58))] : [fill(1, brush([20, 26, 44, 14, 66, 30, 80, 54], 6, 15, 22, 5)), fill(1, ell(24, 84, 8, 9))]), ...(k === 0 ? [fill(1, ell(18, 18, 7), ell(84, 88, 8), ell(18, 88, 7))] : [])], x, y);
-  const m: Mark[] = []; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) m.push(...cell((c + r * 3) % 4 === 0 ? 0 : (c + r * 3) % 4 === 2 ? 1 : 2, c * 100, r * 116 + 6));
-  for (let k = 0; k < 4; k++) m.push(fill(1, rect(k * 100 - 8, -2, 16, 470)), fill(1, rect(-2, k * 116 - 8, 410, 16)));
-  return { id: "squares", name: "Marigold squares", by, link, w: 400, h: 464, inks: ["#e0c592", "#e43c1c", "#eba524", "#25303a"], across: 2.6, marks: m };
-})();
-
-const tulips: Plate = (() => {
-  const weave: string[] = [], bare = inside(190, 4, 366, 4, 366, 92, 350, 84); for (let y = 0; y < 42; y++) for (let x = 0; x < 32; x++) { const X = x * 11.4 + (y % 2) * 5.7, Y = y * 10.67 + 5; if (!bare(X, Y) && (Math.sin(X * 0.045) + Math.cos(Y * 0.036 + 1) > -1.1)) weave.push(ell(X, Y, 3.1, 2.1, 30)); }
-  const cup = [64, 72, 103, 122, 129, 72, 153, 100, 114, 145, 160, 200, 215, 135, 241, 76, 260, 122, 285, 74, 267, 165, 229, 236, 191, 293, 188, 343, 186, 450, 162, 450, 160, 343, 153, 265, 114, 188];
-  return { id: "tulips", name: "Woodcut tulips", by, link, w: 365, h: 448, inks: ["#ece6d6", "#1b1c1e"], ground: 1, across: 5, marks: [
-    fill(0, ...weave), fill(1, poly(80, 106, 118, 210, 158, 280, 154, 350, 118, 262, 92, 190)), line(1, 9, poly(...cup)), fill(1, poly(103, 122, 129, 66, 200, 60, 236, 80, 214, 140, 160, 202)), fill(0, poly(...cup)),
-    fill(0, poly(191, 86, 215, 122, 181, 131), poly(129, 148, 172, 141, 155, 188)), line(0, 2, ...[6, 12, 18].map((k) => curve(288 + k * 0.4, 92, 271 + k, 168, 233 + k, 240, 196 + k * 0.8, 296))),
-    line(1, 15, path(0, 91, 157, 12), path(186, 10, 350, 82)), fill(0, brush([0, 91, 157, 12], 8, 11)), fill(0, brush([186, 10, 350, 82], 4, 8)), line(1, 17, curve(0, 103, 79, 207, 88, 345, 88, 440)), fill(0, brush([-2, 101, 44, 144, 79, 207, 88, 345, 88, 448], 6, 11, 11, 11)), line(1, 14, curve(255, 227, 258, 346, 262, 400)), fill(0, brush([255, 227, 258, 346, 262, 400], 5, 9, 7)),
-    fill(1, poly(94, 226, 142, 350, 98, 316)), fill(0, poly(98, 240, 136, 341, 104, 310)), fill(1, poly(341, 98, 356, 198, 317, 278, 292, 150)), line(0, 2, hatch(290, 100, 70, 176, 5.4, -58, inside(341, 103, 350, 198, 317, 270, 298, 150))), fill(1, poly(305, 368, 344, 450, 272, 450)), line(0, 2.4, ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => path(305, 374, 278 + k * 8.4, 446))),
-    fill(0, poly(353, 410, 398, 446, 355, 446), poly(203, 388, 243, 444, 200, 424), poly(196, 432, 226, 446, 196, 446), poly(106, 408, 152, 446, 108, 440)), line(0, 2, hatch(200, 20, 80, 46, 7, 62), hatch(290, 6, 64, 34, 8, 74)), fill(0, rect(168, 8, 6, 60))] };
-})();
-
-const shells: Plate = (() => {
-  const wave: Mark[] = [fill(3, brush([-46, 26, -34, -34, 4, -62, 40, -38], 3, 15, 15, 3)), ...[-20, -10, 0, 10, 20].map((x, k) => fill(3, brush([x, -50, x + 4, -72 - (k % 2) * 6, x + 8, -98 + Math.abs(k - 2) * 7], 7, 4, 1.5))), fill(1, brush([-50, 86, -22, 40, -20, -10, 8, -36, 40, -14, 36, 18, 12, 20, 8, 0], 2, 20, 34, 28, 19, 13, 9, 4)), fill(3, brush([-4, 36, 14, 44, 34, 38], 3, 11, 3))];
-  const fan: Mark[] = [...[-34, -18, -2, 14].map((a, k) => put([fill(3, brush([-14, 0, -40, 4, -66, 0], 8, 6, 2))], -4, 14, -a * 0.9 - 12 + k * 2)).flat(), fill(1, brush([-14, -34, 8, -4, 20, 38], 4, 16, 4)), fill(1, brush([-36, -20, -16, 6, -6, 36], 3, 14, 3)), ...[[12, -44], [30, -36], [22, -24], [42, -20], [34, -8], [50, -2], [40, 10], [48, 22]].map(([x, y]) => line(2, 6, `M${x - 7} ${y + 2}A8 8 0 1 1 ${x + 5} ${y + 6}`)), fill(2, brush([-60, 62, -40, 82, -14, 88], 3, 11, 2)), fill(3, brush([-40, 56, -20, 70, 14, 80], 4, 11, 2))];
-  return { id: "shells", name: "Shell waves", by: "Albert Rutherston, about 1927", link, w: 242, h: 164, inks: ["#e4dccd", "#7f8fd0", "#d5564a", "#4b6462"], across: 5, marks: [...put(fan, 74, 72), ...put(wave, 184, 78)] };
-})();
-
-export const CURWEN: Plate[] = [garden, urns, coral, sprigs, quilt, wheels, tulips, baskets, mills, squares, shells];
+export const CURWEN: Plate[] = [
+  { id: "garden", name: "Cottage garden", by, link, ...TRACED.garden },
+  { id: "urns", name: "Urns", by: "Curwen Press, 1920s", link, ...TRACED.urns },
+  { id: "coral", name: "Coral reef", by, link, ...TRACED.coral },
+  { id: "sprigs", name: "Orange stars", by, link, ...TRACED.sprigs },
+  { id: "quilt", name: "Green quilt", by, link, ...TRACED.quilt },
+  { id: "wheels", name: "Blue wheels", by, link, ...TRACED.wheels },
+  { id: "tulips", name: "Woodcut tulips", by, link, ...TRACED.tulips },
+  { id: "baskets", name: "Bread and roses", by, link, ...TRACED.baskets },
+  { id: "mills", name: "Red mills", by, link, ...TRACED.mills },
+  { id: "squares", name: "Marigold squares", by, link, ...TRACED.squares },
+  { id: "shells", name: "Shell waves", by: "Albert Rutherston, about 1927", link, ...TRACED.shells },
+];

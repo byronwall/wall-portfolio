@@ -13,7 +13,7 @@ const VIEWS: View[] = ["sheet", "book", "inks", "block", "layers", "keep"];
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => (q.has(k) && Number.isFinite(+q.get(k)!) ? +q.get(k)! : d);
 export function kept<T>(k: string, d: T): T { try { return (JSON.parse(localStorage.getItem(`pattern-studies.${k}`) ?? "null") as T | null) ?? d; } catch { return d; } }
 export const keep = (k: string, v: unknown) => localStorage.setItem(`pattern-studies.${k}`, JSON.stringify(v));
-export const fresh = (p: Plate): Look => ({ step: "own", turn: 0, pull: [1, 0, 0, 1], across: p.across, lay: p.lay ?? "flat", reg: 0.25, wear: 0.4, cut: 0.35, inks: [...p.inks] });
+export const fresh = (p: Plate): Look => ({ step: "own", turn: 0, pull: [1, 0, 0, 1], across: p.across, lay: p.lay ?? "flat", reg: p.traced ? 0 : 0.25, wear: p.traced ? 0.12 : 0.4, cut: p.traced ? 0 : 0.35, inks: [...p.inks] });
 
 /** Blocks you started, and the cuts you made in any block. This browser keeps both. */
 export const [own, setOwn] = createSignal<Plate[]>(kept("own", []));
@@ -57,8 +57,8 @@ export function paint(i: number, c: string) { batch(() => { const p = cutOf(sour
 export const changed = () => !!cuts()[source().id];
 const clearPast = () => { past = []; setUndos(0); };
 
-/** Puts a plate on the press. How the ink prints and how the page is set stay; the block and its inks are the plate's own. */
-export function open(p: Plate, to: View = "sheet") { clearPast(); batch(() => { const { reg, wear, cut } = look; setLive([]); setUpTo(undefined); setSource(p); setLook({ ...fresh(cutOf(p)), reg, wear, cut }); setView(to); if (to !== "block") setRun((n) => n + 1); }); }
+/** Puts a plate on the press. How the page is set stays, and so does how the ink prints if you changed it; the rest is the plate's own. */
+export function open(p: Plate, to: View = "sheet") { clearPast(); batch(() => { const was = fresh(source()), f = fresh(cutOf(p)), { reg, wear, cut } = look, mine = reg !== was.reg || wear !== was.wear || cut !== was.cut; setLive([]); setUpTo(undefined); setSource(p); setLook(mine ? { ...f, reg, wear, cut } : f); setView(to); if (to !== "block") setRun((n) => n + 1); }); }
 /** A bare block in the inks on the press now, with a few more if there are not many. If you left one bare, you get that one. */
 export function blank() {
   const left = own().find((p) => !cutOf(p).marks.length); if (left) return open(left, "block");

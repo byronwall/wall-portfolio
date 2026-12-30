@@ -13,4 +13,5 @@ export type Plate = {
   marks: Mark[];
   across: number; // blocks in the width of a page
   lay?: Lay;
+  traced?: boolean; // cut from a photo of the real paper, so its edges already hold the hand's wobble
 };
