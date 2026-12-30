@@ -2,11 +2,15 @@
 
 A sheet of printed pattern that you work by hand. Start it with `pnpm dev` and open http://localhost:5191.
 
-- Drag the sheet to pull the rows or columns out of step. Scroll to change the size. Click to turn the block.
-- Drag or click a line on the label to change it. Click a dab of ink to change that ink.
-- Keys: left and right change the plate, space changes the inks, `b` opens the book, `h` hides the label.
+- Drag the sheet to slide the rows or columns. The slide is a loop, so it never meets an end. Scroll to change the size. Click to turn the block.
+- Drag or click a line on the label to change it. "How it prints" unfolds the press settings. The label can be moved, or put away.
+- The pictures on the label open the book of patterns, a new block, the bench for this block, the ink book, the layers and the export page.
+- On the bench, drag a ready piece onto the block or cut your own. Drag a corner to size it and the knob to turn it. Copies around the block follow.
+- Keys: left and right change the plate, space changes the inks, `b` book, `i` inks, `c` bench, `l` layers, `k` export, `h` puts the label away, `g` hides the marks in the layers. With a piece in hand: arrows move it, `[` and `]` turn it, `-` and `=` size it, `d` copies it.
 
-`src/plates` holds the blocks, `src/press.ts` cuts and prints them, and `src/Label.tsx` is the label.
-`node tools/sheet.mjs` makes the contact sheets and `node tools/try.mjs` checks the controls. Both need the app to run, and both take Playwright from `../plan-viewer`.
+Your blocks and cuts stay in this browser. The address holds the rest of the look.
+
+`src/plates` holds the blocks, `src/press.ts` cuts and prints them, `src/slide.ts` is the loop, `src/repeat.ts` makes the export files, and `src/Label.tsx` is the label.
+`node tools/sheet.mjs` makes the contact sheets and `node tools/try.mjs` and `node tools/views.mjs` check the controls and the views. All need the app to run, and take Playwright from `../plan-viewer`.
 
 Curwen and Die Fläche plates are redrawn from work of 1928 and before. New blocks only take ideas from later papers.

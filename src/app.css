@@ -9,7 +9,7 @@ h1, h2, p { margin: 0; font-weight: 400; } i { font-style: italic; }
 .sheet { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; } .sheet.pulling { cursor: grabbing; }
 .bad { position: absolute; inset: 40% 20%; text-align: center; font-size: 22px; }
 
-.label { position: absolute; transform: translateX(var(--land, 0)); display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+.label { position: absolute; transform: translateX(var(--land, 0)); display: grid; grid-template-columns: minmax(0, 1fr); place-items: start center; touch-action: none; user-select: none; -webkit-user-select: none; }
 .type { width: 100%; padding: 24px 42px 20px; display: flex; flex-direction: column; align-items: center; }
 .type h1 { height: 50px; font-size: 37px; line-height: 50px; letter-spacing: .1em; margin-right: -.1em; text-transform: uppercase; white-space: nowrap; } .type h1.long { font-size: 26px; letter-spacing: .08em; }
 .by { font-style: italic; font-size: 16px; margin-bottom: 14px; } .by a { color: inherit; text-decoration: none; }
@@ -26,21 +26,29 @@ h1, h2, p { margin: 0; font-weight: 400; } i { font-style: italic; }
 
 .book { position: fixed; inset: 0; overflow: hidden auto; padding: 54px clamp(24px, 4vw, 72px) 70px; background: #e9e0cc; color: #231f1b; scrollbar-gutter: stable; --ink: #231f1b; --paper: #e9e0cc; }
 .book header { display: flex; flex-direction: column; align-items: center; gap: 6px; } .book h1 { font-size: 40px; letter-spacing: .08em; text-transform: uppercase; text-align: center; text-wrap: balance; line-height: 1.15; } .book header p { font-style: italic; font-size: 19px; }
-.book section { margin-top: 44px; } .book h2 { font-size: 24px; letter-spacing: .07em; text-transform: uppercase; } .book section > p { font-style: italic; margin: 1px 0 16px; }
-.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 22px 18px; }
-.swatch { text-align: left; } .swatch canvas { display: block; width: 100%; height: auto; aspect-ratio: 300 / 380; } .swatch span { display: flex; gap: 9px; margin-top: 5px; padding: 1px 6px; margin-left: -6px; } .swatch b { font-weight: 400; min-width: 20px; font-variant-numeric: tabular-nums; } .swatch[aria-current=true] i { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.book section { margin-top: 52px; text-align: center; } .book h2 { font-size: 24px; letter-spacing: .07em; text-transform: uppercase; } .book section > p { font-style: italic; margin: 1px 0 20px; }
+.swatches { --g: 40px; display: grid; gap: 34px; max-width: 1240px; margin: 0 auto; } .swatches > div { display: flex; justify-content: center; gap: var(--g); }
+.swatch { flex: none; width: calc((100% - (var(--c) - 1) * var(--g)) / var(--c)); text-align: center; } .swatch canvas { display: block; width: 100%; height: auto; aspect-ratio: 300 / 380; } .swatch em { display: flex; margin: 5px 14px 0; height: 9px; } .swatch u { flex: 1; }
+.swatch span { display: flex; justify-content: center; gap: 8px; width: fit-content; max-width: 100%; margin: 3px auto 0; padding: 0 8px; line-height: 23px; } .swatch b { font-weight: 400; font-variant-numeric: tabular-nums; } .swatch[aria-current=true] i { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+@media (max-width: 620px) { .swatches { --g: 20px; } }
 
 /* The label is a slip of paper, held by one piece of tape. */
 .label.loose { cursor: grab; } .label.lifted { cursor: grabbing; }
 .tape { position: absolute; top: -17px; left: 50%; width: 122px; height: 31px; margin-left: -61px; display: grid; place-items: center; transform: rotate(-1.6deg); background: color-mix(in srgb, var(--a) 30%, #f3e3b4e6); color: #2a241c; font-size: 16px; box-shadow: 0 1px 2px #0003; clip-path: polygon(0 0, 100% 0, 98% 12%, 100% 25%, 98% 38%, 100% 50%, 98% 62%, 100% 75%, 98% 88%, 100% 100%, 0 100%, 2% 88%, 0 75%, 2% 62%, 0 50%, 2% 38%, 0 25%, 2% 12%); }
-.doors { display: grid; grid-template-columns: repeat(5, 1fr); width: calc(100% + 24px); margin: 2px 0 8px; } .doors button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 4px; font-size: 15px; line-height: 20px; white-space: nowrap; } .doors svg { width: 48px; height: 36px; overflow: visible; }
+.doors { display: grid; grid-template-columns: repeat(6, 1fr); width: calc(100% + 40px); margin: 2px 0 8px; } .doors button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 4px; font-size: 15px; line-height: 20px; white-space: nowrap; } .doors svg { width: 48px; height: 36px; overflow: visible; }
 .doors .p { fill: var(--paper); stroke: currentColor; stroke-width: 1.4; } .doors .k { fill: none; stroke: currentColor; stroke-width: 1.4; } .doors .a { fill: var(--a); } .doors .b { fill: var(--b); } .doors .s { fill: currentColor; }
+
+.label .type:not(.bench) .lines .shelf { inset: -78px -8px -4px; }
+.unfold { display: flex; align-items: center; gap: 8px; } .unfold svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.4; } .fold { width: calc(100% + 16px); padding: 0 8px; overflow: hidden; } .fold .lines { padding-top: 4px; }
+.type > * { transition: opacity .25s; } .type h1, .type .by { transition: transform .5s cubic-bezier(.3, .7, .2, 1); } .quiet > :not(h1, .by) { opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; } .quiet h1, .quiet .by { transform: translateY(var(--sink)); }
 
 /* The block */
 .sheet.cutting { cursor: crosshair; } .sheet.moving { cursor: move; }
-.rim { position: absolute; inset: 0; pointer-events: none; animation: come .25s .4s both; } .rim path { fill: none; } .rim .veil { fill: var(--paper); opacity: .5; } .rim .edge { stroke: var(--ink); stroke-width: 1.5; } .rim .axis { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 2 6; opacity: .6; } .rim .held { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.rim { position: absolute; inset: 0; pointer-events: none; animation: come .25s .4s both; } .rim path { fill: none; } .rim .veil { fill: var(--paper); opacity: .5; } .rim .edge { stroke: var(--ink); stroke-width: 1.5; } .rim .axis { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 2 6; opacity: .6; } .rim .frame { stroke: var(--ink); stroke-width: 1.3; } .rim .grip { pointer-events: all; touch-action: none; } .rim .grip circle:first-child { fill: transparent; } .rim .grip circle:last-child { fill: var(--paper); stroke: var(--ink); stroke-width: 1.6; } .rim .grip:hover circle:last-child, .rim .grip:active circle:last-child { fill: var(--ink); } .rim .size0 { cursor: nwse-resize; } .rim .size1 { cursor: nesw-resize; } .rim .spin { cursor: grab; }
+.carry { position: absolute; pointer-events: none; overflow: visible; translate: -50% -50%; }
+.work { position: relative; width: 100%; } .parts { display: grid; grid-template-columns: repeat(8, 1fr); margin: 10px -4px 0; } .parts button { aspect-ratio: 1; padding: 4px; cursor: grab; touch-action: none; } .parts svg { display: block; width: 100%; height: 100%; } .bench .dabs { margin: 8px 0 4px; } .bench .dabs > button:not(.word) { width: 32px; height: 32px; } .dabs .more path { fill: none; stroke: var(--ink); stroke-width: 1.4; } .dabs .more:disabled { opacity: .35; cursor: default; }
 @keyframes come { from { opacity: 0; } }
-.bench { padding: 22px 26px; } .bench .by { text-align: center; } .word:disabled { opacity: .4; cursor: default; } .bench .num { width: 180px; }
+.bench { padding: 22px 34px; } .bench .line { grid-template-columns: 66px minmax(0, 1fr) 92px; } .bench .by { text-align: center; } .word:disabled { opacity: .4; cursor: default; } .bench .num { width: 180px; }
 
 /* The layers */
 .layers { position: fixed; inset: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; color: var(--ink); } .layers:active { cursor: grabbing; }
@@ -58,22 +66,22 @@ h1, h2, p { margin: 0; font-weight: 400; } i { font-style: italic; }
 .keep .line { grid-template-columns: 82px 1fr 120px; height: 32px; } .keep .line > span:first-child { text-align: left; font-size: 16px; } .keep .line > i { font-size: 19px; }
 .keep ul { list-style: none; margin: 14px 0 0; padding: 8px 0 0; border-top: 1px solid; } .keep li button { display: grid; grid-template-columns: 1fr auto; align-items: baseline; width: calc(100% + 16px); margin: 0 -8px; padding: 6px 8px; text-align: left; } .keep li b { font-weight: 400; font-size: 19px; line-height: 24px; } .keep li span { font-size: 14px; letter-spacing: .06em; } .keep li i { grid-column: 1 / -1; font-size: 16px; line-height: 20px; } .keep li button:disabled { cursor: progress; }
 .keep .end { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 10px; font-size: 16px; } .keep .end .word { font-size: 16px; margin-left: -8px; } .said { font-style: italic; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.swatch em { display: flex; margin-top: 6px; height: 12px; } .swatch u { flex: 1; } .swatch .bare { display: grid; place-items: center; aspect-ratio: 300 / 380; border: 1.5px dashed; } .swatch .bare svg { width: 60px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.swatch .bare { display: grid; place-items: center; aspect-ratio: 300 / 380; border: 1.5px dashed; } .swatch .bare svg { width: 60px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 @media (max-width: 900px) { .keep main { grid-template-columns: minmax(0, 440px); gap: 20px; } .keep canvas { max-width: 100%; max-height: 44vh; margin: auto; } }
 @media (max-width: 760px) { .scene { inset: 0 0 330px; } .slip { left: 14px; right: 14px; top: auto; bottom: 14px; translate: none; width: auto; padding: 14px 18px; } .slip li button { height: 32px; } .stack { scale: .42; } }
 
 @media (max-width: 460px) {
   .type { padding: 26px 30px; } .type h1 { font-size: 30px; } .type h1.long { font-size: 21px; }
   .line { grid-template-columns: 60px 1fr 74px; gap: 0 10px; } .line > i { font-size: 17px; }
-  .dabs { gap: 2px; } .dabs .word { margin-left: 2px; } .word { font-size: 15px; padding: 0 5px; } .num { width: 104px; } .doors button { font-size: 13px; } .doors svg { width: 40px; height: 30px; } .bench { padding: 16px 20px; } .bench .by { font-size: 14px; margin-bottom: 8px; }
+  .dabs { gap: 2px; } .dabs .word { margin-left: 2px; } .word { font-size: 15px; padding: 0 5px; } .num { width: 104px; } .doors button { font-size: 12.5px; } .doors svg { width: 40px; height: 30px; } .foot { gap: 0; } .bench { padding: 16px 26px; } .bench .by { font-size: 14px; margin-bottom: 8px; }
   .shelf { grid-template-columns: repeat(7, 32px); gap: 8px; } .shelf > button:not(.word) { width: 32px; height: 32px; }
 }
 
 /* States */
-.line:focus-visible, .word:not(:disabled):focus-visible, .doors button:focus-visible, .slip li button:focus-visible, .keep li button:focus-visible, .tab:focus-visible, .swatch:focus-visible span { background: var(--ink); color: var(--paper); }
+.line:focus-visible, .word:not(:disabled):focus-visible, .doors button:focus-visible, .parts button:focus-visible, .slip li button:focus-visible, .keep li button:focus-visible, .tab:focus-visible, .swatch:focus-visible span { background: var(--ink); color: var(--paper); }
 .dabs > button:focus-visible path, .shelf > button:focus-visible path, .dabs > [aria-expanded=true] path, .dabs > [aria-pressed=true] path, .shelf > [aria-pressed=true] path { stroke: var(--ink); }
 @media (hover: hover) {
-  .line:hover, .word:not(:disabled):hover, .doors button:hover, .slip li button:hover, .keep li button:not(:disabled):hover, .tab:hover, .swatch:hover span { background: var(--ink); color: var(--paper); }
+  .line:hover, .word:not(:disabled):hover, .doors button:hover, .parts button:hover, .slip li button:hover, .keep li button:not(:disabled):hover, .tab:hover, .swatch:hover span { background: var(--ink); color: var(--paper); }
   .by a:hover { background: var(--ink); color: var(--paper); } .dabs > button:hover path, .shelf > button:hover path { stroke: var(--ink); }
 }
-.line:active, .word:not(:disabled):active, .doors button:active, .slip li button:active, .keep li button:not(:disabled):active, .tab:active, .swatch:active span, .by a:active { background: color-mix(in srgb, var(--ink) 76%, var(--paper)); color: var(--paper); } .dabs > button:active path, .shelf > button:active path { opacity: .75; }
+.line:active, .word:not(:disabled):active, .doors button:active, .parts button:active, .slip li button:active, .keep li button:not(:disabled):active, .tab:active, .swatch:active span, .by a:active { background: color-mix(in srgb, var(--ink) 76%, var(--paper)); color: var(--paper); } .dabs > button:active path, .shelf > button:active path { opacity: .75; }

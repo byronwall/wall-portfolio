@@ -1,7 +1,7 @@
 // Every shape is an SVG path string, so one drawing works for the press and for the SVG export.
 
-/** One cut of the block. `i` is the ink; 0 is bare paper. `w` makes it a line. `over` prints on top of other inks instead of cutting them away. */
-export type Mark = { i: number; d: string; w?: number; over?: boolean; m?: M };
+/** One cut of the block. `i` is the ink; 0 is bare paper. `w` makes it a line. `over` prints on top of other inks instead of cutting them away. Marks with one `g` were put down together, and `s` says which copy around the block a mark is in. */
+export type Mark = { i: number; d: string; w?: number; over?: boolean; m?: M; g?: number; s?: M };
 export type M = [number, number, number, number, number, number];
 
 const n = (v: number) => +v.toFixed(2);

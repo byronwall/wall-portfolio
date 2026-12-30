@@ -21,7 +21,7 @@ export const apart = (a: number[], b: number[]) => gap(lab(a), lab(b));
 export function table(inks: string[]) {
   const all = inks.map((c) => lab(rgb(c))), [paper, ...on] = all, hues = all.filter((c) => Math.hypot(c[1], c[2]) > 0.02).map((c) => Math.atan2(c[2], c[1])).flatMap((h) => [h, h + Math.PI]); if (!hues.length) hues.push(1.4);
   let best = [128, 128, 128], most = -1;
-  for (let L = 0.34; L < 0.9; L += 0.02) for (const C of [0.02, 0.045, 0.07, 0.095]) for (const h of hues) { const q = [L, C * Math.cos(h), C * Math.sin(h)], c = unlab(q); if (c.some((v) => !(v >= 0 && v <= 255))) continue; const k = Math.min(0.32, ...on.map((i) => gap(i, q)), gap(paper, q) * 2.5) - 0.15 * C; if (k > most) { most = k; best = c.map(Math.round); } }
+  for (let L = 0.34; L < 0.9; L += 0.02) for (const C of [0.015, 0.03, 0.05, 0.08]) for (const h of hues) { const q = [L, C * Math.cos(h), C * Math.sin(h)], c = unlab(q); if (c.some((v) => !(v >= 0 && v <= 255))) continue; const k = Math.min(0.32, ...on.map((i) => gap(i, q)), gap(paper, q) * 2.5) - 0.15 * C; if (k > most) { most = k; best = c.map(Math.round); } }
   const least = (v: number) => Math.min(apart(best, [v, v, v]), apart(rgb(inks[0]), [v, v, v]));
   return { color: `rgb(${best.join()})`, line: least(255) > least(0) ? "#fff" : "#000", rgb: best };
 }
@@ -51,12 +51,12 @@ export const uid = (o: object) => { let n = ids.get(o); if (!n) ids.set(o, (n = 
 
 // How far the cuts of a plate reach past its block. The browser measures it once.
 const reaches = new WeakMap<Plate, Box>();
-function reach(p: Plate): Box {
-  const had = reaches.get(p); if (had) return had;
+function reach(p: Plate): Box { const had = reaches.get(p); if (had) return had; const b = extent(p.marks), x = Math.min(0, b.x), y = Math.min(0, b.y), o = { x, y, w: Math.max(p.w, b.x + b.w) - x, h: Math.max(p.h, b.y + b.h) - y }; reaches.set(p, o); return o; }
+/** The box around some marks. */
+export function extent(ms: Mark[]): Box {
   const el = <T extends SVGElement>(n: string) => document.createElementNS("http://www.w3.org/2000/svg", n) as T, s = el<SVGSVGElement>("svg"), g = el<SVGGElement>("g"); let pad = 0;
-  for (const k of p.marks) { const q = el<SVGPathElement>("path"); q.setAttribute("d", k.d); if (k.m) q.setAttribute("transform", `matrix(${k.m.join(" ")})`); pad = Math.max(pad, k.w ?? 0); g.append(q); }
-  s.style.cssText = "position:absolute;visibility:hidden"; s.append(g); document.body.append(s); const b = g.getBBox(); s.remove();
-  const x = Math.min(0, b.x - pad), y = Math.min(0, b.y - pad), o = { x, y, w: Math.max(p.w, b.x + b.width + pad) - x, h: Math.max(p.h, b.y + b.height + pad) - y }; reaches.set(p, o); return o;
+  for (const k of ms) { const q = el<SVGPathElement>("path"); q.setAttribute("d", k.d); if (k.m) q.setAttribute("transform", `matrix(${k.m.join(" ")})`); pad = Math.max(pad, ((k.w ?? 0) / 2) * Math.max(1e-3, k.m ? Math.sqrt(Math.abs(k.m[0] * k.m[3] - k.m[1] * k.m[2])) : 1)); g.append(q); }
+  s.style.cssText = "position:absolute;visibility:hidden"; s.append(g); document.body.append(s); const b = g.getBBox(); s.remove(); return { x: b.x - pad, y: b.y - pad, w: b.width + 2 * pad, h: b.height + 2 * pad };
 }
 /** Every copy that touches the box, as a matrix for the block. */
 export function copies(p: Plate, g: Grid, box: Box): M[] {
