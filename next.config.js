@@ -20,9 +20,9 @@ function sourceId() {
 const nextConfig = {
   output: "standalone",
   generateBuildId: sourceId,
-  /** Color Studies is a static build with its own page, so it needs a clean address and long-lived files. */
+  /** These tools are static builds with their own pages, so they need clean addresses. */
   async rewrites() {
-    return [{ source: "/tools/color-studies", destination: "/tools/color-studies/index.html" }];
+    return ["color-studies", "pattern-studies"].map((tool) => ({ source: `/tools/${tool}`, destination: `/tools/${tool}/index.html` }));
   },
   async headers() {
     return [{ source: "/tools/color-studies/assets/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }];
@@ -30,6 +30,7 @@ const nextConfig = {
   async redirects() {
     return [
       { source: "/resume", destination: "/resume_byron_wall.pdf", permanent: false },
+      { source: "/patterns", destination: "/tools/pattern-studies", permanent: false },
       { source: "/skills/solid-ssr", destination: "/skills", permanent: true },
       { source: "/projects/plan-viewer", destination: "/projects/planboard", permanent: true },
       { source: "/projects/product-grid-management", destination: "/projects/boxtown", permanent: true },

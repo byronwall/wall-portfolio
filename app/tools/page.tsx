@@ -12,6 +12,14 @@ export const metadata = indexMetadata(
 
 const tools = [
   {
+    title: "Pattern Studies",
+    description:
+      "Start from 48 printed patterns or cut your own block and watch it fill the sheet. Change the inks, pull the layers apart, and save the repeat as SVG or PNG.",
+    permanentHref: "/blog/pattern-studies",
+    toolHref: "/tools/pattern-studies",
+    image: "/images/posts/pattern-studies/tool.jpg",
+  },
+  {
     title: "Color Studies",
     description:
       "Drop in a picture and get about 30 studies of its colors: a train map, inked rollers, thrown pots, gradients, a full design system. Save any of them as an image.",
