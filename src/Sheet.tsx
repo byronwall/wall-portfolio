@@ -3,14 +3,14 @@ import { Label } from "./Label.tsx";
 import { pulled as pullOf, rest, slid, take, type Slide } from "./slide.ts";
 import { bench, Block, cutting, down as cutDown, move as cutMove, moved, tool, up as cutUp, wheel as cutWheel } from "./Block.tsx";
 import { Press, scaleOf, type Box } from "./press.ts";
-import { away, go, keep, kept, look, more, plate, reink, run, setAway, setLook, setting, setView, source, upTo, view, type View } from "./state.ts";
+import { away, go, keep, kept, look, plate, reink, run, setAway, setLook, setting, setView, source, upTo, view, type View } from "./state.ts";
 
 /** How far the label lies from the middle. It starts to the left, so most of the sheet is clear. */
 export const [spot, setSpot] = createSignal<[number, number]>(kept("spot", [innerWidth > 1000 ? -innerWidth * 0.24 : 0, 0]));
 export const [lifted, setLifted] = createSignal(false);
-export const LABEL = { w: 430, h: 444, more: 124 };
-// How far the page has gone from a cover to a border, how far the label is unfolded, and how far it is put away.
-export const [bord, setBord] = createSignal(setting() === "border" ? 1 : 0), [fold, setFold] = createSignal(more() ? 1 : 0), [gone, setGone] = createSignal(away() ? 1 : 0);
+export const LABEL = { w: 430, h: 466 };
+// How far the page has gone from a cover to a border, and how far the label is put away.
+export const [bord, setBord] = createSignal(setting() === "border" ? 1 : 0), [gone, setGone] = createSignal(away() ? 1 : 0);
 export const soft = (v: number) => (v < 0.5 ? 4 * v ** 3 : 1 - (2 - 2 * v) ** 3 / 2);
 const blend = (a: Box, b: Box, t: number): Box => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t });
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches, ease = (t: number) => 1 - (1 - t) ** 3;
@@ -19,9 +19,9 @@ const [win, setWin] = createSignal({ W: innerWidth, H: innerHeight });
 /** The label, and for a border the band of pattern around it. A border holds whole blocks where the repeat is a plain grid. */
 export function set(): { label?: Box; field?: Box } {
   const { W, H } = win(); if (view() === "block") return { label: bench(source(), W, H).card };
-  const t = soft(bord()), w = Math.min(LABEL.w, W - 28), h = Math.min(LABEL.h + LABEL.more * soft(fold()), H - 28), [x, y] = spot(), c = (v: number, a: number) => Math.max(8, Math.min(a - 8, v)), cover = { x: c((W - w) / 2 + x, W - w), y: c((H - LABEL.h) / 2 + y, H - h), w, h };
+  const t = soft(bord()), w = Math.min(LABEL.w, W - 28), h = Math.min(LABEL.h, H - 28), [x, y] = spot(), c = (v: number, a: number) => Math.max(8, Math.min(a - 8, v)), cover = { x: c((W - w) / 2 + x, W - w), y: c((H - LABEL.h) / 2 + y, H - h), w, h };
   cover.x += (-w - 40 - cover.x) * soft(gone()) * (1 - t); if (!t) return gone() === 1 ? {} : { label: cover };
-  const slim = W < 620, m = slim ? 12 : 34, f = { x: m, y: m, w: W - 2 * m, h: H - 2 * m }, b = Math.max(slim ? 20 : 40, Math.min(130, (H - LABEL.h - LABEL.more) / 2 - m, (W - w) / 2 - m));
+  const slim = W < 620, m = slim ? 12 : 34, f = { x: m, y: m, w: W - 2 * m, h: H - 2 * m }, b = Math.max(slim ? 20 : 40, Math.min(130, (H - LABEL.h) / 2 - m - 16, (W - w) / 2 - m));
   return { field: blend({ x: -30, y: -30, w: W + 60, h: H + 60 }, f, t), label: blend(cover, { x: f.x + b, y: f.y + b, w: f.w - 2 * b, h: f.h - 2 * b }, t) };
 }
 
@@ -36,7 +36,7 @@ export function Sheet() {
   let cv!: HTMLCanvasElement, press: Press, frame = 0, near = view() === "block" ? 1 : 0, up1 = 0, arrive = still || setting() !== "cover" || view() !== "sheet" ? 0 : performance.now(), last = 0, began = -1e9, spin: { from: number; to: number; t: number } | undefined, hold: { x: number; y: number; by?: Slide; t: number; moved: boolean } | undefined, settle: { by: Slide; from: number; to: number; t: number } | undefined; const [bad, setBad] = createSignal(""), [pulling, setPulling] = createSignal(false);
   const wake = () => { if (!frame) frame = requestAnimationFrame(tick); };
   function tick(t: number) {
-    frame = 0; const dt = Math.min(50, t - last), slide = (v: number, to: number, ms: number) => (still ? to : v < to ? Math.min(to, v + dt / ms) : Math.max(to, v - dt / ms)), to = view() === "block" ? 1 : 0; near = slide(near, to, 520); up1 = slide(up1, lifted() ? 1 : 0, 140); const aim: [() => number, (v: number) => void, number, number][] = [[bord, setBord, setting() === "border" ? 1 : 0, 700], [fold, setFold, more() ? 1 : 0, 280], [gone, setGone, away() ? 1 : 0, 380]]; let shifts = false; for (const [v, put, to, ms] of aim) if (v() !== to) { put(slide(v(), to, ms)); shifts = true; }
+    frame = 0; const dt = Math.min(50, t - last), slide = (v: number, to: number, ms: number) => (still ? to : v < to ? Math.min(to, v + dt / ms) : Math.max(to, v - dt / ms)), to = view() === "block" ? 1 : 0; near = slide(near, to, 520); up1 = slide(up1, lifted() ? 1 : 0, 140); const aim: [() => number, (v: number) => void, number, number][] = [[bord, setBord, setting() === "border" ? 1 : 0, 700], [gone, setGone, away() ? 1 : 0, 380]]; let shifts = false; for (const [v, put, to, ms] of aim) if (v() !== to) { put(slide(v(), to, ms)); shifts = true; }
     const moving = look.lay === "ripple" || look.lay === "wheel"; if (moving && !still) clock += Math.min(0.05, (t - last) / 1000); last = t;
     if (spin) { const u = still ? 1 : Math.min(1, (t - spin.t) / 420); setLook("turn", (spin.from + (spin.to - spin.from) * ease(u)) % 360); if (u === 1) spin = undefined; }
     const n = look.inks.length, each = 520, gap = 300, pulled = look.inks.map((_, i) => (still || !i ? 1 : ease(Math.max(0, Math.min(1, (t - began - (i - 1) * gap) / each))))), busy = t - began < (n - 2) * gap + each && !still, { W, H } = win();
@@ -50,7 +50,7 @@ export function Sheet() {
   onMount(() => {
     try { press = new Press(cv); } catch (e) { return void setBad((e as Error).message); }
     createEffect(on(run, () => { began = performance.now(); wake(); }));
-    createEffect(() => { void [look.step, look.turn, look.pull, look.across, look.lay, look.reg, look.wear, look.cut, look.inks.join(), set(), setting(), more(), away(), view(), moved(), lifted()]; wake(); });
+    createEffect(() => { void [look.step, look.turn, look.pull, look.across, look.lay, look.reg, look.wear, look.cut, look.inks.join(), set(), setting(), away(), view(), moved(), lifted()]; wake(); });
     createEffect(() => keep("spot", spot()));
     const size = () => { setWin({ W: innerWidth, H: innerHeight }); wake(); };
     const key = (e: KeyboardEvent) => {

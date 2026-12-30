@@ -17,6 +17,22 @@ const unlab = ([L, a, b]: number[]) => { const l = (L + 0.3963378 * a + 0.215803
 const gap = (p: number[], q: number[]) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 /** How different two colors look. Black and white are 1 apart. */
 export const apart = (a: number[], b: number[]) => gap(lab(a), lab(b));
+const lum = (c: number[]) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+/** How well one color reads on another, from 1 to 21. Small type needs 7. */
+export const reads = (a: string, b: string) => { const x = lum(rgb(a)), y = lum(rgb(b)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const said = new Map<string, string>();
+/** An ink made deep enough, or light enough, to read on the paper. It keeps its hue. */
+export function legible(ink: string, paper: string, want: number): string {
+  const key = ink + paper + want, had = said.get(key); if (had) return had; const [L, a, b] = lab(rgb(ink)), down = reads("#000000", paper) >= reads("#ffffff", paper); let best = ink;
+  for (let k = 0; k <= 50 && reads(best, paper) < want; k++) { const l = down ? L * (1 - k / 50) : L + (1 - L) * (k / 50); let f = 1, c = unlab([l, a, b]); while (f > 0 && c.some((v) => !(v >= -0.5 && v <= 255.5))) { f = Math.max(0, f - 0.05); c = unlab([l, a * f, b * f]); } best = `#${c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("")}`; }
+  if (said.size > 2000) said.clear(); said.set(key, best); return best;
+}
+/** The label has one paper and one ink on every plate, so its type always reads. The palette shows only in its trim, icons, dabs and tape. */
+export const CARD = "#f7f0e0", INK = "#231f1b";
+/** The palette color that trims the label. */
+export const trim = (inks: string[]) => legible(dark(inks), CARD, 3);
+/** The color of lines and type that lie straight on the sheet: the ink that stands out most, taken as far as small type needs. */
+export const type = (inks: string[]) => legible(dark(inks), inks[0], 7);
 /** The table to lay loose inks on. It takes a hue from the palette, or the hue across from one, and the lightness that keeps the faintest ink clearest. It is never near black. */
 export function table(inks: string[]) {
   const all = inks.map((c) => lab(rgb(c))), [paper, ...on] = all, hues = all.filter((c) => Math.hypot(c[1], c[2]) > 0.02).map((c) => Math.atan2(c[2], c[1])).flatMap((h) => [h, h + Math.PI]); if (!hues.length) hues.push(1.4);
@@ -86,7 +102,7 @@ in vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }`;
 const FRAG = `#version 300 es
 precision highp float; precision highp sampler2DArray;
 uniform sampler2DArray cuts; uniform vec2 size, at, pan; uniform float dpr, k, unit, reg, wear, cut, time, around, lift, film; uniform mat2 inv; uniform vec2 first; uniform int count, lay;
-uniform vec3 ink[7]; uniform float pulled[7], speck[7]; uniform vec4 label, field; uniform vec3 rule; uniform float ruled;
+uniform vec3 ink[7]; uniform float pulled[7], speck[7]; uniform vec4 label, field; uniform vec3 rule, card, type, edge; uniform float ruled;
 out vec4 o;
 float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.), f.x), f.y); }
@@ -117,9 +133,11 @@ void main() {
   }
   if (lift > 0.) { float d = box(p - vec2(1., 4.) - vec2(2., 9.) * lift, label), e = box(p, label); c *= 1. - clamp(.5 + e * dpr, 0., 1.) * (.34 * exp(-max(d, 0.) / (5. + 13. * lift)) + .22 * exp(-max(e, 0.) / 1.6)); }
   if (ruled > 0.) {
-    vec2 q = p + bend * .32; float d = box(q, label), l = max(clamp(.5 + (2. - abs(d + 11.)) * dpr, 0., 1.), clamp(.5 + (.55 - abs(d + 17.)) * dpr, 0., 1.));
-    if (field.x > 0.) { float t = box(q, field); l = max(l, max(clamp(.5 + (1.7 - abs(t - 9.)) * dpr, 0., 1.), clamp(.5 + (.5 - abs(t - 15.)) * dpr, 0., 1.))); }
-    c = mix(c, rule, l * ruled * (1. - clamp((fine + slow * .3 - (1.02 - wear * .3)) * 6., 0., .8)));
+    c = mix(c, card * (1. + (fine - .5) * .05 + (slow - .5) * .035), clamp(.5 - box(p, label) * dpr, 0., 1.));
+    vec2 q = p + bend * .32; float d = box(q, label), l = 0., worn = ruled * (1. - clamp((fine + slow * .3 - (1.02 - wear * .3)) * 6., 0., .8));
+    c = mix(c, edge, worn * clamp(.5 + (2. - abs(d + 11.)) * dpr, 0., 1.)); c = mix(c, type, worn * clamp(.5 + (.55 - abs(d + 17.)) * dpr, 0., 1.));
+    if (field.x > 0.) { float t = box(q, field); l = max(clamp(.5 + (1.7 - abs(t - 9.)) * dpr, 0., 1.), clamp(.5 + (.5 - abs(t - 15.)) * dpr, 0., 1.)); }
+    c = mix(c, rule, l * worn);
   }
   o = vec4(c, 1.);
 }`;
@@ -161,7 +179,7 @@ export class Press {
     const one = { dpr: s.dpr, k, unit: Math.max(0.3, Math.min(1.15, s.H / 900)), reg: L.reg, wear: L.wear, cut: L.cut, time: s.time, around: Math.max(3, Math.round((2 * Math.PI * 0.32 * Math.min(s.W, s.H)) / (k * A))), ruled: s.label ? 1 : 0, lift: s.lift ?? 0, film: clear(L.inks) ? 1 : 0 }; for (const [q, v] of Object.entries(one)) gl.uniform1f(this.u(q), v);
     gl.uniformMatrix2fv(this.u("inv"), false, [by / D, -ay / D, -bx / D, ax / D]); gl.uniform2f(this.u("first"), ax, ay); gl.uniform1i(this.u("count"), n); gl.uniform1i(this.u("lay"), LAYS.indexOf(L.lay));
     gl.uniform3fv(this.u("ink"), L.inks.flatMap(f)); gl.uniform1fv(this.u("pulled"), Array.from({ length: 7 }, (_, i) => s.pulled?.[i] ?? 1)); gl.uniform1fv(this.u("speck"), Array.from({ length: 7 }, (_, i) => p.speck?.[i] ?? -1));
-    gl.uniform4fv(this.u("label"), box(s.label, [-999, -999, 1, 1])); gl.uniform4fv(this.u("field"), box(s.field, [-60, -60, s.W + 120, s.H + 120])); gl.uniform3fv(this.u("rule"), f(dark(L.inks)));
+    gl.uniform4fv(this.u("label"), box(s.label, [-999, -999, 1, 1])); gl.uniform4fv(this.u("field"), box(s.field, [-60, -60, s.W + 120, s.H + 120])); gl.uniform3fv(this.u("rule"), f(type(L.inks))); gl.uniform3fv(this.u("card"), f(CARD)); gl.uniform3fv(this.u("type"), f(INK)); gl.uniform3fv(this.u("edge"), f(trim(L.inks)));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 }

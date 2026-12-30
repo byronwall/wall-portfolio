@@ -3,8 +3,8 @@
 A sheet of printed pattern that you work by hand. Start it with `pnpm dev` and open http://localhost:5191.
 
 - Drag the sheet to slide the rows or columns. The slide is a loop, so it never meets an end. Scroll to change the size. Click to turn the block.
-- Drag or click a line on the label to change it. "How it prints" unfolds the press settings. The label can be moved, or put away.
-- The pictures on the label open the book of patterns, a new block, the bench for this block, the ink book, the layers and the export page.
+- Drag or click a line on the label to change it. "Layout" and "print" swap the lines. Press a dab to change that ink, shuffle for another set, or open the palettes. The label can be moved, or hidden.
+- The pictures on the label open the book of patterns, a new block, the bench for this block, the layers and the export page.
 - On the bench, drag a ready piece onto the block or cut your own. Drag a corner to size it and the knob to turn it. Copies around the block follow.
 - Keys: left and right change the plate, space changes the inks, `b` book, `i` inks, `c` bench, `l` layers, `k` export, `h` puts the label away, `g` hides the marks in the layers. With a piece in hand: arrows move it, `[` and `]` turn it, `-` and `=` size it, `d` copies it.
 

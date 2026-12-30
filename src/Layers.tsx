@@ -1,6 +1,6 @@
 import { createEffect, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { DABS, Line } from "./Line.tsx";
-import { Press, table } from "./press.ts";
+import { CARD, Press, reads, table } from "./press.ts";
 import { guides } from "./guides.ts";
 import { keep, kept, look, plate, setView } from "./state.ts";
 
@@ -28,8 +28,8 @@ export function Layers() {
       <For each={inks}>{(c, i) => <div class="film" classList={{ paper: !i(), off: off().includes(i()), over: over() === i() }} data-film={i() || undefined} style={{ transform: `translateZ(${z(i()) + (off().includes(i()) ? 260 : 0)}px)`, background: i() ? undefined : c }}><canvas ref={(e) => (cvs[i()] = e)} /><Show when={marks()}><svg class="marks" viewBox={`0 0 ${W} ${H}`}><path class="far" d={[0, 1, 2, 3].map(edge).join("")} /><path d={`M${G.corners.map((c) => c.join(" ")).join("L")}z`} /><For each={G.spots.filter((q) => q.low === i() || q.high === i())}>{(q) => <><circle cx={q.x} cy={q.y} r="9" /><circle class="dot" cx={q.x} cy={q.y} r="1.8" /></>}</For></svg></Show><For each={["left:9px;top:9px", "right:9px;top:9px", "left:9px;bottom:9px", "right:9px;bottom:9px"]}>{(s) => <svg class="reg" viewBox="0 0 24 24" style={s}><circle cx="12" cy="12" r="6" /><path d="M12 0V24M0 12H24" /></svg>}</For></div>}</For>
       <Show when={marks()}><For each={G.corners.filter(([x, y]) => x >= 0 && x <= W && y >= 0 && y <= H)}>{(c) => <Plumb x={c[0]} y={c[1]} low={0} high={n} />}</For><For each={G.spots}>{(q) => <Plumb {...q} ring />}</For></Show>
     </div></div>
-    <div class="slip" style={{ background: inks[0], color: "var(--ink)" }}><h1>{p.name}</h1><p class="by">{n === 1 ? "One ink, pulled once" : `${["", "One", "Two", "Three", "Four", "Five", "Six"][n]} inks, pulled one after another`}</p>
-      <ol><For each={inks.map((_, i) => i).slice(1).reverse()}>{(i) => <li><button aria-pressed={!off().includes(i)} onPointerEnter={() => setOver(i)} onPointerLeave={() => setOver(undefined)} onClick={() => flip(i)}><svg viewBox="0 0 37 37" style={{ color: inks[i] }}><path d={DABS[i % 3]} /></svg><span>{NTH[i - 1]}</span><i>{off().includes(i) ? "taken away" : "on the sheet"}</i></button></li>}</For></ol>
+    <div class="slip"><h1>{p.name}</h1><p class="by">{n === 1 ? "One ink, pulled once" : `${["", "One", "Two", "Three", "Four", "Five", "Six"][n]} inks, pulled one after another`}</p>
+      <ol><For each={inks.map((_, i) => i).slice(1).reverse()}>{(i) => <li><button aria-pressed={!off().includes(i)} onPointerEnter={() => setOver(i)} onPointerLeave={() => setOver(undefined)} onClick={() => flip(i)}><svg viewBox="0 0 37 37" classList={{ bare: reads(inks[i], CARD) < 1.6 }} style={{ color: inks[i] }}><path d={DABS[i % 3]} /></svg><span>{NTH[i - 1]}</span><i>{off().includes(i) ? "taken away" : "on the sheet"}</i></button></li>}</For></ol>
       <div class="lines"><Line name="parted" at={gap()} says={gap() < 0.02 ? "not at all" : gap() < 0.35 ? "a little" : gap() < 0.75 ? "well apart" : "far apart"} to={(v) => { setSlow(false); setGap(v); }} /></div>
       <p class="note" classList={{ gone: !marks() || !G.spots.length }}>A ring marks where two inks meet</p>
       <div class="foot"><button class="word" aria-pressed={marks()} onClick={() => setMarks(!marks())}>{marks() ? "hide the marks" : "show the marks"}</button></div>

@@ -32,9 +32,10 @@ export const [live, setLive] = createSignal<Mark[]>([]);
 export const [upTo, setUpTo] = createSignal<number>();
 export const plate = createRoot(() => createMemo<Plate>(() => { const p = cutOf(source()), l = live(), n = upTo(); return n !== undefined ? { ...p, marks: p.marks.slice(0, n) } : l.length ? { ...p, marks: [...p.marks, ...l] } : p; }));
 export const [setting, setSetting] = createSignal<Setting>(q.get("on") === "border" ? "border" : "cover");
-/** The label can be put away, and it unfolds to show how the ink prints. */
+/** The label can be put away. Its lines show the layout, or how the ink prints. */
 export const [away, setAway] = createSignal(q.has("bare"));
-export const [more, setMore] = createSignal(kept("more", false));
+export type Side = "layout" | "print";
+export const [side, setSide] = createSignal<Side>(kept<Side>("side", "layout"));
 export const [view, setView] = createSignal<View>(VIEWS.find((v) => v === q.get("v")) ?? "sheet");
 /** Goes up each time the sheet should go through the press again, one ink after another. */
 export const [run, setRun] = createSignal(0);
@@ -78,6 +79,6 @@ createRoot(() => createEffect(() => {
   const p = cutOf(source()), b = fresh(p), u = new URLSearchParams({ p: p.id }), r = (v: number) => String(+v.toFixed(3)), put = (k: string, v: number, d: number) => { if (Math.abs(v - d) > 1e-3) u.set(k, r(v)); };
   if (look.step !== b.step) u.set("s", look.step); if (look.lay !== b.lay) u.set("l", look.lay);
   put("t", look.turn, 0); if (look.pull.join() !== "1,0,0,1") u.set("m", look.pull.map((v) => +v.toFixed(5)).join("_")); put("a", look.across, b.across); put("r", look.reg, b.reg); put("w", look.wear, b.wear); put("c", look.cut, b.cut);
-  if (look.inks.join() !== b.inks.join()) u.set("i", look.inks.map((c) => c.slice(1)).join("-")); if (setting() !== "cover") u.set("on", setting()); if (away()) u.set("bare", "1"); keep("more", more()); if (view() !== "sheet") u.set("v", view());
+  if (look.inks.join() !== b.inks.join()) u.set("i", look.inks.map((c) => c.slice(1)).join("-")); if (setting() !== "cover") u.set("on", setting()); if (away()) u.set("bare", "1"); keep("side", side()); if (view() !== "sheet") u.set("v", view());
   const s = `?${u}`; clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, "", s), 200);
 }));
