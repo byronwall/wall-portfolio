@@ -37,6 +37,7 @@ export function Book() {
     <Show when={own().length}><Yours /></Show>
     <For each={CHAPTERS}>{(c) => <section><h2>{c.name}</h2><p>{c.says}</p><Rows l={c.plates} each={one} /></section>}</For>
     <Show when={!own().length}><Yours /></Show>
+    <footer><a class="word" href="https://byroni.us/blog/pattern-studies">where these came from</a><a class="word" href="https://byroni.us/tools">other tools by Byron Wall</a></footer>
   </div>;
 }
 /** The plate on the press, printed once in every set of inks. */

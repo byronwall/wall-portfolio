@@ -14,3 +14,7 @@ Your blocks and cuts stay in this browser. The address holds the rest of the loo
 `node tools/sheet.mjs` makes the contact sheets and `node tools/try.mjs` and `node tools/views.mjs` check the controls and the views. All need the app to run, and take Playwright from `../plan-viewer`.
 
 Curwen and Die Fläche plates are redrawn from work of 1928 and before. New blocks only take ideas from later papers.
+
+## Publish
+
+`PORTFOLIO=<checkout of wall-portfolio> pnpm publish:blog` builds one HTML file and copies it to `public/tools/pattern-studies/`. It is served at https://byroni.us/tools/pattern-studies. `tools/video/` makes the video for the X post.

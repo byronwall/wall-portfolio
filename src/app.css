@@ -32,6 +32,9 @@ h1, h2, p { margin: 0; font-weight: 400; } i { font-style: italic; }
 .swatch span { display: flex; justify-content: center; gap: 8px; width: fit-content; max-width: 100%; margin: 3px auto 0; padding: 0 8px; line-height: 23px; } .swatch b { font-weight: 400; font-variant-numeric: tabular-nums; } .swatch[aria-current=true] i { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 @media (max-width: 620px) { .swatches { --g: 20px; } }
 
+/* The foot of the book */
+.book footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin-top: 60px; } .book footer a { color: inherit; text-decoration: none; }
+
 /* The label is a slip of paper, held by one piece of tape. Its paper and type are the same on every plate. */
 .label, .tab, .slip { --ink: var(--type); --paper: var(--card); color: var(--ink); } .slip { background: var(--paper); } .slip .bare path { stroke: var(--ink); stroke-width: 1; }
 .label.loose { cursor: grab; } .label.lifted { cursor: grabbing; }

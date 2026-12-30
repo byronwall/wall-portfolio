@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite --port 5191",
     "build": "tsc --noEmit && vite build",
+    "one": "tsc --noEmit && ONE=1 vite build",
+    "publish:blog": "pnpm one && mkdir -p ${PORTFOLIO:-../wall-portfolio}/public/tools/pattern-studies && cp dist-one/index.html ${PORTFOLIO:-../wall-portfolio}/public/tools/pattern-studies/",
     "check": "tsc --noEmit"
   },
   "dependencies": {
