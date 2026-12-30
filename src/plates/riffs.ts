@@ -27,7 +27,7 @@ const leaffall: Plate = (() => {
 const seeds: Plate = (() => {
   const d = dice(21), dust: string[] = []; for (let k = 0; k < 900; k++) { const a = d() * T, r = 62 * Math.sqrt(d()); if (d() < 1.15 - (r / 62) ** 2.4) dust.push(ell(Math.cos(a) * r, Math.sin(a) * r, 1.5 + d() * 1.4)); }
   const seed: Mark[] = [...put([fill(3, ell(0, 0, 40), ...dust)], 32, 30), fill(0, ell(0, 0, 36, 57, 6)), line(2, 6.5, ell(0, 0, 22, 43, 6)), fill(2, ...Array.from({ length: 34 }, (_, k) => { const a = k * 2.4, r = Math.sqrt(k / 34); return ell(Math.cos(a) * r * 14, Math.sin(a) * r * 33, 1.9); }))];
-  return { id: "seeds", name: "Papaya seeds", by: "After News-Letter 15", w: 150, h: 260, lat: [150, 20, -52, 134], inks: ["#f6ecd9", "#8397ae", "#e2492f", "#8c2f24"], ground: 1, across: 5, marks: put(seed, 75, 70) };
+  return { id: "seeds", name: "Papaya seeds", by: "After News-Letter 15", w: 150, h: 260, lat: [150, 19.143, -50, 134], inks: ["#f6ecd9", "#8397ae", "#e2492f", "#8c2f24"], ground: 1, across: 5, marks: put(seed, 75, 70) };
 })();
 
 const engraving: Plate = (() => {

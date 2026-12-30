@@ -2,19 +2,35 @@ import type { Lay, Plate, Step } from "./plate.ts";
 import { mul, type M, type Mark } from "./shapes.ts";
 
 /** Everything you can change about a sheet. */
-export type Look = { step: Step; turn: number; slip: number; drop: number; across: number; lay: Lay; reg: number; wear: number; cut: number; inks: string[] };
+export type Look = { step: Step; turn: number; pull: [number, number, number, number]; across: number; lay: Lay; reg: number; wear: number; cut: number; inks: string[] };
 export type Box = { x: number; y: number; w: number; h: number };
 /** One moment of a page, in CSS pixels. `pulled` is how far each ink has gone down the sheet, 0-1. */
-export type Shot = { W: number; H: number; dpr: number; at: [number, number]; time: number; pulled?: number[]; label?: Box; field?: Box };
+export type Shot = { W: number; H: number; dpr: number; at: [number, number]; time: number; pulled?: number[]; label?: Box; field?: Box; pan?: [number, number]; lift?: number };
 
 export const rgb = (c: string): [number, number, number] => [0, 2, 4].map((i) => parseInt(c.slice(1 + i, 3 + i), 16)) as [number, number, number];
 export const light = (c: string) => { const [r, g, b] = rgb(c); return (0.3 * r + 0.59 * g + 0.11 * b) / 255; };
-/** The darkest ink, for type and rules. */
-export const dark = (inks: string[]) => inks.slice(1).reduce((a, c) => (light(c) < light(a) ? c : a));
+/** The ink that stands out most from the paper, for type and rules. */
+export const dark = (inks: string[]) => inks.slice(1).reduce((a, c) => (Math.abs(light(c) - light(inks[0])) > Math.abs(light(a) - light(inks[0])) ? c : a));
+// OKLab: equal steps look equal, in lightness and in hue.
+const lab = (c: number[]) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }), l = Math.cbrt(0.4122215 * r + 0.5363325 * g + 0.0514460 * b), m = Math.cbrt(0.2119035 * r + 0.6806995 * g + 0.1073970 * b), s = Math.cbrt(0.0883025 * r + 0.2817188 * g + 0.6299787 * b); return [0.2104543 * l + 0.7936178 * m - 0.0040720 * s, 1.9779985 * l - 2.4285922 * m + 0.4505937 * s, 0.0259040 * l + 0.7827718 * m - 0.8086758 * s]; };
+const unlab = ([L, a, b]: number[]) => { const l = (L + 0.3963378 * a + 0.2158038 * b) ** 3, m = (L - 0.1055613 * a - 0.0638542 * b) ** 3, s = (L - 0.0894842 * a - 1.2914855 * b) ** 3; return [4.0767417 * l - 3.3077116 * m + 0.2309699 * s, -1.2684380 * l + 2.6097574 * m - 0.3413194 * s, -0.0041961 * l - 0.7034186 * m + 1.7076147 * s].map((v) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)); };
+const gap = (p: number[], q: number[]) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+/** How different two colors look. Black and white are 1 apart. */
+export const apart = (a: number[], b: number[]) => gap(lab(a), lab(b));
+/** The table to lay loose inks on. It takes a hue from the palette, or the hue across from one, and the lightness that keeps the faintest ink clearest. It is never near black. */
+export function table(inks: string[]) {
+  const all = inks.map((c) => lab(rgb(c))), [paper, ...on] = all, hues = all.filter((c) => Math.hypot(c[1], c[2]) > 0.02).map((c) => Math.atan2(c[2], c[1])).flatMap((h) => [h, h + Math.PI]); if (!hues.length) hues.push(1.4);
+  let best = [128, 128, 128], most = -1;
+  for (let L = 0.34; L < 0.9; L += 0.02) for (const C of [0.02, 0.045, 0.07, 0.095]) for (const h of hues) { const q = [L, C * Math.cos(h), C * Math.sin(h)], c = unlab(q); if (c.some((v) => !(v >= 0 && v <= 255))) continue; const k = Math.min(0.32, ...on.map((i) => gap(i, q)), gap(paper, q) * 2.5) - 0.15 * C; if (k > most) { most = k; best = c.map(Math.round); } }
+  const least = (v: number) => Math.min(apart(best, [v, v, v]), apart(rgb(inks[0]), [v, v, v]));
+  return { color: `rgb(${best.join()})`, line: least(255) > least(0) ? "#fff" : "#000", rgb: best };
+}
+/** Ink on light paper is clear, so a second ink darkens the first. On dark paper the inks are body colors, and the last one covers. */
+export const clear = (inks: string[]) => light(inks[0]) > 0.5;
 
-type Grid = { subs: M[]; lat: [number, number, number, number] };
+export type Grid = { subs: M[]; lat: [number, number, number, number] };
 /** The copies in one repeat, and the two steps they repeat by. */
-export function grid(p: Plate, L: Pick<Look, "step" | "turn" | "slip" | "drop">): Grid {
+export function grid(p: Plate, L: Pick<Look, "step" | "turn" | "pull">): Grid {
   const { w, h } = p, a = (L.turn * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), cx = w / 2, cy = h / 2, own: M = [c, s, -s, c, cx - c * cx + s * cy, cy - s * cx - c * cy];
   let subs: M[] = [own], lat: Grid["lat"] = [w, 0, 0, h];
   if (L.step === "own" && p.lat) lat = [...p.lat];
@@ -22,11 +38,16 @@ export function grid(p: Plate, L: Pick<Look, "step" | "turn" | "slip" | "drop">)
   if (L.step === "brick") lat = [w, 0, w / 2, h];
   if (L.step === "mirror") { subs = ([[1, 0, 0, 1, 0, 0], [-1, 0, 0, 1, 2 * w, 0], [1, 0, 0, -1, 0, 2 * h], [-1, 0, 0, -1, 2 * w, 2 * h]] as M[]).map((m) => mul(m, own)); lat = [2 * w, 0, 0, 2 * h]; }
   if (L.step === "turn") { const S = Math.max(w, h), q: M = mul([1, 0, 0, 1, (S - w) / 2, (S - h) / 2], own); subs = ([[1, 0, 0, 1, 0, 0], [0, 1, -1, 0, 2 * S, 0], [-1, 0, 0, -1, 2 * S, 2 * S], [0, -1, 1, 0, 0, 2 * S]] as M[]).map((m) => mul(m, q)); lat = [2 * S, 0, 0, 2 * S]; }
-  lat[2] += L.slip * lat[0]; lat[1] += L.drop * lat[3];
-  return { subs, lat };
+  const [ax, ay, bx, by] = lat, [q, r, u, v] = L.pull; return { subs, lat: [q * ax + r * bx, q * ay + r * by, u * ax + v * bx, u * ay + v * by] };
 }
 /** Pixels to one unit of the block. The page is taken as a portrait, so a wide window shows more repeats and not bigger ones. */
 export const scaleOf = (p: Plate, L: Pick<Look, "across">, W: number, H: number) => Math.min(W, H * 1.15) / (L.across * p.w);
+
+export const inv = (m: M): M => { const d = m[0] * m[3] - m[1] * m[2]; return [m[3] / d, -m[1] / d, -m[2] / d, m[0] / d, (m[2] * m[5] - m[3] * m[4]) / d, (m[1] * m[4] - m[0] * m[5]) / d]; };
+export const at = (m: M, x: number, y: number): [number, number] => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+const ids = new WeakMap<object, number>(); let last = 0;
+/** A number for each drawing of a plate, so a cut block is never taken for the one before it. */
+export const uid = (o: object) => { let n = ids.get(o); if (!n) ids.set(o, (n = ++last)); return n; };
 
 // How far the cuts of a plate reach past its block. The browser measures it once.
 const reaches = new WeakMap<Plate, Box>();
@@ -35,7 +56,7 @@ function reach(p: Plate): Box {
   const el = <T extends SVGElement>(n: string) => document.createElementNS("http://www.w3.org/2000/svg", n) as T, s = el<SVGSVGElement>("svg"), g = el<SVGGElement>("g"); let pad = 0;
   for (const k of p.marks) { const q = el<SVGPathElement>("path"); q.setAttribute("d", k.d); if (k.m) q.setAttribute("transform", `matrix(${k.m.join(" ")})`); pad = Math.max(pad, k.w ?? 0); g.append(q); }
   s.style.cssText = "position:absolute;visibility:hidden"; s.append(g); document.body.append(s); const b = g.getBBox(); s.remove();
-  const o = { x: b.x - pad, y: b.y - pad, w: b.width + 2 * pad, h: b.height + 2 * pad }; reaches.set(p, o); return o;
+  const x = Math.min(0, b.x - pad), y = Math.min(0, b.y - pad), o = { x, y, w: Math.max(p.w, b.x + b.width + pad) - x, h: Math.max(p.h, b.y + b.height + pad) - y }; reaches.set(p, o); return o;
 }
 /** Every copy that touches the box, as a matrix for the block. */
 export function copies(p: Plate, g: Grid, box: Box): M[] {
@@ -48,11 +69,23 @@ export function copies(p: Plate, g: Grid, box: Box): M[] {
   return out;
 }
 
+type Mask = { c: HTMLCanvasElement; x: CanvasRenderingContext2D };
+const paths = new Map<string, Path2D>();
+export const pathOf = (d: string) => { let q = paths.get(d); if (!q) { if (paths.size > 6000) paths.clear(); paths.set(d, (q = new Path2D(d))); } return q; };
+/** Cuts one white mask for each ink. Each cut goes down on every copy before the next one, so a block that leans over its edge is never hidden by its neighbor. */
+export function masks(p: Plate, all: M[], W: number, H: number, cv: Mask[] = []): Mask[] {
+  const n = p.inks.length - 1; while (cv.length < n) { const c = document.createElement("canvas"); cv.push({ c, x: c.getContext("2d")! }); }
+  const on = cv.slice(0, n); for (const { c, x } of on) { if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, W, H); x.fillStyle = x.strokeStyle = "#fff"; x.lineCap = x.lineJoin = "round"; }
+  if (p.ground) on[p.ground - 1].x.fillRect(0, 0, W, H);
+  for (const k of p.marks) { const q = pathOf(k.d), ms = k.m ? all.map((m) => mul(m, k.m!)) : all; on.forEach(({ x }, i) => { if (i + 1 !== k.i && k.over) return; x.globalCompositeOperation = i + 1 === k.i ? "source-over" : "destination-out"; if (k.w) x.lineWidth = k.w; for (const m of ms) { x.setTransform(...m); if (k.w) x.stroke(q); else x.fill(q); } }); }
+  return on;
+}
+
 const VERT = `#version 300 es
 in vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }`;
 const FRAG = `#version 300 es
 precision highp float; precision highp sampler2DArray;
-uniform sampler2DArray cuts; uniform vec2 size, at; uniform float dpr, k, unit, reg, wear, cut, time, around, high; uniform mat2 inv; uniform int count, lay;
+uniform sampler2DArray cuts; uniform vec2 size, at, pan; uniform float dpr, k, unit, reg, wear, cut, time, around, lift, film; uniform mat2 inv; uniform vec2 first; uniform int count, lay;
 uniform vec3 ink[7]; uniform float pulled[7], speck[7]; uniform vec4 label, field; uniform vec3 rule; uniform float ruled;
 out vec4 o;
 float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -62,8 +95,8 @@ vec2 place(vec2 p) {
   vec2 c = size * .5, q = p - c;
   if (lay == 1) q += vec2(sin(q.y / 92. + time * .55) * 15. + sin(q.y / 41. - time * .3) * 5., sin(q.x / 118. + time * .42) * 19. + sin((q.x + q.y) / 60. + time * .25) * 5.);
   if (lay == 2) { vec2 d = p - at; float R = min(size.x, size.y) * .46, r = length(d) / R; if (r < 1.) { float z = sqrt(1. - r * r); q = at + d * mix(1., .36 + .3 * r * r, smoothstep(0., .55, z)) * (1. + .0 * z) - c; q = mix(p - c, q, smoothstep(1., .9, r)); } }
-  if (lay == 3) { float r = max(length(q), .5), a = atan(q.x, -q.y); return vec2(a / 6.2831853 * around + time * .035, -log(r / 220.) * around / 6.2831853 * high); }
-  return inv * (q / k);
+  if (lay == 3) { float r = max(length(q), .5), a = atan(q.x, -q.y); float u = a / 6.2831853 * around + time * .035, v = -log(r / 220.) * around / 6.2831853; return inv * (first * u + vec2(-first.y, first.x) * v); }
+  return inv * ((q - pan) / k);
 }
 void main() {
   vec2 p = vec2(gl_FragCoord.x, size.y * dpr - gl_FragCoord.y) / dpr, g = p / unit;
@@ -80,8 +113,9 @@ void main() {
     if (speck[i] >= 0.) a *= clamp((speck[i] - n2(g * 1.25 + f * 40.) * .75 - h2(floor(g * 1.6)) * .25) * 7. + .5, 0., 1.);
     float worn = clamp((fine * .62 + m * .3 + slow * .22 - (.99 - wear * .4)) * 8., 0., 1.);
     a *= 1. - worn * .88; a *= smoothstep(0., .035, pulled[i] * 1.1 - p.y / size.y - (n2(vec2(p.x * .02, f * 9.)) - .5) * .05);
-    vec3 e = min(ink[i] * (1. + (m - .5) * wear * .26), 1.); c = mix(c, e * c / bare, a);
+    vec3 e = min(ink[i] * (1. + (m - .5) * wear * .26), 1.); c = mix(c, film > 0. ? e * c / bare : e, a);
   }
+  if (lift > 0.) { float d = box(p - vec2(1., 4.) - vec2(2., 9.) * lift, label), e = box(p, label); c *= 1. - clamp(.5 + e * dpr, 0., 1.) * (.34 * exp(-max(d, 0.) / (5. + 13. * lift)) + .22 * exp(-max(e, 0.) / 1.6)); }
   if (ruled > 0.) {
     vec2 q = p + bend * .32; float d = box(q, label), l = max(clamp(.5 + (2. - abs(d + 11.)) * dpr, 0., 1.), clamp(.5 + (.55 - abs(d + 17.)) * dpr, 0., 1.));
     if (field.x > 0.) { float t = box(q, field); l = max(l, max(clamp(.5 + (1.7 - abs(t - 9.)) * dpr, 0., 1.), clamp(.5 + (.5 - abs(t - 15.)) * dpr, 0., 1.))); }
@@ -95,7 +129,7 @@ const MOST = 6;
 /** The press. It cuts one repeat of a plate into a mask for each ink, then prints any page of it many times a second. */
 export class Press {
   private gl: WebGL2RenderingContext; private prog: WebGLProgram; private at = new Map<string, WebGLUniformLocation | null>(); private held = ""; private lat: Grid["lat"] = [1, 0, 0, 1];
-  private cv: { c: HTMLCanvasElement; x: CanvasRenderingContext2D }[] = []; private side = 0; private paths = new Map<string, Path2D>();
+  private cv: Mask[] = []; private side = 0; private tex: WebGLTexture | null = null;
   readonly canvas: HTMLCanvasElement;
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas; const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, preserveDrawingBuffer: true }); if (!gl) throw new Error("This browser has no WebGL 2, which the press needs."); this.gl = gl;
@@ -105,43 +139,38 @@ export class Press {
   private u(n: string) { if (!this.at.has(n)) this.at.set(n, this.gl.getUniformLocation(this.prog, n)); return this.at.get(n)!; }
   /** Cuts the masks again, when the block or its step changed. */
   private cutPlate(p: Plate, L: Look, side: number) {
-    const key = [p.id, L.step, L.turn, L.slip, L.drop, side].join(); if (key === this.held) return; this.held = key;
-    const gl = this.gl, g = grid(p, L), [ax, ay, bx, by] = (this.lat = g.lat), D = ax * by - ay * bx, S = side, to: M = [(by / D) * S, (-ay / D) * S, (-bx / D) * S, (ax / D) * S, 0, 0], n = p.inks.length - 1;
-    while (this.cv.length < n) { const c = document.createElement("canvas"); this.cv.push({ c, x: c.getContext("2d")! }); }
-    const on = this.cv.slice(0, n); for (const { c, x } of on) { if (c.width !== S) c.width = c.height = S; x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, S, S); x.fillStyle = x.strokeStyle = "#fff"; x.lineCap = x.lineJoin = "round"; }
-    if (p.ground) on[p.ground - 1].x.fillRect(0, 0, S, S);
+    const key = [uid(p), L.step, L.turn, ...L.pull, side].join(); if (key === this.held) return; this.held = key;
+    const gl = this.gl, g = grid(p, L), [ax, ay, bx, by] = (this.lat = g.lat), D = ax * by - ay * bx, S = side, to: M = [(by / D) * S, (-ay / D) * S, (-bx / D) * S, (ax / D) * S, 0, 0];
     // The cell is a slanted box, so the copies are the ones that touch its bounds.
     const xs = [0, ax, bx, ax + bx], ys = [0, ay, by, ay + by], box = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }, all = copies(p, g, box).map((m) => mul(to, m));
-    // Each cut goes down on every copy before the next one, so a block that leans over its edge is never hidden by its neighbor.
-    for (const k of p.marks) {
-      let q = this.paths.get(k.d); if (!q) this.paths.set(k.d, (q = new Path2D(k.d))); const ms = k.m ? all.map((m) => mul(m, k.m!)) : all;
-      on.forEach(({ x }, i) => { if (i + 1 !== k.i && k.over) return; x.globalCompositeOperation = i + 1 === k.i ? "source-over" : "destination-out"; if (k.w) x.lineWidth = k.w; for (const m of ms) { x.setTransform(...m); if (k.w) x.stroke(q!); else x.fill(q!); } });
-    }
-    if (this.paths.size > 6000) this.paths.clear();
+    const on = masks(p, all, S, S, this.cv);
     if (this.side !== S) {
-      this.side = S; gl.bindTexture(gl.TEXTURE_2D_ARRAY, gl.createTexture()); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(S) + 1, gl.R8, S, S, MOST);
+      this.side = S; gl.deleteTexture(this.tex); gl.bindTexture(gl.TEXTURE_2D_ARRAY, (this.tex = gl.createTexture())); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(S) + 1, gl.R8, S, S, MOST);
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const e = gl.getExtension("EXT_texture_filter_anisotropic"); if (e) gl.texParameterf(gl.TEXTURE_2D_ARRAY, e.TEXTURE_MAX_ANISOTROPY_EXT, 8);
     }
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); on.forEach(({ c }, i) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, S, S, 1, gl.RED, gl.UNSIGNED_BYTE, c)); gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
   }
-  print(p: Plate, L: Look, s: Shot, quick = false) {
+  /** Gives the graphics memory back. A browser allows only a few presses at once. */
+  free() { this.gl.getExtension("WEBGL_lose_context")?.loseContext(); }
+  print(p: Plate, L: Look, s: Shot, side = 0) {
     const gl = this.gl, w = Math.round(s.W * s.dpr), h = Math.round(s.H * s.dpr), k = scaleOf(p, L, s.W, s.H); if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     const la = grid(p, L).lat, need = Math.max(Math.hypot(la[0], la[1]), Math.hypot(la[2], la[3])) * k * s.dpr * (L.lay === "wheel" || L.lay === "dome" ? 2 : 1.3);
-    this.cutPlate(p, L, quick ? 512 : 2 ** Math.max(9, Math.min(11, Math.ceil(Math.log2(need)))));
+    this.cutPlate(p, L, side || 2 ** Math.max(9, Math.min(11, Math.ceil(Math.log2(need)))));
     const [ax, ay, bx, by] = this.lat, D = ax * by - ay * bx, A = Math.hypot(ax, ay), n = p.inks.length, f = (c: string) => rgb(c).map((v) => v / 255), box = (b: Box | undefined, d: number[]) => (b ? [b.x, b.y, b.w, b.h] : d);
-    gl.viewport(0, 0, w, h); gl.uniform2f(this.u("size"), s.W, s.H); gl.uniform2f(this.u("at"), ...s.at);
-    const one = { dpr: s.dpr, k, unit: Math.max(0.3, Math.min(1.15, s.H / 900)), reg: L.reg, wear: L.wear, cut: L.cut, time: s.time, around: Math.max(3, Math.round((2 * Math.PI * 0.32 * Math.min(s.W, s.H)) / (k * A))), high: (A * A) / Math.abs(D), ruled: s.label ? 1 : 0 }; for (const [q, v] of Object.entries(one)) gl.uniform1f(this.u(q), v);
-    gl.uniformMatrix2fv(this.u("inv"), false, [by / D, -ay / D, -bx / D, ax / D]); gl.uniform1i(this.u("count"), n); gl.uniform1i(this.u("lay"), LAYS.indexOf(L.lay));
+    gl.viewport(0, 0, w, h); gl.uniform2f(this.u("size"), s.W, s.H); gl.uniform2f(this.u("at"), ...s.at); gl.uniform2f(this.u("pan"), ...(s.pan ?? [0, 0] as [number, number]));
+    const one = { dpr: s.dpr, k, unit: Math.max(0.3, Math.min(1.15, s.H / 900)), reg: L.reg, wear: L.wear, cut: L.cut, time: s.time, around: Math.max(3, Math.round((2 * Math.PI * 0.32 * Math.min(s.W, s.H)) / (k * A))), ruled: s.label ? 1 : 0, lift: s.lift ?? 0, film: clear(L.inks) ? 1 : 0 }; for (const [q, v] of Object.entries(one)) gl.uniform1f(this.u(q), v);
+    gl.uniformMatrix2fv(this.u("inv"), false, [by / D, -ay / D, -bx / D, ax / D]); gl.uniform2f(this.u("first"), ax, ay); gl.uniform1i(this.u("count"), n); gl.uniform1i(this.u("lay"), LAYS.indexOf(L.lay));
     gl.uniform3fv(this.u("ink"), L.inks.flatMap(f)); gl.uniform1fv(this.u("pulled"), Array.from({ length: 7 }, (_, i) => s.pulled?.[i] ?? 1)); gl.uniform1fv(this.u("speck"), Array.from({ length: 7 }, (_, i) => p.speck?.[i] ?? -1));
     gl.uniform4fv(this.u("label"), box(s.label, [-999, -999, 1, 1])); gl.uniform4fv(this.u("field"), box(s.field, [-60, -60, s.W + 120, s.H + 120])); gl.uniform3fv(this.u("rule"), f(dark(L.inks)));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 }
 
-/** The clean drawing as SVG, flat and without wear, for a plotter, a cutter or a real press. */
-export function svg(p: Plate, L: Look, W: number, H: number) {
-  const k = scaleOf(p, L, W, H), g = grid(p, L), all = copies(p, g, { x: -W / 2 / k, y: -H / 2 / k, w: W / k, h: H / k }), f = (v: number) => +v.toFixed(3);
-  const cut = (q: Mark, i: number) => `<path id="c${i}" d="${q.d}"${q.m ? ` transform="matrix(${q.m.map(f).join(" ")})"` : ""} ${q.w ? `fill="none" stroke="${L.inks[q.i]}" stroke-width="${q.w}" stroke-linecap="round" stroke-linejoin="round"` : `fill="${L.inks[q.i]}"`}/>`;
-  const body = p.marks.map((q, i) => `<g${q.over ? ' style="mix-blend-mode:multiply"' : ""}>${all.map((m) => `<use href="#c${i}" transform="matrix(${m.map(f).join(" ")})"/>`).join("")}</g>`).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${[-W / 2 / k, -H / 2 / k, W / k, H / k].map(f).join(" ")}" width="${W}" height="${H}"><defs>${p.marks.map(cut).join("")}</defs><rect x="${f(-W / 2 / k)}" y="${f(-H / 2 / k)}" width="${f(W / k)}" height="${f(H / k)}" fill="${L.inks[p.ground ?? 0]}"/>${body}</svg>`;
+const f = (v: number) => +v.toFixed(3);
+/** The clean drawing as SVG, flat and without wear. `size` is the real size to write on it, such as "20cm". */
+export function svg(p: Plate, inks: string[], g: Grid, box: Box, size: [string, string]) {
+  const all = copies(p, g, box), paper = rgb(inks[0]), film = (c: string) => `rgb(${rgb(c).map((v, i) => Math.min(255, Math.round((v / Math.max(1, paper[i])) * 255))).join()})`;
+  const cut = (q: Mark, i: number) => { const c = q.over && clear(inks) ? film(inks[q.i]) : inks[q.i]; return `<path id="c${i}" d="${q.d}"${q.m ? ` transform="matrix(${q.m.map(f).join(" ")})"` : ""} ${q.w ? `fill="none" stroke="${c}" stroke-width="${q.w}" stroke-linecap="round" stroke-linejoin="round"` : `fill="${c}"`}/>`; };
+  const body = p.marks.map((q, i) => `<g class="ink-${q.i}"${q.over && clear(inks) ? ' style="mix-blend-mode:multiply"' : ""}>${all.map((m) => `<use href="#c${i}" transform="matrix(${m.map(f).join(" ")})"/>`).join("")}</g>`).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${[box.x, box.y, box.w, box.h].map(f).join(" ")}" width="${size[0]}" height="${size[1]}"><defs>${p.marks.map(cut).join("")}</defs><rect x="${f(box.x)}" y="${f(box.y)}" width="${f(box.w)}" height="${f(box.h)}" fill="${inks[p.ground ?? 0]}"/>${body}</svg>`;
 }

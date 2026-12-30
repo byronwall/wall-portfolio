@@ -13,21 +13,20 @@ try {
   const r0 = await rects();
   await pg.mouse.click(120, 200); await pg.waitForTimeout(500); ok("click turns the block", (await q()).get("t") === "90");
   await pg.mouse.move(200, 100); await pg.mouse.wheel(0, 300); ok("scroll scales", +(await q()).get("a") > 3.6);
-  await pg.mouse.move(200, 150); await pg.mouse.down(); await pg.mouse.move(330, 152, { steps: 8 }); await pg.mouse.up(); ok("drag slides rows", (await q()).has("x"), (await q()).get("x"));
+  await pg.mouse.move(200, 150); await pg.mouse.down(); await pg.mouse.move(330, 152, { steps: 8 }); await pg.mouse.up(); ok("drag slides rows", (await q()).has("m"), (await q()).get("m"));
   for (const n of ["stepped", "laid"]) { await line(n).click(); } let u = await q(); ok("words step on", u.get("s") === "straight" && u.get("l") === "ripple"); await shot("ripple");
-  await line("laid").click(); await pg.mouse.move(330, 420); await pg.waitForTimeout(200); await shot("glass"); await line("laid").click(); await pg.waitForTimeout(200); await shot("wheel"); await line("laid").click();
+  await line("laid").click(); await pg.mouse.move(1200, 420); await pg.waitForTimeout(200); await shot("glass"); await line("laid").click(); await pg.waitForTimeout(200); await shot("wheel"); await line("laid").click();
   const box = await line("ink").boundingBox(); await pg.mouse.move(box.x + 30, box.y + 10); await pg.mouse.down(); await pg.mouse.move(box.x + 120, box.y + 10, { steps: 6 }); await pg.mouse.up(); ok("drag a line", +(await q()).get("w") > 0.7);
   ok("nothing on the label moved", same(r0, await rects()));
   await pg.locator(".dabs button").nth(2).click(); await shot("shelf"); await pg.locator(".shelf button").nth(17).click(); ok("ink changes", (await q()).get("i")?.includes("8397ae")); await pg.keyboard.press("Escape"); ok("Escape shuts the shelf", (await pg.locator(".shelf").count()) === 0);
   await pg.locator("text=as it was").click(); u = await q(); ok("reset", [...u.keys()].join() === "p", u.toString());
   await pg.locator("text=other inks").click(); await pg.waitForTimeout(1300); await shot("reink");
-  for (const [n, k] of [["keep a print", "png"], ["keep the drawing", "svg"]]) { const [d] = await Promise.all([pg.waitForEvent("download"), pg.locator(`text=${n}`).click()]); await d.saveAs(`tmp/kept.${k}`); ok(`saves ${k}`, d.suggestedFilename() === `hooks.${k}`); }
   await pg.keyboard.press("ArrowRight"); ok("arrow turns the page", (await q()).get("p") === "pods"); await pg.goto("http://localhost:5191/?p=ogee&on=border"); await pg.waitForTimeout(1900); await shot("border");
-  await pg.locator(".num").click(); await pg.waitForTimeout(3000); await shot("book"); await pg.keyboard.press("Escape"); ok("Escape shuts the book", (await pg.locator(".book").count()) === 0);
+  await pg.locator(".doors button").first().click(); await pg.waitForTimeout(3000); await shot("book"); await pg.keyboard.press("Escape"); ok("Escape shuts the book", (await pg.locator(".book").count()) === 0);
   await pg.keyboard.press("h"); await pg.waitForTimeout(200); ok("h puts the label away", (await pg.locator(".label").count()) === 0); await pg.keyboard.press("h");
   // Every plate: how long opening it takes to paint.
   await pg.goto("http://localhost:5191/"); await pg.waitForTimeout(500);
-  const t = await pg.evaluate(async () => { const s = await import("/src/state.ts"), { PLATES } = await import("/src/plates/index.ts"), o = []; for (const p of PLATES) { const a = performance.now(); s.open(p); await new Promise((r) => requestAnimationFrame(() => setTimeout(r))); o.push([p.id, Math.round(performance.now() - a)]); } return o.sort((a, c) => c[1] - a[1]); }); ok("opens in 100 ms", t[0][1] <= 100, JSON.stringify(t.slice(0, 6)));
-  const f = await pg.evaluate(async () => { const s = await import("/src/state.ts"); s.setLook("lay", "ripple"); await new Promise((r) => setTimeout(r, 300)); let n = 0; const a = performance.now(); while (performance.now() - a < 1000) { await new Promise(requestAnimationFrame); n++; } return n; }); ok("ripple frames in a second", f > 50, f);
+  const t = await pg.evaluate(async () => { const s = await import(performance.getEntriesByType("resource").map((r) => r.name).find((r) => r.includes("/src/state.ts"))), { PLATES } = await import("/src/plates/index.ts"), o = []; for (const p of PLATES) { const a = performance.now(); s.open(p); await new Promise((r) => requestAnimationFrame(() => setTimeout(r))); o.push([p.id, Math.round(performance.now() - a)]); } return o.sort((a, c) => c[1] - a[1]); }); ok("opens in 100 ms", t[0][1] <= 100, JSON.stringify(t.slice(0, 6)));
+  const f = await pg.evaluate(async () => { const s = await import(performance.getEntriesByType("resource").map((r) => r.name).find((r) => r.includes("/src/state.ts"))); s.setLook("lay", "ripple"); await new Promise((r) => setTimeout(r, 300)); let n = 0; const a = performance.now(); while (performance.now() - a < 1000) { await new Promise(requestAnimationFrame); n++; } return n; }); ok("ripple frames in a second", f > 50, f);
   ok("no page errors", !errs.length, errs.join("|")); await pg.setViewportSize({ width: 390, height: 844 }); await pg.goto("http://localhost:5191/?p=night"); await pg.waitForTimeout(1900); await shot("phone");
 } finally { await b.close(); } console.log(bad ? `${bad} failed` : "all passed"); process.exit(bad ? 1 : 0);
