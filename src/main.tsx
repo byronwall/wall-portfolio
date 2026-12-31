@@ -84,7 +84,7 @@ function App() {
   /** The point under the pointer stays there. On the way out the crystal comes back to the middle. */
   const zoom1 = (x: number, y: number, by: number) => { const q = room(true), e = eye(), z = clamp(e.z * by, 1, CLOSEST), k = z / e.z, X = x - q.x, Y = y - q.y, back = z < e.z ? e.z > 1 ? (z - 1) / (e.z - 1) : 0 : 1; if (z === 1 && e.z === 1) return; aimAt(z, (X - (X - e.x) * k) * back, (Y - (Y - e.y) * k) * back); };
   const place1 = () => { const q = seat1(), m = Math.min(innerWidth, innerHeight); return { view: SIZE * m / 2 / q.fit, x: q.x, y: q.y, px: q.fit / SIZE, pan: [(q.x - innerWidth / 2) / (m / 2), (innerHeight / 2 - q.y) / (m / 2)] as [number, number] }; };
-  const look = (): Look => { const p = place1(); return { light: LIGHTS[light()], q: sky().branch, view: p.view, pan: p.pan, until, melt, ring: ring(), sun }; };
+  const look = (): Look => { const p = place1(); return { light: LIGHTS[light()], q: sky().branch, view: p.view, pan: p.pan, until, melt, ring: ring(), sun, ice: iced }; };
   const cams: Partial<Record<Place, Cam>> = {}, swaps = new Map<string, Sky>(); let cam: Cam = { x: 0, y: 0, z: 100 }, spot: Spot = { key: "s0,0", sky: start.one ?? CRYSTALS[3].sky, x: 0, y: 0, s: 1, rot: 0 }, wind = 0, busy = -1e9, vary: Spot[] = [], from: { sky: Sky; k: number } | null = null;
   /** The crystals of a place that are in the box, with a person's own changes in them. */
   const spots = (b: Box): Spot[] => {
@@ -153,7 +153,7 @@ function App() {
 
   // ——— picture ———
   /** While something moves, a very large window is drawn with fewer pixels, so that growth and pointer keep pace. */
-  const MOST = 5.4e6; let still = true, calm = 0;
+  const MOST = 5.4e6; let still = true, calm = 0, iced = "";
   const fitCanvas = () => { const most = still ? 1 : Math.sqrt(MOST / (innerWidth * innerHeight)) / Math.min(devicePixelRatio, 2), d = Math.min(devicePixelRatio, 2) * Math.min(1, most), w = Math.round(innerWidth * d), h = Math.round(innerHeight * d); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } return d; };
   const paint = () => { fitCanvas(); painter.draw(sim, canvas.width, canvas.height, look()); };
   // A change shows in two beats: the lost ice melts back to the ring, then the new ice grows out from it.
@@ -186,7 +186,7 @@ function App() {
     if (rest && done && !playing && intro() && !leaving) leaving = window.setTimeout(() => { if (intro() && focus()) { out(); setIntro(false); } }, 900);
     if ((lab() || rest && done) && !playing && !intro() && !like().length) { const all = lab() ? ladder() : kin(sky()); field.quit(asked1.filter((k) => !all.some((q) => pack(q) === pack(k)))); asked1 = all; all.forEach((k) => { field.want(k, { ms: 1800 }); }); setLike(all); }
     const busy1 = !offer() && like().some((k, i) => boxes[i]?.dataset.is !== `${pack(k)}.${light()}`); if (offer() || busy1 && !playing) preview();
-    canvas.dataset.grown = rest && done ? "1" : ""; still = rest && done && !!offer(); if (!rest || !done || !drawn) { paint(); drawn = rest && done; } clearTimeout(calm);
+    canvas.dataset.grown = rest && done ? "1" : ""; iced = rest && done && !playing ? `${pack(sky())}.${bare}.${sim.held}` : ""; still = rest && done && !!offer(); if (!rest || !done || !drawn) { paint(); drawn = rest && done; } clearTimeout(calm);
     if (!rest || !done || offer() || busy1) ask(); else calm = window.setTimeout(() => { if (asked || filming() || playing || !focus()) return; still = true; paint(); }, 160);
   };
   createEffect(() => { intro(); light(); mode(); if (open() !== "science" && field) stir(); }); // what a still crystal is drawn with
@@ -388,7 +388,7 @@ function App() {
   const name = () => (state().photo ? `after-bentley-${state().photo}` : (nameOf(sky()) ?? "snowflake").toLowerCase().replaceAll(" ", "-"));
   const square = (n: number, k: Partial<Look>) => { canvas.width = canvas.height = n; painter.draw(sim, n, n, { light: LIGHTS[light()], q: sky().branch, view: SIZE * 1.14, ...k }); };
   const picture = (alpha: boolean) => { square(3000, { alpha, view: SIZE * (alpha ? 1.03 : 1.14) }); canvas.toBlob((b) => { if (b) give(b, `${name()}${alpha ? "-clear" : ""}.png`); stir(); }); setOpen(""); };
-  const cut = () => { square(1600, { view: SIZE * 1.03 }); give(new Blob([cutFile(painter.fields(), 1600, SIZE)], { type: "image/svg+xml" }), `${name()}.svg`); setOpen(""); stir(); };
+  const cut = () => { square(1600, { view: SIZE * 1.03, plain: true }); give(new Blob([cutFile(painter.fields(), 1600, SIZE)], { type: "image/svg+xml" }), `${name()}.svg`); setOpen(""); stir(); };
   const movie = async () => {
     setOpen(""); shut(); setFilming(true); const n = 1080, k = { light: LIGHTS[light()], q: sky().branch, view: SIZE * 1.14 }; square(n, { until: 3 });
     const end = film(canvas); await replay(4200, () => painter.draw(sim, n, n, { ...k, until }));
