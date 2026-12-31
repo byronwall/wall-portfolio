@@ -1,13 +1,13 @@
 import type { Plate } from "../plate.ts";
 import { TRACED } from "./traced.ts";
 
-// Curwen Press pattern papers of 1928 and before, from @buxtonw's thread.
+// Curwen Press pattern papers, from @buxtonw's thread.
 const link = "https://x.com/buxtonw/status/2137530255896121679", by = "Curwen Press, 1928";
 
 export const CURWEN: Plate[] = [
   { id: "garden", name: "Cottage garden", by, link, ...TRACED.garden },
-  { id: "urns", name: "Urns", by: "Curwen Press, 1920s", link, ...TRACED.urns },
-  { id: "coral", name: "Coral reef", by, link, ...TRACED.coral },
+  { id: "urns", name: "Urns", by: "Curwen Press, undated", link, ...TRACED.urns },
+  { id: "coral", name: "Coral reef", by: "Curwen Press, undated", link, ...TRACED.coral },
   { id: "sprigs", name: "Orange stars", by, link, ...TRACED.sprigs },
   { id: "quilt", name: "Green quilt", by, link, ...TRACED.quilt },
   { id: "wheels", name: "Blue wheels", by, link, ...TRACED.wheels },
