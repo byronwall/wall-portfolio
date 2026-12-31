@@ -47,10 +47,10 @@ float spot(vec2 u){ vec2 i = floor(u), f = u - i; f = f * f * (3. - 2. * f); vec
 float hair(float v, float at, float wide){ return 1. - smoothstep(wide * .5, wide * .5 + 1., abs(v - at) / max(fwidth(v), 1e-4)); }
 // Light from below, on black, as Bentley had it. Flat ice is bright. It is dark only where a face bends the light away.
 vec3 lantern(vec2 p, vec4 t, float l){
-  float k = max(1.5, site), w = max(1., site * .7), dark = 0.;
+  float k = max(1.5, site * 1.4), w = max(1., site * .7), dark = 0.;
   vec2 a = way(p + vec2(k, 0.), k), b = way(p - vec2(k, 0.), k), c = way(p + vec2(0., k), k), d = way(p - vec2(0., k), k);
   float solid = smoothstep(.75, 1., t.r), deep = wide(p, l + 1.);
-  dark = mix(.25, 1., smoothstep(.74, .92, deep)) * solid * smoothstep(.12, .5, 1. - min(dot(a, b), dot(c, d))) * smoothstep(.8, .95, wide(p, l + .5)); // ribs, where two faces meet
+  dark = mix(.25, 1., smoothstep(.74, .92, deep)) * solid * smoothstep(.05, .32, 1. - min(dot(a, b), dot(c, d))) * smoothstep(.8, .95, wide(p, l + .5)); // ribs, where two faces meet
   for (int i = 0; i < 23; i++) dark = max(dark, .9 * smoothstep(.12, .3, abs(q[i + 1] - q[i])) * hair(t.b, (float(i) + .5) / 23. * size, w)); // the air changed here
   dark = max(dark, .8 * hair(t.b, 7., w)); dark = max(dark, .6 * hair(t.b, 15., w)); // the first small prism
   dark = max(dark, .75 * smoothstep(.6, .8, deep) * hair(deep, .84, w)); // the inner side of a bevel
@@ -58,7 +58,7 @@ vec3 lantern(vec2 p, vec4 t, float l){
   dark = max(dark, .42 * smoothstep(.16, .6, length(g)) * solid);
   float grain = hash(dot(floor(p / max(1., site * .5)), vec2(.7123, 1.317))), v = .98 + .1 * (grain - .5);
   // Real ice is uneven: frost, and light that is not the same from side to side. This does not repeat from arm to arm.
-  vec2 s = (p - .5 * px) / site; float frost = .5 * spot(s * .035 + 7.) + .3 * spot(s * .11 + 3.) + .2 * spot(s * .37); v -= .42 * smoothstep(.25, .85, frost) * solid; v += .1 * dot(s, vec2(-.6, .8)) / size;
+  vec2 s = (p - .5 * px) / site; float own = 7. * (q[3] + 2. * q[9] + 3. * q[14] + 5. * q[20]), frost = .4 * spot(s * .04 + own) + .3 * spot(s * .15 + own) + .3 * spot(s * .5); v -= .26 * smoothstep(.25, .85, frost) * solid; v += .1 * dot(s, vec2(-.6, .8)) / size;
   dark *= .7 + .6 * spot(s * .2 + 11.);
   v = mix(v, .07, dark); v = mix(v, 1.04, (1. - smoothstep(.7, .97, t.r)) * (.45 + .55 * spot(s * .08 + 21.)));
   return mix(vec3(.9, .94, 1.04), vec3(.985, .99, 1.), smoothstep(.4, .95, v)) * v;
