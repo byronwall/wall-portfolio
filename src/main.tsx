@@ -6,6 +6,7 @@ import PAIRS from "./bentley/pairs.json";
 import { Field, SIZE, VIEW, plate, rows, storm, type Box, type Cam, type Spot } from "./field";
 import { LIGHTS, Painter, type Look } from "./render";
 import { cutFile, film, give } from "./save";
+import { Search, closest, drawing, type Match, type Stroke } from "./match";
 import { notes, type Note } from "./notes";
 import { Science } from "./science";
 import { Sim, fold } from "./sim";
@@ -13,13 +14,14 @@ import { N, clamp, snap, weather, type Sky } from "./weather";
 
 const prints = import.meta.glob("./bentley/*.webp", { eager: true, query: "?url", import: "default" }) as Record<string, string>, print = (n: number, ours = "") => prints[`./bentley/${n}${ours}.webp`];
 const lightOf = (name: string) => LIGHTS.findIndex((l) => l.name === name);
-/** The parts of the field. `vary` holds one crystal and four other endings of it. */
-const PLACES = ["snow", "plate", "kept", "vary"] as const; type Place = (typeof PLACES)[number];
+/** The parts of the field. `draw` holds a pad and the crystals that fit the drawing. `vary` holds one crystal and four other endings of it. */
+const PLACES = ["snow", "plate", "kept", "draw", "vary"] as const; type Place = (typeof PLACES)[number];
 /** The crystal that fills the screen. `photo` is the number of the Bentley photo that hangs beside it, or 0. */
 type State = { sky: Sky; photo: number };
-const read = () => { const [k, l, n] = location.hash.slice(1).split("."), sky = unpack(k ?? ""), light = clamp(+l || 0, 0, LIGHTS.length - 1) | 0; return { light, place: PLACES.slice(0, 3).find((p) => p === k), one: sky && { sky, photo: PAIRS.some((q) => q.n === +n) ? +n : 0 } }; };
+const read = () => { const [k, l, n] = location.hash.slice(1).split("."), sky = unpack(k ?? ""), light = clamp(+l || 0, 0, LIGHTS.length - 1) | 0; return { light, place: PLACES.slice(0, 4).find((p) => p === k), one: sky && { sky, photo: PAIRS.some((q) => q.n === +n) ? +n : 0 } }; };
 
 const ICON: Record<string, string> = {
+  pen: "M4 20l1-4.5L16.5 4 20 7.5 8.500 19zM14 6.500l3.500 3.500",
   book: "M12 6c-2-1.6-5-2-8-2v14c3 0 6 .4 8 2 2-1.6 5-2 8-2V4c-3 0-6 .4-8 2zM12 6v14",
   note: "M4 5h16v11h-9l-5 4v-4H4zM8 9h8M8 12h5",
   snow: "M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17", back: "M19 12H5M11 6l-6 6 6 6", keep: "M6 3h12v18l-6-5-6 5z", dice: "M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9 4l3 3 3-3M9 20l3-3 3 3M4 11l4-1-1-4M20 13l-4 1 1 4M7 18l1-4-4-1M17 6l-1 4 4 1",
@@ -57,19 +59,43 @@ function App() {
   /** The crystals of a place that are in the box, with a person's own changes in them. */
   const spots = (b: Box): Spot[] => {
     const p = place(), q = room(), across = Math.max(2, Math.round(Math.sqrt((p === "kept" ? Math.max(4, kept().length) : 48) * q.w / q.h * 1.1)));
-    const all = p === "snow" ? storm(b).map((s) => ({ ...s, key: `s${s.key}` })) : p === "plate" ? plate(across) : p === "kept" ? rows(kept().map((k) => ({ sky: unpack(k)! })), Math.min(across, Math.max(1, kept().length)), "k") : vary;
+    const all = p === "snow" ? storm(b).map((s) => ({ ...s, key: `s${s.key}` })) : p === "plate" ? plate(across) : p === "kept" ? rows(kept().map((k) => ({ sky: unpack(k)! })), Math.min(across, Math.max(1, kept().length)), "k") : p === "draw" ? hits().map((m, i) => ({ key: `d${pack(m.sky)}`, sky: m.sky, rot: 0, ...(tallRoom() ? { x: (i % 3 - 1) * 1.5, y: -3.5 - Math.floor(i / 3) * 1.5, s: .72 } : { x: 3.5 + (i % 2) * 2.2, y: 2.2 - Math.floor(i / 2) * 2.2, s: 1 }) })) : vary;
     return all.map((s) => swaps.has(s.key) ? { ...s, sky: swaps.get(s.key)!, name: undefined } : s);
   };
   /** Closest and widest view. The storm never shows more than about 40 crystals. */
   const zooms = () => { const q = room(); return { lo: place() === "snow" ? Math.sqrt(q.w * q.h / 190) : Math.min(q.w, q.h) / 24, hi: q.fit * .9 }; };
   const whole = (): Cam => { // a view that holds all of a place
     const q = room(); if (place() === "snow") return { x: 0, y: 0, z: Math.sqrt(q.w * q.h / 80) };
+    if (place() === "draw") { const [x0, x1, y0, y1] = tallRoom() ? [-2.15, 2.15, -5.8, 2.2] : [-2.3, 6.9, -3.35, 3.35]; return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: Math.min(q.w / (x1 - x0), q.h / (y1 - y0)) }; }
     const all = spots({ x0: 0, y0: 0, x1: 0, y1: 0 }); if (!all.length) return { x: 0, y: 0, z: 100 }; const xs = all.map((s) => s.x), ys = all.map((s) => s.y), x0 = Math.min(...xs) - 1.1, x1 = Math.max(...xs) + 1.1, y0 = Math.min(...ys) - 1.6, y1 = Math.max(...ys) + 1.3;
     return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: Math.min(q.w / (x1 - x0), q.h / (y1 - y0), q.fit * .8) };
   };
   const box = (c = cam): Box => { const q = room(), w = q.w / 2 / c.z + 1, h = q.h / 2 / c.z + 1; return { x0: c.x - w, y0: c.y - h, x1: c.x + w, y1: c.y + h }; };
   const onto = (s: Spot, c = cam) => { const q = room(); return { x: q.x + (s.x - c.x) * c.z, y: q.y - (s.y - c.y) * c.z, r: s.s * c.z }; };
   const under = (x: number, y: number) => { let best: Spot | null = null, d = 1; for (const s of spots(box())) { const p = onto(s), e = Math.hypot(x - p.x, y - p.y) / p.r; if (e < d) { d = e; best = s; } } return best; };
+
+  // ——— draw some lines, get crystals that have them ———
+  const tallRoom = () => { const q = room(); return q.w < q.h; }, HAND = 2; // the pad is a circle of this radius round 0, 0
+  const [strokes, setStrokes] = createSignal<Stroke[]>([]), [hits, setHits] = createSignal<Match[]>([]), [hunting, setHunting] = createSignal(false), [size, setSize] = createSignal(0); let hunt: Search | null = null, hunted = 0;
+  /** Weak answers are left out. Some drawings have only one or two crystals. */
+  const best = (all: Match[]) => all.filter((m, i) => !i || m.score > Math.max(.55, all[0].score - .16));
+  const rest = () => { hunt?.stop(); hunt = null; setHunting(false); };
+  const drawn1 = (s: Stroke[]) => { rest(); setStrokes(s); setOver(null); field.halt(); setHits(s.length ? best(closest(s)) : []); hits().forEach((m) => field.want(m.sky, { ms: 1800 })); ask(); };
+  const seek = () => { if (hunt || !strokes().length) return; hunt = new Search(gl, field.bed, strokes(), { plots: 36, size: SIZE }); hunted = performance.now(); setHunting(true); ask(); };
+  /** The lines of a pad in all twelve places, as one path. The crystal stands with one arm up, and a drawing has it at 0 degrees. */
+  const inked = (all: Stroke[]) => Array.from({ length: 12 }, (_, i) => { const a = (i >> 1) * Math.PI / 3 + Math.PI / 6, c = Math.cos(a), k = Math.sin(a), f = i & 1 ? -1 : 1; return all.map((s) => `M${s.map(([x, y]) => `${(f * (x * c - y * k)).toFixed(4)} ${(-(x * k + y * c)).toFixed(4)}`).join("L")}${s.length < 2 ? "h0" : ""}`).join(""); }).join("");
+  const pad = () => { size(); const c = whole(), q = room(); return { left: `${q.x - c.x * c.z}px`, top: `${q.y + c.y * c.z}px`, width: `${HAND * 2 * c.z}px` }; };
+  const Pad = () => {
+    let el!: SVGSVGElement; const [line, setLine] = createSignal<Stroke>([]);
+    const spot1 = (e: PointerEvent): [number, number] => { const b = el.getBoundingClientRect(), X = ((e.clientX - b.left) / b.width * 2 - 1) * 1.08, Y = (1 - (e.clientY - b.top) / b.height * 2) * 1.08, k = Math.min(1, 1 / Math.hypot(X, Y)), c = Math.cos(Math.PI / 6); return [(X * c + Y * .5) * k, (-X * .5 + Y * c) * k]; };
+    const begin = (e: PointerEvent) => { if (e.button) return; el.setPointerCapture(e.pointerId); setLine([spot1(e)]);
+      el.onpointermove = (f) => { const p = spot1(f), l = line(), [x, y] = l.at(-1)!; if (Math.hypot(p[0] - x, p[1] - y) > .012) setLine([...l, p]); };
+      const end = (on: boolean) => { el.onpointermove = el.onpointerup = el.onpointercancel = null; const l = line(); setLine([]); const long = l.length > 1 && Math.hypot(Math.max(...l.map((p) => p[0])) - Math.min(...l.map((p) => p[0])), Math.max(...l.map((p) => p[1])) - Math.min(...l.map((p) => p[1]))) > .05; if (on && long) drawn1([...strokes(), l]); };
+      el.onpointerup = () => end(true); el.onpointercancel = () => end(false); };
+    return <div class="pad" style={pad()}><svg ref={el} viewBox="-1.08 -1.08 2.16 2.16" onPointerDown={begin} role="img" aria-label="Drawing pad"><circle r="1.07" class="paper" /><path class="rule" d={Array.from({ length: 6 }, (_, i) => `M0 0L${Math.sin(i * Math.PI / 3)} ${Math.cos(i * Math.PI / 3)}`).join("")} /><path class="ink" d={inked([...strokes(), ...(line().length ? [line()] : [])])} /></svg>
+      <Show when={!strokes().length && !line().length}><p>Draw part of one arm.<br />It is copied to all six.</p></Show>
+      <div class="acts"><button class="pill" disabled={!strokes().length} onClick={() => drawn1(strokes().slice(0, -1))}>Undo line</button><button class="pill" disabled={!strokes().length} onClick={() => drawn1([])}>Clear</button><button class="pill main" disabled={!strokes().length || hunting()} onClick={seek}>{hunting() ? "Searching…" : "Find closer ones"}</button></div></div>;
+  };
 
   // ——— picture ———
   /** While something moves, a very large window is drawn with fewer pixels, so that growth and pointer keep pace. */
@@ -86,6 +112,7 @@ function App() {
     if (fly) { const f = quick ? 1 : clamp((now - fly.t0) / FLY), g = ease(f), { a, b } = fly; cam = { z: Math.exp(Math.log(a.z) + (Math.log(b.z) - Math.log(a.z)) * g), x: 0, y: 0 }; const h = Math.abs(a.z - b.z) < 1e-6 ? g : (1 / cam.z - 1 / a.z) / (1 / b.z - 1 / a.z); cam.x = a.x + (b.x - a.x) * h; cam.y = a.y + (b.y - a.y) * h; e = fly.into ? g : 1 - g; if (f >= 1) { const q = fly; fly = null; if (q.into) { setFocus(true); q.then?.(); return ask(); } q.then?.(); } }
     else if (place() === "snow" && !quick && !drag && !over()) { const want = now - busy > 1600 ? 1 : 0; wind += (want - wind) * (want ? .02 : .2); cam.y += wind * .00085 * Math.min(40, now - last) ; }
     last = now; field.grow(fly ? 4 : 8);
+    if (hunt) { if (place() !== "draw") rest(); else { hunt.step(6); if (now - hunted > 8000) { const b = best(hunt.best); rest(); setHits(b); b.forEach((m) => field.want(m.sky, { ms: 1800 })); } } }
     const d = fitCanvas(), w = canvas.width, h = canvas.height, q = room(), all = spots(box()).filter((s) => !fly || s.key !== spot.key), mine = fly ? [spot] : [], first = !cells++;
     const list = [...all, ...mine].map((s) => ({ s, g: field.want(s.sky, { wait: place() === "snow" ? Math.random() * (first ? 2600 : 900) : 0 }), p: onto(s) })).filter(({ s, p }) => fly && s.key === spot.key || (p.x + p.r > q.x - q.w / 2 && p.x - p.r < q.x + q.w / 2 && p.y + p.r > 0 && p.y - p.r < q.y + q.h / 2));
     if (!seen() && list.length) { const q = room(); setSeen(list.reduce((a, b) => Math.hypot(a.p.x - q.x, a.p.y - q.y) < Math.hypot(b.p.x - q.x, b.p.y - q.y) ? a : b).s.sky); }
@@ -174,7 +201,7 @@ function App() {
   let drag: { x: number; y: number; far: boolean; v: [number, number]; t: number } | null = null; const fingers = new Map<number, [number, number]>();
   const zoom = (x: number, y: number, by: number) => { const q = room(), { lo, hi } = zooms(), z = clamp(cam.z * by, lo, hi); cam = { z, x: cam.x + (x - q.x) * (1 / cam.z - 1 / z), y: cam.y - (y - q.y) * (1 / cam.z - 1 / z) }; busy = performance.now(); };
   const see = (x: number, y: number) => { const s = under(x, y), p = s && onto(s); setOver(s && p ? { s, ...p } : null); };
-  const wheel = (e: WheelEvent) => { e.preventDefault(); if (filming() || fly) return; if (focus()) { if (e.deltaY > 30 && !offer()) leave(); return; } if (place() === "vary" && e.deltaY > 0 && cam.z < whole().z * .82) return home(); zoom(e.clientX, e.clientY, Math.exp(-clamp(e.deltaY, -80, 80) * (e.ctrlKey ? .012 : .0032))); see(e.clientX, e.clientY); };
+  const wheel = (e: WheelEvent) => { e.preventDefault(); if (filming() || fly) return; if (focus()) { if (e.deltaY > 30 && !offer()) leave(); return; } if (place() === "draw") return; if (place() === "vary" && e.deltaY > 0 && cam.z < whole().z * .82) return home(); zoom(e.clientX, e.clientY, Math.exp(-clamp(e.deltaY, -80, 80) * (e.ctrlKey ? .012 : .0032))); see(e.clientX, e.clientY); };
   const down = (e: PointerEvent) => {
     if (e.button || filming() || fly) return; if (open()) return void setOpen(""); if (focus()) return grab(e);
     canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 1) drag = { x: e.clientX, y: e.clientY, far: false, v: [0, 0], t: performance.now() }; else if (drag) drag.far = true;
@@ -182,8 +209,8 @@ function App() {
   const move = (e: PointerEvent) => {
     if (filming() || fly) return; if (focus()) return hover(e); busy = performance.now(); const was = fingers.get(e.pointerId);
     if (!drag || !was) return void (e.pointerType !== "touch" && see(e.clientX, e.clientY));
-    if (fingers.size === 2) { const o = [...fingers].find(([i]) => i !== e.pointerId)![1], d0 = Math.hypot(was[0] - o[0], was[1] - o[1]), d1 = Math.hypot(e.clientX - o[0], e.clientY - o[1]); zoom((e.clientX + o[0]) / 2, (e.clientY + o[1]) / 2, d1 / Math.max(1, d0)); }
-    fingers.set(e.pointerId, [e.clientX, e.clientY]); if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5) { drag.far = true; setOver(null); } if (drag.far) cam = { ...cam, x: cam.x - (e.clientX - was[0]) / cam.z / fingers.size, y: cam.y + (e.clientY - was[1]) / cam.z / fingers.size };
+    if (fingers.size === 2 && place() !== "draw") { const o = [...fingers].find(([i]) => i !== e.pointerId)![1], d0 = Math.hypot(was[0] - o[0], was[1] - o[1]), d1 = Math.hypot(e.clientX - o[0], e.clientY - o[1]); zoom((e.clientX + o[0]) / 2, (e.clientY + o[1]) / 2, d1 / Math.max(1, d0)); }
+    fingers.set(e.pointerId, [e.clientX, e.clientY]); if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5) { drag.far = true; setOver(null); } if (drag.far && place() !== "draw") cam = { ...cam, x: cam.x - (e.clientX - was[0]) / cam.z / fingers.size, y: cam.y + (e.clientY - was[1]) / cam.z / fingers.size };
   };
   const up = (e: PointerEvent) => { fingers.delete(e.pointerId); if (!drag || fingers.size) return; const d = drag; drag = null; if (d.far || e.type === "pointercancel") return; const s = under(e.clientX, e.clientY); if (s) enter(s, 0, place() === "vary"); };
 
@@ -276,7 +303,7 @@ function App() {
     catch (e) { setFault((e as Error).message); return; }
     if (import.meta.env.DEV) (window as any).flakes = () => spots(box()).map((s) => ({ ...onto(s), says: says(s.sky), key: s.key }));
     if (import.meta.env.DEV) (window as any).ice = () => { const a = sim.read(); let h = 0; for (let i = 0; i < a.length; i++) h = (Math.imul(h, 31) + Math.round(a[i] * 1e6)) | 0; return `${sim.steps}:${h}`; };
-    cam = whole(); sim.seed(weather(sky(), SIZE)(2).rho); turned = performance.now() - MELT; low = 3; ask(); addEventListener("resize", () => { if (!focus() && place() !== "snow") cam = whole(); setTold([]); stir(); });
+    setSize(1); cam = whole(); sim.seed(weather(sky(), SIZE)(2).rho); turned = performance.now() - MELT; low = 3; ask(); addEventListener("resize", () => { setSize((n) => n + 1); if (!focus() && place() !== "snow") cam = whole(); setTold([]); stir(); });
     canvas.addEventListener("wheel", wheel, { passive: false });
     addEventListener("popstate", () => { const s = read(); if (s.light !== light()) setLight(s.light); if (!s.one) return !focus() && place() === "vary" ? home() : out(); if (focus()) { if (pack(s.one.sky) !== pack(sky()) || s.one.photo !== state().photo) { keep(); put(s.one); } } else enter({ ...spot, sky: s.one.sky }, s.one.photo); });
     addEventListener("keydown", (e) => {
@@ -286,7 +313,7 @@ function App() {
     addEventListener("pointerdown", (e) => { if (open() === "save" && !(e.target as Element).closest(".saver")) setOpen(""); });
   });
 
-  const NAV = [["snow", "snow", "Snowfall"], ["plate", "tray", "The 48"], ["kept", "keep", "Kept"]] as const;
+  const NAV = [["snow", "snow", "Snowfall"], ["plate", "tray", "The 48"], ["kept", "keep", "Kept"], ["draw", "pen", "Draw one"]] as const;
   /** The offer opens away from the center of the crystal, so that the ice that stays is in view. */
   const near = () => { const o = offer()!, w = 476, h = 186, q = room(), l = q.x - q.w / 2; return small() ? {} : { left: `${clamp(o.x - w / 2, l + 12, Math.max(l + 12, innerWidth - 12 - w))}px`, top: `${clamp(o.y < q.y ? o.y - 22 - h : o.y + 22, 12, innerHeight - 12 - h)}px` }; };
   return <main style={{ "--back": LIGHTS[light()].sky[1], "--sky0": LIGHTS[light()].sky[0] }} classList={{ filming: filming() }}>
@@ -298,6 +325,7 @@ function App() {
       <Btn of="keep" tip={isKept(o().s.sky) ? "Let go" : "Keep"} lit={isKept(o().s.sky)} on={() => hold(o().s.sky)} /><Btn of="play" tip="Watch it grow" on={() => field.again(o().s.sky)} /><Show when={place() === "snow"}><Btn of="again" tip="Another one here" on={() => { const s = { ...o().s, sky: chance() }; swaps.set(s.key, s.sky); field.want(s.sky, { ms: 3600 }); setOver({ ...o(), s }); }} /></Show></div>}</Show>
     <Show when={!focus() && place() === "kept" && !kept().length}><p class="none"><Icon of="keep" />Nothing kept yet</p></Show>
     <Show when={!focus() && place() === "vary"}><div class="more"><Btn of="again" tip="Four more endings" on={() => from && vary4(from.sky, from.k)}>Four more</Btn></div></Show>
+    <Show when={size() && !focus() && place() === "draw" && !open()}><Pad /><Show when={over()}>{(o) => <svg class="traced" viewBox="-1 -1 2 2" style={{ left: `${o().x}px`, top: `${o().y}px`, width: `${o().r * 2}px` }}><path class="ink" d={inked(strokes().map((s) => s.map(([x, y]) => { const k = drawing(strokes()).scale; return [x * k, y * k] as [number, number]; })))} /></svg>}</Show></Show>
     <Show when={state().photo && focus() && state().photo}>{(n) => <figure class="print"><img src={print(n())} alt={`Photo of a snow crystal, No. ${n()}`} /><figcaption>Wilson Bentley’s No. {n()}<Btn of="close" tip="Take it down" on={() => change({ photo: 0 })} /></figcaption></figure>}</Show>
     <Show when={quiet() && told().length}><div class="notes" classList={{ night: LIGHTS[light()].name === "Bentley" }}>
       <For each={told()}>{(n, i) => <i class="mark" classList={{ tap: !beside(), on: !beside() && page() === i() }} style={{ left: `${n.x}px`, top: `${n.y}px` }} onClick={() => setPage(i())}>{i() + 1}</i>}</For>

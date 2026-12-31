@@ -5,3 +5,4 @@ tmp
 dist-one/
 tools/video/video.mp4
 tools/video/video-cover.png
+.claude/worktrees/
