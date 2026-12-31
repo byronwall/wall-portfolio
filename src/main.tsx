@@ -7,6 +7,7 @@ import { Field, SIZE, VIEW, plate, rows, storm, type Box, type Cam, type Spot } 
 import { LIGHTS, Painter, type Look } from "./render";
 import { cutFile, film, give } from "./save";
 import { notes, type Note } from "./notes";
+import { Science } from "./science";
 import { Sim, fold } from "./sim";
 import { N, clamp, snap, weather, type Sky } from "./weather";
 
@@ -19,6 +20,7 @@ type State = { sky: Sky; photo: number };
 const read = () => { const [k, l, n] = location.hash.slice(1).split("."), sky = unpack(k ?? ""), light = clamp(+l || 0, 0, LIGHTS.length - 1) | 0; return { light, place: PLACES.slice(0, 3).find((p) => p === k), one: sky && { sky, photo: PAIRS.some((q) => q.n === +n) ? +n : 0 } }; };
 
 const ICON: Record<string, string> = {
+  book: "M12 6c-2-1.6-5-2-8-2v14c3 0 6 .4 8 2 2-1.6 5-2 8-2V4c-3 0-6 .4-8 2zM12 6v14",
   note: "M4 5h16v11h-9l-5 4v-4H4zM8 9h8M8 12h5",
   snow: "M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17", back: "M19 12H5M11 6l-6 6 6 6", keep: "M6 3h12v18l-6-5-6 5z", dice: "M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9 4l3 3 3-3M9 20l3-3 3 3M4 11l4-1-1-4M20 13l-4 1 1 4M7 18l1-4-4-1M17 6l-1 4 4 1",
   photo: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v10M7.7 9.5l8.6 5M16.3 9.5l-8.6 5", again: "M20 12a8 8 0 1 1-2.6-5.9M20 3v4.5h-4.5", undo: "M4 9h10a6 6 0 0 1 0 12h-3M4 9l5-5M4 9l5 5", redo: "M20 9H10a6 6 0 0 0 0 12h3M20 9l-5-5M20 9l-5 5", play: "M7 4l13 8-13 8z",
@@ -35,7 +37,7 @@ const ease = (f: number) => f < .5 ? 4 * f ** 3 : 1 - (2 - 2 * f) ** 3 / 2;
 function App() {
   const start = read(), [light, setLight] = createSignal(start.light), [place, setPlace] = createSignal<Place>(start.place ?? "snow"), [focus, setFocus] = createSignal(!!start.one);
   const [state, setState] = createSignal<State>(start.one || { sky: CRYSTALS[3].sky, photo: 0 }), [past, setPast] = createSignal<State[]>([]), [next, setNext] = createSignal<State[]>([]);
-  const [kept, setKept] = createSignal<string[]>(JSON.parse(localStorage.getItem("snow-kept") ?? "[]")), [ring, setRing] = createSignal(0), [open, setOpen] = createSignal<"" | "photos" | "save">(""), [copied, setCopied] = createSignal(false), [filming, setFilming] = createSignal(false);
+  const [kept, setKept] = createSignal<string[]>(JSON.parse(localStorage.getItem("snow-kept") ?? "[]")), [ring, setRing] = createSignal(0), [open, setOpen] = createSignal<"" | "photos" | "save" | "science">(""), [copied, setCopied] = createSignal(false), [filming, setFilming] = createSignal(false);
   const [draft, setDraft] = createSignal<Sky | null>(null), [fault, setFault] = createSignal(""), [over, setOver] = createSignal<{ s: Spot; x: number; y: number; r: number } | null>(null), [names, setNames] = createSignal<{ name: string; x: number; y: number }[]>([]);
   /** What can grow from the ring that was clicked. */
   const [offer, setOffer] = createSignal<{ k: number; x: number; y: number; all: { name: string; sky: Sky }[] } | null>(null);
@@ -95,14 +97,15 @@ function App() {
   };
   let last = 0, cells = 0; const calmly = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const frame = () => {
-    asked = 0; const now = performance.now(); snowfall(now); if (!focus() && !filming()) return flake(now);
+    asked = 0; if (open() === "science") return; const now = performance.now(); snowfall(now); if (!focus() && !filming()) return flake(now);
     if (!done && sim.grow(weather(sky(), SIZE), offer() ? 5 : 11)) { done = true; sim.file(pack(sky())); }
     if (filming()) return; let rest = true;
     if (!playing) { const t = now - turned, f = clamp(t / MELT), g = clamp((t - MELT * .8) / GROW); melt = f < 1 ? low + (tall - low) * (1 - f * f) : 0; until = g < 1 ? low + (SIZE + 4 - low) * g : 1e9; rest = done && g >= 1; }
     if (offer()) preview();
-    canvas.dataset.grown = rest && done ? "1" : ""; if (rest && done && !playing) { if (!told().length) setTold(explain()); } else if (told().length) setTold([]); still = rest && done && !!offer(); if (!still || !drawn) { paint(); drawn = still; } clearTimeout(calm);
+    canvas.dataset.grown = rest && done ? "1" : ""; if (rest && done && !playing) { if (!told().length) { setPage(0); setTold(explain()); } } else if (told().length) setTold([]); still = rest && done && !!offer(); if (!still || !drawn) { paint(); drawn = still; } clearTimeout(calm);
     if (!rest || !done || offer()) ask(); else calm = window.setTimeout(() => { if (asked || filming() || playing || !focus()) return; still = true; paint(); }, 160);
   };
+  createEffect(() => { if (open() !== "science" && field) stir(); });
   let low = 0, drawn = false;
   const ask = () => { asked ||= requestAnimationFrame(frame); }, stir = () => { drawn = false; ask(); };
   /** Grow what changed after `at`. A crystal that was finished before is there at once, or shows its new part growing. */
@@ -244,19 +247,16 @@ function App() {
   };
 
   // ——— what happened, written beside the ice when it is done ———
-  type Told = Note & { left: boolean; top: boolean; css: JSX.CSSProperties; line: string; dot: [number, number] };
-  const explain = () => {
-    const q = room(), f = q.fit, x0 = f * .54 + 10, w = Math.min(224, q.w / 2 - x0 - 14), one = w < 150, seats = [[1, 1], [0, 1], [1, 0], [0, 0]].filter(([l, t]) => !(state().photo && !l && t)).map(([l, t]) => ({ left: !!l, top: !!t }));
-    if (one) { const n = notes(sky(), 4), big = n[1] ?? n[0]; return state().photo ? [] : [{ ...big, left: true, top: true, css: { left: "12px", top: "8px", width: `${q.w - 24}px`, "text-align": "left" }, line: "", dot: [-99, -99] } as Told]; }
-    return notes(sky(), seats.length).map((n, i): Told => {
-      const { left, top } = seats[i], sx = left ? -1 : 1, sy = top ? -1 : 1; let r = Math.min(n.mid / (N - 1), .97) * SIZE, u = r, v = 0;
-      if (n.web) for (let g = .42; g > .1; g -= .04) { const i = Math.round(r * 1.06), t = sim.froze(i, Math.round(i * g)); if (t >= ringAt(n.k)) { u = i; v = Math.round(i * g); break; } } // web lies beside the arm
-      const X = u - v / 2, Y = v * Math.sqrt(3) / 2, c = Math.cos(Math.PI / 6), px = q.x + sx * (X * c - Y * .5) * f / SIZE, py = q.y + sy * (X * .5 + Y * c) * f / SIZE, lx = q.x + sx * (x0 + 10), ly = q.y + sy * (f * .7 - 5);
-      return { ...n, left, top, css: { width: `${w}px`, left: `${left ? q.x - x0 - w : q.x + x0}px`, [top ? "bottom" : "top"]: `${top ? innerHeight - q.y + f * .7 : q.y + f * .7}px`, "text-align": left ? "right" : "left" }, line: `M${lx} ${ly}L${px} ${py}`, dot: [px, py] };
-    });
-  };
+  type Told = Note & { x: number; y: number };
+  /** All notes stand in one column, in order. Their numbers lie along one arm, from the center to the tip. */
+  const explain = () => { const q = room(), f = q.fit / SIZE, c = Math.cos(Math.PI / 6); return notes(sky()).map((n): Told => {
+    let u = clamp(n.mid / (N - 1), .09, .96) * SIZE, v = 0;
+    if (n.web) for (let g = .4; g > .1; g -= .04) { const i = Math.round(u * 1.06), t = sim.froze(i, Math.round(i * g)); if (t >= ringAt(n.k)) { u = i; v = Math.round(i * g); break; } } // web lies beside the arm
+    const X = u - v / 2, Y = v * Math.sqrt(3) / 2; return { ...n, x: q.x + (X * c + Y * .5) * f, y: q.y - (X * .5 - Y * c) * f }; }); };
+  /** The column is beside the crystal. Where there is no room for it, one note at a time is shown. */
+  const [page, setPage] = createSignal(0), beside = () => { const q = room(), x = q.x + q.fit * .866 + 26, w = Math.min(250, innerWidth - x - 14), top = state().photo ? 76 + Math.min(420, innerWidth * .19, innerHeight * .34) : 0; return w < 165 ? null : { left: `${x}px`, width: `${w}px`, ...(top ? { top: `${top}px` } : { top: `${q.y}px`, translate: "0 -50%" }) }; };
   /** The notes come when the growth is over, and go as soon as something else happens. */
-  const quiet = () => focus() && tell() && !filming() && !offer() && !draft() && open() !== "photos";
+  const quiet = () => focus() && tell() && !filming() && !offer() && !draft() && open() !== "photos" && open() !== "science";
 
   // ——— files ———
   const name = () => (state().photo ? `after-bentley-${state().photo}` : (nameOf(sky()) ?? "snowflake").toLowerCase().replaceAll(" ", "-"));
@@ -299,14 +299,18 @@ function App() {
     <Show when={!focus() && place() === "kept" && !kept().length}><p class="none"><Icon of="keep" />Nothing kept yet</p></Show>
     <Show when={!focus() && place() === "vary"}><div class="more"><Btn of="again" tip="Four more endings" on={() => from && vary4(from.sky, from.k)}>Four more</Btn></div></Show>
     <Show when={state().photo && focus() && state().photo}>{(n) => <figure class="print"><img src={print(n())} alt={`Photo of a snow crystal, No. ${n()}`} /><figcaption>Wilson Bentley’s No. {n()}<Btn of="close" tip="Take it down" on={() => change({ photo: 0 })} /></figcaption></figure>}</Show>
-    <Show when={quiet() && told().length}><div class="notes" classList={{ night: LIGHTS[light()].name === "Bentley" }}><svg aria-hidden="true"><For each={told()}>{(n) => <><path class="halo" d={n.line} /><path d={n.line} /><circle cx={n.dot[0]} cy={n.dot[1]} r="3.5" /></>}</For></svg>
-      <For each={told()}>{(n) => <p style={n.css} onPointerEnter={() => { setRing(Math.max(4, ringAt(n.k))); stir(); }} onPointerLeave={() => { setRing(0); stir(); }}><b>{n.title}</b>{n.text}</p>}</For></div></Show>
+    <Show when={quiet() && told().length}><div class="notes" classList={{ night: LIGHTS[light()].name === "Bentley" }}>
+      <For each={told()}>{(n, i) => <i class="mark" classList={{ tap: !beside(), on: !beside() && page() === i() }} style={{ left: `${n.x}px`, top: `${n.y}px` }} onClick={() => setPage(i())}>{i() + 1}</i>}</For>
+      <div class="list" classList={{ one: !beside() }} style={beside() ?? {}}><Show when={!beside()}><div class="pages"><For each={told()}>{(_, i) => <button classList={{ lit: page() === i() }} aria-label={`Note ${i() + 1}`} onClick={() => setPage(i())}>{i() + 1}</button>}</For></div></Show>
+        <ol><For each={told()}>{(n, i) => <Show when={beside() || i() === page()}><li onPointerEnter={() => { setRing(Math.max(4, ringAt(n.k))); stir(); }} onPointerLeave={() => { setRing(0); stir(); }}><i>{i() + 1}</i><b>{n.title}</b><p>{n.text}</p></li></Show>}</For></ol>
+        <Show when={beside()}><p class="same">All six arms match because they were in the same air at the same time.</p></Show></div></div></Show>
     <Show when={offer()}>{(o) => <section class="offer" aria-label="Ways it can end from here" style={near()}><h2>Ways it can end from here</h2>
       <For each={o().all}>{(a, i) => <button onPointerEnter={() => setDraft(a.sky)} onPointerLeave={() => setDraft(null)} onFocus={() => setDraft(a.sky)} onClick={() => take(a.sky)}><canvas ref={(c) => { boxes[i()] = c; }} width="256" height="256" />{a.name}</button>}</For>
       <button class="four" onClick={() => vary4(sky(), o().k)}><Icon of="again" />Grow four other endings</button></section>}</Show>
     <aside class="side" ref={side} aria-label="Controls">
-      <nav><For each={NAV}>{([p, icon, label]) => <button class="go" classList={{ lit: place() === p && !focus() && open() !== "photos" }} onClick={() => go(p)}><Icon of={icon} />{label}<Show when={p === "kept"}><i>{kept().length || ""}</i></Show></button>}</For>
-        <button class="go" classList={{ lit: open() === "photos" }} onClick={() => setOpen(open() === "photos" ? "" : "photos")}><Icon of="photo" />Bentley’s photos</button></nav>
+      <nav><For each={NAV}>{([p, icon, label]) => <button class="go" classList={{ lit: place() === p && !focus() && open() !== "photos" && open() !== "science" }} onClick={() => go(p)}><Icon of={icon} />{label}<Show when={p === "kept"}><i>{kept().length || ""}</i></Show></button>}</For>
+        <button class="go" classList={{ lit: open() === "photos" }} onClick={() => setOpen(open() === "photos" ? "" : "photos")}><Icon of="photo" />Bentley’s photos</button>
+        <button class="go" classList={{ lit: open() === "science" }} onClick={() => setOpen(open() === "science" ? "" : "science")}><Icon of="book" />How snow grows</button></nav>
       <div class="label"><b>{focus() ? state().photo ? `After No. ${state().photo}` : nameOf(sky()) ?? "Snow study" : seen() ? nameOf(seen()!) ?? "Snowflake" : ""}</b><span>{shown() ? says(shown()!) : ""}</span><Show when={focus()}><Btn of="note" tip={tell() ? "Hide the notes" : "Show what happened"} lit={tell()} on={() => setTell(!tell())} /></Show></div>
       <div class="glass"><div class="heads"><For each={AIRS.slice(0, 4)}>{(a, i) => <span style={{ left: `${18 + a.b * (164 - 36)}px` }}><Glyph of={i()} /></span>}</For><span style={{ left: "190px" }}><Glyph of={4} /></span></div>
         <div class="lanes"><Lane of="branch" w={164} pad={18} tip="How much it branches, from the center to the tips" /><Lane of="web" w={44} pad={6} tip="How much thin ice fills the gaps" /><span class="tips">tips</span><span class="mid">center</span></div></div>
@@ -319,9 +323,14 @@ function App() {
         <Btn of={copied() ? "done" : "link"} tip="Copy link" on={() => void copy()} /></div>
       <div class="lights"><For each={LIGHTS}>{(l, i) => <button class="light" classList={{ lit: light() === i() }} aria-label={`${l.name} light`} data-tip={l.name} style={{ background: `linear-gradient(135deg, ${l.ice[2]} 0 32%, ${l.sky[1]} 32% 60%, ${l.sky[0]} 60%)` }} onClick={() => { setLight(i()); stir(); }} />}</For></div>
     </aside>
+    <Show when={open() === "science"}><Science close={<Btn class="shut" of="close" tip="Close" on={() => setOpen("")} />} /></Show>
     <Show when={open() === "photos"}><section class="tray" aria-label="Bentley's photos"><Btn class="shut" of="close" tip="Close" on={() => setOpen("")} />
-      <div class="grid"><p><b>Wilson Bentley’s photos</b>, each with the nearest crystal that a search grew here.</p><For each={PAIRS}>{(q) => <button classList={{ lit: focus() && state().photo === q.n }} onClick={() => { setOpen(""); setLight(lightOf("Bentley")); const s = unpack(q.sky)!; if (focus()) change({ sky: s, photo: q.n }); else enter({ ...(under(room().x, room().y) ?? spot), sky: s }, q.n); }}><img src={print(q.n)} alt="His photo" width="320" height="320" /><img src={print(q.n, "-ours")} alt="Grown here" width="320" height="320" /><span>No. {q.n}</span></button>}</For>
-        <p class="credit">Nos. 889 to 900 are from a plate of 1902. The photos are from Wikimedia Commons, cut round and turned to match.</p></div></section></Show>
+      <div class="grid"><div class="bio"><h1>Photos by Wilson Bentley, February 1902</h1>
+        <p>Bentley was a farmer in Jericho, Vermont. He photographed his first snow crystal through a microscope on 15 January 1885, when he was 19, and took more than 5,000 photos before he died in 1931. These 13 crystals fell in three storms in February 1902.</p>
+        <p>He caught snow on a black tray, moved one crystal to a cold glass slide and photographed it with daylight shining through it. The background came out bright. To make it black, he copied the negative and scraped the background away with a blade, so the sharp outlines are partly his handwork.</p>
+        <p>Critics objected to those edited outlines. Bentley also wrote that he tended to pick the beautiful crystals, so his photos show few of the uneven and broken ones that fall in most storms. In the 1902 paper that printed these photos, he said that no two of his 1,000 or so crystals were alike.</p></div>
+        <p>Bentley’s photo is on the left of each pair. On the right is the closest match that this tool grew.</p><For each={PAIRS}>{(q) => <button classList={{ lit: focus() && state().photo === q.n }} onClick={() => { setOpen(""); setLight(lightOf("Bentley")); const s = unpack(q.sky)!; if (focus()) change({ sky: s, photo: q.n }); else enter({ ...(under(room().x, room().y) ?? spot), sky: s }, q.n); }}><img src={print(q.n)} alt="His photo" width="320" height="320" /><img src={print(q.n, "-ours")} alt="Grown here" width="320" height="320" /><span>No. {q.n}</span></button>}</For>
+        <p class="credit">From “Studies among the snow crystals during the winter of 1901-2”, Monthly Weather Review, 1902: No. 872 from Plate XVII, Nos. 889 to 900 from Plate XIX. Copies from Wikimedia Commons, cut round and turned to match.</p></div></section></Show>
   </main>;
 }
 render(() => <App />, document.getElementById("app")!);
