@@ -7,7 +7,7 @@ const [, , base = "http://localhost:5207/", size = "2560x1300@2", what = "storm"
 const b = await chromium.launch({ channel: "chrome", headless: !process.env.HEAD, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--use-mock-keychain", "--password-store=basic", "--enable-webgl-developer-extensions"] });
 const x = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr }), p = await x.newPage(); p.on("pageerror", (e) => console.log("ERR", e.message));
 await p.routeWebSocket(/./, () => {});
-if (what === "lab") await p.addInitScript(() => localStorage.setItem("snow-mode", "model"));
+if (what === "lab") await p.addInitScript(() => localStorage.setItem("snow-mode", "cloud"));
 await p.addInitScript((fence) => {
   let a = 12345; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; // the same storm each run
   const F = window.__f = { frames: [], gl: null, ext: null }, get = HTMLCanvasElement.prototype.getContext, NAMES = ["step (one)", "fields", "lit", "lit, cut out", "sky", "paste", "step (bed)", "tips"]; let pastes = 0, open = [], lastT = 0, made = 0, part = null, frame = null;
@@ -54,7 +54,7 @@ const one = async () => { // into one crystal, a ring, the five previews, four e
   t = await now(); await p.waitForTimeout(1500); await cut("e2: offer open, at rest", t, await now());
   t = await now(); await p.click(".four"); await p.waitForTimeout(900); await field(); await cut("f: four endings, grown", t, await now());
 };
-/** Scientist mode: "Six oars" with the settings of the model, and its 19 small pictures. */
+/** Scientist mode: "Six oars" as temperature, moisture and gaps, and its small pictures. */
 const lab = async () => {
   const tiles = () => p.waitForFunction(() => { const c = [...document.querySelectorAll(".rungs button:not(:disabled) canvas")]; return c.length > 5 && c.every((c) => c.dataset.is) && document.querySelector("canvas.ice").dataset.grown === "1"; }, null, { timeout: 60000, polling: 50 });
   await tiles(); await cut("h: scientist mode, load to all small pictures", 0, await now());

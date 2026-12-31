@@ -4,7 +4,7 @@ Grow a snow crystal, then change the air that it falls through.
 
 - **Snowfall:** crystals grow and fall. Click one to open it.
 - **One crystal:** the two curves on the left are the air, from the center to the tips. Drag a curve, or click the ice. All the ice inside that ring stays, and the rest melts and grows again.
-- **Scientist:** the same crystal as temperature and moisture, or as the numbers of the model. A card beside it shows each setting turned down and up.
+- **Scientist:** the same crystal as temperature, moisture and gaps. A card beside it shows each setting turned down and up.
 - **Draw one:** a line is an arm, a closed loop is a plate. The page finds the crystals that come closest, then grows closer ones.
 - **How snow grows:** nine short scenes. `docs/science.md` has the sources.
 - A link holds exactly what is on the screen.
