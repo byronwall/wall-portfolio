@@ -82,7 +82,7 @@ void main(){
 
 const LIT = `#version 300 es
 precision highp float; precision highp sampler2D;
-uniform sampler2D F, B, T; uniform vec2 px, sun, pan; uniform vec3 spot_; uniform float view, ring, clear, depth, pure; uniform bool glass; uniform vec3 pure0, pure1;
+uniform sampler2D F, B, T; uniform vec2 px, sun, pan; uniform vec3 spot_; uniform float view, ring, clear, depth, pure; uniform bool glass;
 uniform float size, q[24]; uniform vec3 sky0, sky1, ice0, ice1, ice2, edge; out vec4 o;
 float site;
 #ifdef CLOSE
@@ -158,7 +158,7 @@ void main(){
   float line = height(p, l) - .25 * (height(p + vec2(e, e) * 1.6, l) + height(p + vec2(-e, e) * 1.6, l) + height(p + vec2(e, -e) * 1.6, l) + height(p + vec2(-e, -e) * 1.6, l));
   body = mix(body, ice2, clamp(line * 2.2, 0., .8)); body = mix(body, edge, clamp(-line * 2., 0., .6) * smoothstep(.5, 1.6, site));
   // Clear ice shows the lamp, moved by the slope of its face. The steepest faces send the light past the eye, and go dark.
-  float tilt = length(n.xy), deep = wide(p, l + 1.);
+  float tilt = length(n.xy);
   vec3 seen = lamp(c - n.xy * (.7 + 1.3 * thick)) * 1.08, through = mix(seen, body, min(1., clear * 1.05 + .22 * thick + .5 * smoothstep(.08, .45, tilt)));
   float near = smoothstep(.5, 1.6, site); // from far away the dark edges would cover all of a thin arm
   through = mix(through, ice2, .6 * (1. - near) * (1. - smoothstep(.55, .95, wide(p, l + 2.)))); through = mix(through, edge, near * .4 * smoothstep(.6, .95, tilt)); through = mix(through, ice2, .5 * rib);
@@ -166,13 +166,22 @@ void main(){
   through += spec * 1.1 * max(vec3(0.), 1. - through) * smoothstep(.05, .35, length(n.xy));
   float rim = 1. - smoothstep(.5, .92, t.r);
   through += ice2 * rim * max(d + .25, 0.) * .3; through = mix(through, edge, near * rim * (.3 + .3 * smoothstep(.1, -.4, d)));
-  through = mix(through, edge, .34 * smoothstep(.6, .8, deep) * hair(deep, .84, max(1., site * .7)));
   if (glass) through = lantern(p, t, l);
-  else if (pure > 0.) { // no bumps and no glints: each face has one tone, by the way that it grew, with a clean line inside its edge
-    vec3 clean = mix(pure0, pure1, .6 - .4 * dot(way(p, max(2., site * 3.)), sun)); clean = mix(clean, pure1, max(.75 * rib, .7 * rim));
-    through = mix(through, mix(clean, pure0 * .8, .6 * smoothstep(.6, .8, deep) * hair(deep, .84, max(1., site * .6))), pure);
-  }
   float halo = wide(p, l + 2.);
+  if (pure > 0.) { // an illustration: soft even tones, and shade laid down in pencil strokes that follow each face
+    vec2 s = (p - .5 * px - pan * .5 * min(px.x, px.y)) / site, f = way(p, max(2., site * 2.5)); float turn = floor(atan(f.y, f.x) / 1.0471976 + .5) * 1.0471976 + .22; // the strokes and the paper stay with the ice
+    vec2 u = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * s, v = mat2(.82, -.57, .57, .82) * u;
+    float close = smoothstep(2.5, 7., site), tooth = mix(spot(s * 1.3), spot(s * 3.), close);
+    float marks = mix(.6 * spot(u * vec2(1.5, .09)) + .4 * spot(u * vec2(.7, .06) + 9.), .3 * spot(u * vec2(1.5, .09)) + .4 * spot(u * vec2(3.4, .14) + 40.) + .3 * spot(u * vec2(6.5, .3) + 70.), close), cross = spot(v * vec2(mix(1.4, 3.2, close), .1) + 21.);
+    float shade = 1. - dot(through, vec3(.3, .5, .2)), lead = smoothstep(.22, .78, marks * .8 + tooth * .2); lead = max(lead, .9 * smoothstep(.45, .8, cross) * smoothstep(.3, .5, shade)); // a second layer of strokes in the shade
+    if (glass) through *= 1. - pure * .16 * lead * smoothstep(.8, .3, shade);
+    else {
+      vec3 paper = mix(ice1, ice2, .5), drawn = mix(paper, through, .42);
+      drawn = mix(drawn, edge, clamp((shade - .12) * 1.2, 0., .6) * (.35 + .65 * lead)); drawn = mix(drawn, ice2, .5 * smoothstep(.22, .06, shade) * (.6 + .4 * tooth)); drawn = mix(drawn, ice2, .35 * rib);
+      drawn = mix(drawn, ice2, .55 * (1. - smoothstep(.8, .98, t.r))); drawn = mix(drawn, edge, (.42 + .3 * tooth) * (1. - smoothstep(.56, .74, t.r)) * smoothstep(.3, .45, wide(p, l))); // the drawn outline, with a thin light side
+      through = mix(through, drawn, pure); back *= 1. - pure * .12 * smoothstep(0., .5, t.r);
+    }
+  }
   back = mix(back, back * .91, clamp(halo * .8, 0., 1.) * (1. - ice));
   float w = max(fwidth(t.b), .001), lost = max(t.a, ring > 0. ? smoothstep(-w, w, t.b - ring) : 0.);
   vec3 col = mix(back, through, ice * (1. - .58 * lost));
@@ -181,12 +190,12 @@ void main(){
   o = vec4(col, ALPHA);
 }`;
 
-export type Light = { name: string; sky: [string, string]; ice: [string, string, string]; edge: string; clear: number; depth: number; glass?: boolean; pure: { sky: [string, string]; ice: [string, string] } };
+export type Light = { name: string; sky: [string, string]; ice: [string, string, string]; edge: string; clear: number; depth: number; glass?: boolean };
 export const LIGHTS: Light[] = [
-  { name: "Dusk", sky: ["#6d86ad", "#b9c6d8"], ice: ["#2f4f8f", "#a9c4e6", "#fff4ea"], edge: "#20345f", clear: .35, depth: .9, pure: { sky: ["#2c456c", "#466592"], ice: ["#a6c5ec", "#ffffff"] } },
-  { name: "Rose", sky: ["#7d6fa8", "#e3b7b4"], ice: ["#4b3f94", "#d9b6d6", "#fff1de"], edge: "#33265f", clear: .32, depth: .9, pure: { sky: ["#4f365f", "#835d88"], ice: ["#e0badb", "#ffffff"] } },
-  { name: "Paper", sky: ["#e6e3dc", "#f3f1ec"], ice: ["#3f6d9c", "#cfdfea", "#ffffff"], edge: "#23415f", clear: .4, depth: .85, pure: { sky: ["#e6e3dc", "#f3f1ec"], ice: ["#3f6b98", "#a3c4de"] } },
-  { name: "Bentley", sky: ["#070707", "#0b0b0b"], ice: ["#55585c", "#a9adb1", "#fbfbf8"], edge: "#0a0a0a", clear: .5, depth: 1.1, glass: true, pure: { sky: ["#070707", "#0b0b0b"], ice: ["#a9adb1", "#fbfbf8"] } },
+  { name: "Dusk", sky: ["#6d86ad", "#b9c6d8"], ice: ["#2f4f8f", "#a9c4e6", "#fff4ea"], edge: "#20345f", clear: .35, depth: .9 },
+  { name: "Rose", sky: ["#7d6fa8", "#e3b7b4"], ice: ["#4b3f94", "#d9b6d6", "#fff1de"], edge: "#33265f", clear: .32, depth: .9 },
+  { name: "Paper", sky: ["#e6e3dc", "#f3f1ec"], ice: ["#3f6d9c", "#cfdfea", "#ffffff"], edge: "#23415f", clear: .4, depth: .85 },
+  { name: "Bentley", sky: ["#070707", "#0b0b0b"], ice: ["#55585c", "#a9adb1", "#fbfbf8"], edge: "#0a0a0a", clear: .5, depth: 1.1, glass: true },
 ];
 // The field: sky first, then each crystal as a small picture with its soft shadow.
 const SKY = `#version 300 es
@@ -210,10 +219,7 @@ export type Card = { t: WebGLTexture; f: WebGLFramebuffer; n: number };
 
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
 
-/** A light on its way to perfect ice: the sky gets darker, so that clean ice stands out. */
-export const tint = (L: Light, pure: number): Light => pure ? { ...L, sky: [0, 1].map((i) => { const a = rgb(L.sky[i]), b = rgb(L.pure.sky[i]); return `#${a.map((v, j) => Math.round((v + (b[j] - v) * pure) * 255).toString(16).padStart(2, "0")).join("")}`; }) as [string, string] } : L;
-
-/** `pure` goes from 0, real ice, to 1, perfect ice. `ice` names ice that does not change now, so that a picture of the same ice can use the last fields again. `plain` leaves the fields as `fields()` reads them. */
+/** `pure` goes from 0, real ice, to 1, an illustration of it: the same shape, drawn in another way. `ice` names ice that does not change now, so that a picture of the same ice can use the last fields again. `plain` leaves the fields as `fields()` reads them. */
 export type Look = { light: Light; q: number[]; view: number; until?: number; ring?: number; turn?: number; pan?: [number, number]; alpha?: boolean; plain?: boolean; pure?: number; ice?: string; melt?: number; sun?: [number, number]; spot?: [number, number, number] };
 
 export class Painter {
@@ -294,7 +300,7 @@ export class Painter {
     }
     const q = close ? k.alpha ? this.near.cut : this.near.b : k.alpha ? this.cut : this.b; u = q.u; gl.useProgram(q.p); if (close) [u.F, u.B, u.T].forEach((n, i) => gl.uniform1i(n, i)); gl.bindFramebuffer(gl.FRAMEBUFFER, to);
     const L = k.light; gl.uniform2f(u.px, w, h); gl.uniform1f(u.view, k.view); gl.uniform2f(u.pan, ...(k.pan ?? [0, 0] as [number, number])); gl.uniform3f(u.spot_, ...(k.spot ?? [0, 0, 1] as [number, number, number])); gl.uniform2f(u.sun, ...(k.sun ?? [-.6, .8] as [number, number]));
-    gl.uniform1f(u.ring, k.ring ?? 0); gl.uniform1f(u.clear, L.clear); gl.uniform1f(u.depth, L.depth); gl.uniform1i(u.glass, L.glass ? 1 : 0); gl.uniform1f(u.pure, k.pure ?? 0); gl.uniform3f(u.pure0, ...rgb(L.pure.ice[0])); gl.uniform3f(u.pure1, ...rgb(L.pure.ice[1])); gl.uniform1f(u.size, sim.size); gl.uniform1fv(u["q[0]"], k.q);
+    gl.uniform1f(u.ring, k.ring ?? 0); gl.uniform1f(u.clear, L.clear); gl.uniform1f(u.depth, L.depth); gl.uniform1i(u.glass, L.glass ? 1 : 0); gl.uniform1f(u.pure, k.pure ?? 0); gl.uniform1f(u.size, sim.size); gl.uniform1fv(u["q[0]"], k.q);
     gl.uniform3f(u.sky0, ...rgb(L.sky[0])); gl.uniform3f(u.sky1, ...rgb(L.sky[1])); gl.uniform3f(u.edge, ...rgb(L.edge));
     gl.uniform3f(u.ice0, ...rgb(L.ice[0])); gl.uniform3f(u.ice1, ...rgb(L.ice[1])); gl.uniform3f(u.ice2, ...rgb(L.ice[2]));
     gl.drawArrays(gl.TRIANGLES, 0, 3);

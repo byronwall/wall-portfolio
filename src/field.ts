@@ -1,5 +1,5 @@
 import { CRYSTALS, chance, pack } from "./crystals";
-import { LIGHTS, type Body, type Card, type Painter, tint } from "./render";
+import { LIGHTS, type Body, type Card, type Painter } from "./render";
 import { Bed, type Leaf, type Moment, type Seedling } from "./sim";
 import { clamp, weather, type Sky } from "./weather";
 // The field: crystals that lie in an endless plane, all under one light. One unit is the reach of a full crystal.
@@ -67,7 +67,7 @@ export class Field {
       if (sum && sum + q.n * q.n > most) break; sum += q.n * q.n; const { g } = q, s = g.seed!, f = clamp((now - g.born) / g.ms), over = f >= 1 && s.done; if (!s.done) this.bed.show(s);
       if (!g.card || g.card.n !== q.n) { if (g.card) this.painter.drop(g.card); g.card = this.painter.card(q.n); }
       const body: Body = { texture: s.leaf.t, ghost: s.leaf, held: 0, radius: s.radius, size: SIZE, tip: s.done ? undefined : { t: this.bed.tip[this.bed.k].t, i: s.i } };
-      this.painter.fill(g.card, body, { light: tint(LIGHTS[light], q.pure ?? 0), pure: q.pure, q: g.sky.branch, view: SIZE * VIEW, until: over ? 1e9 : g.low + (SIZE + 4 - g.low) * (1 - (1 - f) ** 1.6), spot: q.spot ?? [0, 0, .5] });
+      this.painter.fill(g.card, body, { light: LIGHTS[light], pure: q.pure, q: g.sky.branch, view: SIZE * VIEW, until: over ? 1e9 : g.low + (SIZE + 4 - g.low) * (1 - (1 - f) ** 1.6), spot: q.spot ?? [0, 0, .5] });
       g.light = light; g.pure = q.pure; g.fresh = false; g.whole = over; g.last = now;
     }
     if (!dull && sum) { this.sent = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }
