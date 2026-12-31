@@ -43,21 +43,25 @@ float level(float now){ float u = clamp(now / size, 0., 1.) * 23.; int i = min(2
 float bands(float now){ float a = bump(now * .16 + 3.), b = bump(now * .42 + 9.); return .24 * smoothstep(.55, .8, a) + .1 * smoothstep(.5, .9, b) - 1.2 * level(now); }
 float height(vec2 p, float l){ vec4 t = textureLod(F, p / px, 0.); float in_ = smoothstep(.3, .8, t.r); return in_ * .3 + 1.5 * t.g - .55 * textureLod(F, p / px, l + 1.).g + in_ * bands(t.b) * .55 + 1.3 * wide(p, l) + 1.1 * wide(p, l + 1.); }
 vec2 way(vec2 p, float k){ vec2 w = vec2(textureLod(F, (p + vec2(k, 0.)) / px, 0.).b - textureLod(F, (p - vec2(k, 0.)) / px, 0.).b, textureLod(F, (p + vec2(0., k)) / px, 0.).b - textureLod(F, (p - vec2(0., k)) / px, 0.).b); return w / max(length(w), .4); }
+float spot(vec2 u){ vec2 i = floor(u), f = u - i; f = f * f * (3. - 2. * f); vec4 h = fract(sin(vec4(dot(i, vec2(12.9898, 78.233)), dot(i + vec2(1, 0), vec2(12.9898, 78.233)), dot(i + vec2(0, 1), vec2(12.9898, 78.233)), dot(i + 1., vec2(12.9898, 78.233)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
 float hair(float v, float at, float wide){ return 1. - smoothstep(wide * .5, wide * .5 + 1., abs(v - at) / max(fwidth(v), 1e-4)); }
 // Light from below, on black, as Bentley had it. Flat ice is bright. It is dark only where a face bends the light away.
 vec3 lantern(vec2 p, vec4 t, float l){
   float k = max(1.5, site), w = max(1., site * .7), dark = 0.;
   vec2 a = way(p + vec2(k, 0.), k), b = way(p - vec2(k, 0.), k), c = way(p + vec2(0., k), k), d = way(p - vec2(0., k), k);
   float solid = smoothstep(.75, 1., t.r), deep = wide(p, l + 1.);
-  dark = mix(.25, .8, smoothstep(.74, .92, deep)) * solid * smoothstep(.12, .5, 1. - min(dot(a, b), dot(c, d))) * smoothstep(.8, .95, wide(p, l + .5)); // ribs, where two faces meet
-  for (int i = 0; i < 23; i++) dark = max(dark, .9 * smoothstep(.07, .22, abs(q[i + 1] - q[i])) * hair(t.b, (float(i) + .5) / 23. * size, w)); // the air changed here
-  for (int i = 1; i < 9; i++) dark = max(dark, .4 * hash(float(i) * 3.7) * hair(t.b, (float(i) + .6 * hash(float(i))) / 9. * size, w * .7)); // and paused here
+  dark = mix(.25, 1., smoothstep(.74, .92, deep)) * solid * smoothstep(.12, .5, 1. - min(dot(a, b), dot(c, d))) * smoothstep(.8, .95, wide(p, l + .5)); // ribs, where two faces meet
+  for (int i = 0; i < 23; i++) dark = max(dark, .9 * smoothstep(.12, .3, abs(q[i + 1] - q[i])) * hair(t.b, (float(i) + .5) / 23. * size, w)); // the air changed here
+  dark = max(dark, .8 * hair(t.b, 7., w)); dark = max(dark, .6 * hair(t.b, 15., w)); // the first small prism
   dark = max(dark, .75 * smoothstep(.6, .8, deep) * hair(deep, .84, w)); // the inner side of a bevel
   vec2 g = vec2(textureLod(F, (p + vec2(w, 0.)) / px, 1.).g - textureLod(F, (p - vec2(w, 0.)) / px, 1.).g, textureLod(F, (p + vec2(0., w)) / px, 1.).g - textureLod(F, (p - vec2(0., w)) / px, 1.).g);
-  dark = max(dark, .55 * smoothstep(.12, .5, length(g)) * solid);
-  float grain = hash(dot(floor(p / max(1., site * .5)), vec2(.7123, 1.317))), v = .9 + .1 * smoothstep(.7, 1.6, t.g) + .12 * (bump(t.b * .11) - .5) + .06 * (grain - .5);
-  v = mix(v, .07, dark); v = mix(v, 1.04, 1. - smoothstep(.7, .97, t.r));
-  return vec3(.965, .98, 1.) * v;
+  dark = max(dark, .42 * smoothstep(.16, .6, length(g)) * solid);
+  float grain = hash(dot(floor(p / max(1., site * .5)), vec2(.7123, 1.317))), v = .98 + .1 * (grain - .5);
+  // Real ice is uneven: frost, and light that is not the same from side to side. This does not repeat from arm to arm.
+  vec2 s = (p - .5 * px) / site; float frost = .5 * spot(s * .035 + 7.) + .3 * spot(s * .11 + 3.) + .2 * spot(s * .37); v -= .42 * smoothstep(.25, .85, frost) * solid; v += .1 * dot(s, vec2(-.6, .8)) / size;
+  dark *= .7 + .6 * spot(s * .2 + 11.);
+  v = mix(v, .07, dark); v = mix(v, 1.04, (1. - smoothstep(.7, .97, t.r)) * (.45 + .55 * spot(s * .08 + 21.)));
+  return mix(vec3(.9, .94, 1.04), vec3(.985, .99, 1.), smoothstep(.4, .95, v)) * v;
 }
 void main(){
   vec2 p = gl_FragCoord.xy, c = (p - .5 * px) / max(px.x, px.y) * 2.;
