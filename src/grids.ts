@@ -1,10 +1,9 @@
 import art from "./grids.png";
+import { cloud } from "./lab";
 import type { Air } from "./sim";
 // The grids of the explainer: every setting at once. The crystals are from the model. They were grown one time (`bake` in src/lab-science.ts) and lie in grids.png:
 // one twelfth of each crystal, where a pixel says how large the crystal was when that ice froze. So a picture can show any moment.
 export const TW = 206, TH = 103, ACROSS = 10;
-/** Numbers that make shapes like the ones grown in laboratories at `C` degrees. The model itself has no thermometer. `damp` is 1 in a cloud with drops. */
-export const cloud = (C: number, damp: number): Air => { const near = Math.exp(-(((C + 14.3) / 1.9) ** 2)); return { rho: .46 + .14 * damp, beta: 1.62 - .34 * near, mu: .095 - .04 * near, alpha: .08, theta: 0, kappa: .003, gamma: 5e-5 }; };
 export const AIR: Air = { rho: .55, beta: 1.3, mu: .07, alpha: .08, theta: 0, kappa: .003, gamma: 5e-5 };
 const mix = (a: Air, b: Air, f: number) => Object.fromEntries(Object.entries(a).map(([k, v]) => [k, v + (b[k as keyof Air] - v) * f])) as Air;
 export type Way = (r: number) => Air;

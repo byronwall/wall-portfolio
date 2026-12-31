@@ -1,7 +1,9 @@
+import { airOf, type Lab } from "./lab";
 import type { Air } from "./sim";
 // A crystal's weather is two curves over its radius: how much it branches, and how much thin ice webs the gaps.
 export const N = 24;
-export type Sky = { branch: number[]; web: number[] };
+/** `lab` holds the settings of scientist mode. Then the two curves are only the nearest match. */
+export type Sky = { branch: number[]; web: number[]; lab?: Lab };
 
 const KNOTS: [number, number, number, number][] = [ // branch, vapor, how hard a flat edge is to join, melting
   [0, .7, 1.9, .1], [.25, .55, 1.5, .1], [.5, .5, 1.38, .085], [.75, .5, 1.3, .07], [1, .6, 1.3, .05]];
@@ -15,7 +17,7 @@ export const air = (branch: number, web: number): Air => {
   const mix = (i: 1 | 2 | 3) => a[i] + (b[i] - a[i]) * f;
   return { rho: mix(1), beta: mix(2), mu: mix(3), alpha: .08, theta: web * .1, kappa: .003, gamma: 5e-5 };
 };
-export const weather = (s: Sky, size: number) => (r: number) => air(at(s.branch, r / size), at(s.web, r / size));
+export const weather = (s: Sky, size: number) => (r: number) => s.lab ? airOf(s.lab, r / size) : air(at(s.branch, r / size), at(s.web, r / size));
 
 /** Curves from a few turning points: [when, branch, web]. */
 export const sky = (...p: [number, number, number][]): Sky => {

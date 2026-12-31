@@ -1,3 +1,4 @@
+import { graft, packLab, unpackLab } from "./lab";
 import { N, sky, clamp, snap, type Sky } from "./weather";
 // The tray: name, light, turning points [when, branch, web].
 export type Crystal = { name: string; light: string; sky: Sky };
@@ -38,7 +39,7 @@ export const brush = (base: Sky, ice: Ice, k: number): Sky => {
   // Each turn is one moment long, so it leaves a mark and the ice keeps its name.
   const r = Math.random, left = N - k - 2, turns = new Map<number, number>(); if (already(base, ice, k)) for (let i = k + 2 + Math.floor(r() * Math.min(4, left)); i < N; i += 4 + Math.floor(r() * 4)) turns.set(i, ice.stray * (.5 + r() * .5));
   const next = { branch: base.branch.map((v, i) => i <= k ? v : snap(ice.b + (turns.get(i) ?? 0))), web: base.web.map((v, i) => i <= k ? v : snap(ice.w)) };
-  return turns.size && pack(next) === pack(base) ? brush(base, ice, k) : next; // a click always changes something
+  return turns.size && pack(next) === pack({ branch: base.branch, web: base.web }) ? brush(base, ice, k) : graft(base, next); // a click always changes something
 };
 /** The kinds of ice in the order in which they grew, each with the moment when it started. One odd moment is not a part. */
 export const parts = (k: Sky) => {
@@ -49,20 +50,20 @@ export const parts = (k: Sky) => {
 /** What the weather makes, in words: "plate, then fern". */
 export const says = (k: Sky) => { const t = parts(k).slice(0, 4).map((p) => p.word).join(", then ") || "mixed"; return t[0].toUpperCase() + t.slice(1); };
 const DIG = "0123456789abcdefghijklmnopqrstuvwxyz";
-export const pack = (k: Sky) => [...k.branch, ...k.web].map((v) => DIG[Math.round(v * 35)]).join("");
-export const unpack = (t: string): Sky | null => { if (!/^[0-9a-z]{48}$/.test(t)) return null; const v = [...t].map((x) => DIG.indexOf(x) / 35); return { branch: v.slice(0, 24), web: v.slice(24) }; };
+export const pack = (k: Sky) => k.lab ? packLab(k.lab) : [...k.branch, ...k.web].map((v) => DIG[Math.round(v * 35)]).join("");
+export const unpack = (t: string): Sky | null => { if (t.length !== 48) return unpackLab(t); if (!/^[0-9a-z]{48}$/.test(t)) return null; const v = [...t].map((x) => DIG.indexOf(x) / 35); return { branch: v.slice(0, 24), web: v.slice(24) }; };
 
 /** Four endings from moment `k` on, as unlike each other as the ices are. */
 export const endings = (base: Sky, k: number): Sky[] => {
   const r = Math.random, ices = [...AIRS].sort(() => r() - .5).slice(0, 4), left = N - 1 - k;
-  return ices.map((a) => { const turn = k + Math.max(2, Math.round(left * (.35 + r() * .4))), b = AIRS[Math.floor(r() * AIRS.length)], one = clamp(a.b + (r() - .5) * .12), two = r() < .7 ? b : a, last = clamp(two.b + (r() - .5) * .12); return { branch: base.branch.map((v, i) => i <= k ? v : snap(i < turn ? one : last)), web: base.web.map((v, i) => i <= k ? v : snap(i < turn ? a.w : two.w)) }; });
+  return ices.map((a) => { const turn = k + Math.max(2, Math.round(left * (.35 + r() * .4))), b = AIRS[Math.floor(r() * AIRS.length)], one = clamp(a.b + (r() - .5) * .12), two = r() < .7 ? b : a, last = clamp(two.b + (r() - .5) * .12); return graft(base, { branch: base.branch.map((v, i) => i <= k ? v : snap(i < turn ? one : last)), web: base.web.map((v, i) => i <= k ? v : snap(i < turn ? a.w : two.w)) }); });
 };
 
 /** Four crystals like this one: the air takes one or two small turns that it did not take before. */
 export const kin = (base: Sky): Sky[] => {
   const r = Math.random, out = new Map<string, Sky>(); for (let n = 0; out.size < 4 && n < 60; n++) {
     const b = [...base.branch], w = [...base.web]; for (let q = 0; q < 1 + (n & 1); q++) { const t = 3 + r() * 16, d = (r() < .5 ? -1 : 1) * (.3 + r() * .35), wide = .8 + r() * 2.4; for (let i = 1; i < N; i++) b[i] += d * Math.exp(-(((i - t) / wide) ** 2)); }
-    const k = { branch: b.map(snap), web: w.map(snap) }; if (k.branch.reduce((s, v, i) => s + Math.abs(v - base.branch[i]), 0) > .7) out.set(pack(k), k);
+    const k = { branch: b.map(snap), web: w.map(snap) }; if (k.branch.reduce((s, v, i) => s + Math.abs(v - base.branch[i]), 0) > .7) { const g = graft(base, k); out.set(pack(g), g); }
   }
   return [...out.values()];
 };

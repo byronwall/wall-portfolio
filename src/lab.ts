@@ -1,49 +1,56 @@
-import * as fit from "./fit";
-import { AIRS, brush, chance, pack } from "./crystals";
-import { snap } from "./weather";
-import { CRYSTALS, says } from "./crystals";
-import { LIGHTS, Painter } from "./render";
-import { sky, weather, type Sky } from "./weather";
-import { Bed, Sim, fold, type Air } from "./sim";
-const c = document.createElement("canvas"), gl = c.getContext("webgl2")!;
-const sims = new Map<number, Sim>();
-// Quick view of the ice mass, for sweeps. size = tip radius in sites.
-(window as any).tile = (plan: Air | [number, Air][], size: number, most = 60000, S = 300) => {
-  const sim = sims.get(size) ?? new Sim(gl, size); sims.set(size, sim);
-  const at = (q: number) => Array.isArray(plan) ? plan.findLast(([r0]) => q >= r0 * size)![1] : plan;
-  const t0 = performance.now(); sim.seed(at(2).rho); sim.grow(at, Infinity, size, most); const ms = performance.now() - t0, a = sim.read();
-  const t = document.createElement("canvas"); t.width = t.height = S; const x = t.getContext("2d")!, im = x.createImageData(S, S), R = Math.max(sim.radius * 1.08, 20);
-  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-    const [u, v] = fold((i / S * 2 - 1) * R, (j / S * 2 - 1) * R), y = Math.min(Math.round(v), Math.round(u) >> 1), k = (y * sim.W + Math.round(u)) * 4;
-    const g = a[k + 3] > 0 ? 60 + 110 * Math.min(a[k + 2], 1.8) : 12;
-    im.data.set([g * .92, g * .97, g, 255], (j * S + i) * 4);
-  }
-  x.putImageData(im, 0, 0);
-  return { url: t.toDataURL("image/png"), steps: sim.steps, radius: sim.radius, ms: Math.round(ms) };
+import type { Air } from "./sim";
+import { N, air, at, clamp, snap, type Sky } from "./weather";
+// Scientist mode: a crystal can carry its own curves for the settings of the model, or for a cloud that stands for them. The artist's two curves are one path through the same settings.
+export type Kind = "cloud" | "model";
+/** Curves from the center to the tips, each from 0 to 1 over the range of its dial. A dial with one value holds for all of the fall. */
+export type Lab = { kind: Kind; c: number[][] };
+export type Dial = { name: string; what: string; from: number; to: number; less: string; more: string; say: (v: number) => string; flat?: boolean };
+const num = (d: number) => (v: number) => v.toFixed(d);
+export const DIALS: Record<Kind, Dial[]> = {
+  cloud: [
+    { name: "Temperature", what: "Temperature of the cloud", from: -10, to: -22, less: "Warmer", more: "Colder", say: (v) => `−${(-v).toFixed(1)} °C` },
+    { name: "Moisture", what: "Water vapor in the cloud. 1 is a cloud with drops", from: .4, to: 1.2, less: "Drier", more: "Damper", say: num(2) },
+  ],
+  model: [
+    { name: "Vapor", what: "Water vapor in the air", from: .45, to: .7, less: "Less", more: "More", say: num(3) },
+    { name: "Flat side", what: "How hard it is to attach to a flat side", from: 1.1, to: 1.9, less: "Easier", more: "Harder", say: num(2) },
+    { name: "Give-back", what: "Water that leaves the edge again", from: .02, to: .1, less: "Less", more: "More", say: num(3) },
+    { name: "Gaps", what: "How easily narrow gaps fill with ice", from: 0, to: .1, less: "Less", more: "More", say: num(3) },
+    { name: "Direct freezing", what: "Vapor that freezes at once", from: 0, to: .01, less: "Less", more: "More", say: num(4), flat: true },
+  ],
 };
-let painter: Painter;
-(window as any).ice = (turns: [number, number, number][], light: string, size: number, S: number, most = 90000) => {
-  const sim = sims.get(size) ?? new Sim(gl, size); sims.set(size, sim); painter ??= new Painter(gl);
-  const k = sky(...turns), w = weather(k, size), t0 = performance.now(); sim.seed(w(2).rho); sim.grow(w, Infinity, size, most); const ms = performance.now() - t0;
-  c.width = c.height = S; painter.draw(sim, S, S, { light: LIGHTS.find((l) => l.name === light)!, view: sim.radius * 1.14, q: k.branch });
-  return { url: c.toDataURL("image/png"), steps: sim.steps, radius: sim.radius, ms: Math.round(ms) };
+/** Settings that make shapes like the ones grown in laboratories at `C` degrees. The model itself has no thermometer. `damp` is 1 in a cloud with drops. */
+export const cloud = (C: number, damp: number): Air => { const near = Math.exp(-(((C + 14.3) / 1.9) ** 2)); return { rho: .46 + .14 * damp, beta: 1.62 - .34 * near, mu: .095 - .04 * near, alpha: .08, theta: 0, kappa: .003, gamma: 5e-5 }; };
+
+const FINE = 1295, fine = (v: number) => Math.round(clamp(v) * FINE) / FINE, val = (d: Dial, v: number) => d.from + (d.to - d.from) * v, share = (d: Dial, v: number) => clamp((v - d.from) / (d.to - d.from)), read = (c: number[], t: number) => c.length === 1 ? c[0] : at(c, t);
+export const airOf = (l: Lab, t: number): Air => { const v = l.c.map((c, i) => val(DIALS[l.kind][i], read(c, t))); return l.kind === "cloud" ? cloud(v[0], v[1]) : { rho: v[0], beta: v[1], mu: v[2], theta: v[3], kappa: v[4], alpha: .08, gamma: 5e-5 }; };
+const airAt = (s: Sky, t: number) => s.lab ? airOf(s.lab, t) : air(at(s.branch, t), at(s.web, t));
+/** The settings of any crystal, as curves. In `cloud` this is the nearest one, because a cloud can make fewer shapes. */
+export const labOf = (s: Sky, kind: Kind): Lab => {
+  if (s.lab?.kind === kind) return s.lab; const D = DIALS[kind], all = Array.from({ length: N }, (_, i) => airAt(s, i / (N - 1)));
+  if (kind === "model") return { kind, c: [...(["rho", "beta", "mu", "theta"] as const).map((k, d) => all.map((a) => fine(share(D[d], a[k])))), [fine(share(D[4], all[0].kappa))]] };
+  return { kind, c: [all.map((a) => fine(share(D[0], -14.3 - 1.9 * Math.sqrt(-Math.log(clamp((1.62 - a.beta) / .34, .0005, 1)))))), all.map((a) => fine(share(D[1], (a.rho - .46) / .14)))] };
 };
-(window as any).crystal = (i: number, size: number, S: number) => ({ name: CRYSTALS[i].name, ...grown(CRYSTALS[i].sky, CRYSTALS[i].light, S, size) });
-const grown = (k: Sky, light: string, S: number, size = 200) => {
-  const sim = sims.get(size) ?? new Sim(gl, size); sims.set(size, sim); painter ??= new Painter(gl);
-  const w = weather(k, size), t0 = performance.now(); sim.seed(w(2).rho); sim.grow(w, Infinity, size, 60000); const ms = Math.round(performance.now() - t0);
-  c.width = c.height = S; painter.draw(sim, S, S, { light: LIGHTS.find((l) => l.name === light)!, view: sim.radius * 1.14, q: k.branch });
-  return { url: c.toDataURL("image/webp", .86), says: says(k), steps: sim.steps, radius: sim.radius, ms };
+/** The artist's curves that come nearest to these settings. The words and the pictures of the tool use them. */
+export const skyOf = (l: Lab): Sky => {
+  const lab = { kind: l.kind, c: l.c.map((c) => c.map(fine)) }, near = Array.from({ length: N }, (_, i) => { const a = airOf(lab, i / (N - 1)); let best = 0, d0 = 1e9; for (let b = 0; b <= 35; b++) { const q = air(b / 35, 0), d = ((q.rho - a.rho) / .2) ** 2 + ((q.beta - a.beta) / .6) ** 2 + ((q.mu - a.mu) / .05) ** 2; if (d < d0) { d0 = d; best = b / 35; } } return [best, snap(a.theta / .1)]; });
+  return { branch: near.map((q) => q[0]), web: near.map((q) => q[1]), lab };
 };
-(window as any).faces = (S: number) => AIRS.map((a) => grown(sky([0, a.b, a.w], [1, a.b, a.w]), "Dusk", S).url);
-(window as any).count = CRYSTALS.length;
-Object.assign(window, { pack, AIRS, brush, grown, CRYSTALS, fit, chance, snap, gl });
-let bed: Bed;
-/** Grows `n` crystals of the tray at once, and says how many of them are not the same, site for site, as one grown alone. */
-(window as any).bed = (n: number, check: boolean) => {
-  bed ??= new Bed(gl, 200); const t0 = performance.now(), all = CRYSTALS.slice(0, n).map((q) => bed.plant(weather(q.sky, 200))!); bed.grow(); const ms = Math.round(performance.now() - t0); let odd = 0;
-  if (check) { const sim = sims.get(200) ?? new Sim(gl, 200); sims.set(200, sim); all.forEach((s, i) => { const w = weather(CRYSTALS[i].sky, 200); sim.seed(w(2).rho); sim.grow(w); const a = sim.read(), b = new Float32Array(a.length); gl.bindFramebuffer(gl.FRAMEBUFFER, s.leaf.f); gl.readPixels(0, 0, sim.W, sim.H, gl.RGBA, gl.FLOAT, b);
-    for (let k = 3; k < a.length; k += 4) if (a[k] !== b[k] || (a[k] && a[k - 1] !== b[k - 1])) { odd++; break; } }); }
-  all.forEach((s) => bed.free(s)); return { n, ms, odd };
+/** `next` was made from the artist's curves of `base`. Where it did not change, the settings of `base` stay. */
+export const graft = (base: Sky, next: Sky): Sky => {
+  if (!base.lab) return next; const l = labOf(base, "model"), m = labOf({ branch: next.branch, web: next.web }, "model");
+  return skyOf({ kind: "model", c: l.c.map((c, d) => c.length === 1 ? c : c.map((v, i) => next.branch[i] === base.branch[i] && next.web[i] === base.web[i] ? v : m.c[d][i])) });
 };
-document.title = "ready";
+/** The same crystal with one dial turned by `by` for all of the fall. */
+export const turned = (s: Sky, kind: Kind, dial: number, by: number): Sky => { const l = labOf(s, kind); return skyOf({ kind, c: l.c.map((c, d) => d === dial ? c.map((v) => clamp(v + by)) : c) }); };
+/** The first moment where two crystals had other air, or -1. */
+export const differs = (a: Sky, b: Sky) => {
+  const p = a.lab, q = b.lab; if (p?.kind !== q?.kind) return 0; const A = p ? p.c : [a.branch, a.web], B = q ? q.c : [b.branch, b.web];
+  for (let i = 0; i < N; i++) if (A.some((c, d) => c.length > 1 && c[i] !== B[d][i])) return i; else if (!i && A.some((c, d) => c.length === 1 && c[0] !== B[d][0])) return 0; return -1;
+};
+const HEAD = { cloud: "c", model: "m" }, two = (v: number) => Math.round(v * FINE).toString(36).padStart(2, "0"), COUNT = { cloud: 2 * N, model: 4 * N + 1 };
+export const packLab = (l: Lab) => HEAD[l.kind] + l.c.flat().map(two).join("");
+export const unpackLab = (t: string): Sky | null => {
+  const kind = t[0] === "c" ? "cloud" : "model"; if (!/^[cm][0-9a-z]+$/.test(t) || t.length !== 1 + 2 * COUNT[kind]) return null;
+  const v = (t.slice(1).match(/../g) ?? []).map((q) => parseInt(q, 36) / FINE); if (v.some((q) => q > 1)) return null; return skyOf({ kind, c: DIALS[kind].map((d, i) => v.slice(i * N, d.flat ? i * N + 1 : (i + 1) * N)) });
+};
