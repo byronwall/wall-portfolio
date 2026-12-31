@@ -3,11 +3,12 @@ import { program } from "./sim";
 
 const FIELDS = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-uniform sampler2D S, G; uniform vec2 px; uniform float view, until, held, melt, reach; uniform vec2 pan; uniform float turn; out vec4 o;
+uniform sampler2D S, G, R; uniform vec2 px; uniform float view, until, held, melt, far; uniform int plot; uniform vec2 pan; uniform float turn; out vec4 o;
 const float H = 0.8660254;
 void main(){
   vec2 P = ((gl_FragCoord.xy - .5 * px) / min(px.x, px.y) * 2. - pan) * view;
   P = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * P;
+  float reach = min(until, max(far, plot < 0 ? 0. : texelFetch(R, ivec2(plot, 0), 0).r)) + 4.; // a crystal that grows has its tip on the GPU
   float r = length(P); if (r > reach) { o = vec4(0.); return; } // open sky
   float a = abs(atan(P.y, P.x)); a = mod(a, 1.04719755); a = min(a, 1.04719755 - a);
   P = r * vec2(cos(a), sin(a));
@@ -132,8 +133,10 @@ void main(){ vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; v = q *
 const PASTE = `#version 300 es
 precision highp float; uniform sampler2D F; uniform float fade; in vec2 v; out vec4 o;
 void main(){ vec4 t = texture(F, v); float a = textureLod(F, v, log2(float(textureSize(F, 0).x)) - 4.5).a; o = vec4(t.rgb, t.a + .1 * min(1., a) * (1. - t.a)) * fade; }`;
-/** Ice that can be drawn. `Sim` is one, and so is a crystal in a bed. */
-export type Body = { texture: WebGLTexture; ghost: { t: WebGLTexture }; held: number; radius: number; size: number };
+/** Ice that can be drawn. `Sim` is one, and so is a crystal in a bed. `tip` is where the GPU keeps the tip of ice that still grows: `radius` can be old then. */
+export type Body = { texture: WebGLTexture; ghost: { t: WebGLTexture }; held: number; radius: number; size: number; tip?: { t: WebGLTexture; i: number } };
+/** Pixels of a card that were asked for. */
+export type Post = { b: WebGLBuffer; s: WebGLSync | null };
 export type Card = { t: WebGLTexture; f: WebGLFramebuffer; n: number };
 
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
@@ -159,6 +162,16 @@ export class Painter {
   drop(c: Card) { this.gl.deleteTexture(c.t); this.gl.deleteFramebuffer(c.f); }
   /** Draw one crystal, cut out, on its card. */
   fill(c: Card, body: Body, k: Look) { const gl = this.gl; this.draw(body, c.n, c.n, { ...k, alpha: true }, c.f); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.t); gl.generateMipmap(gl.TEXTURE_2D); }
+  /** Ask for the pixels of a card. They are there in a later frame, so that nothing waits for the GPU. */
+  post(c: Card, p: Post = { b: this.gl.createBuffer()!, s: null }) {
+    const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, c.f); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, p.b); gl.bufferData(gl.PIXEL_PACK_BUFFER, c.n * c.n * 4, gl.STREAM_READ); gl.readPixels(0, 0, c.n, c.n, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    if (p.s) gl.deleteSync(p.s); p.s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); return p;
+  }
+  /** Take the pixels that were asked for. False when they are not there yet. */
+  got(p: Post, to: Uint8ClampedArray) {
+    const gl = this.gl; if (!p.s || gl.clientWaitSync(p.s, 0, 0) === gl.TIMEOUT_EXPIRED) return false; gl.deleteSync(p.s); p.s = null;
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, p.b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, to); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); return true;
+  }
   /** The field: each card at x, y (from the bottom left) with half its width, turned by `rot`. */
   field(w: number, h: number, L: Light, cards: { c: Card; x: number; y: number; half: number; rot: number; fade: number }[]) {
     const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.useProgram(this.sky.p); gl.uniform2f(this.sky.u.px, w, h); gl.uniform3f(this.sky.u.sky0, ...rgb(L.sky[0])); gl.uniform3f(this.sky.u.sky1, ...rgb(L.sky[1])); gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -175,8 +188,8 @@ export class Painter {
     }
     gl.viewport(0, 0, w, h); gl.activeTexture(gl.TEXTURE0);
     let u = this.a.u; gl.useProgram(this.a.p); gl.bindFramebuffer(gl.FRAMEBUFFER, this.f); gl.bindTexture(gl.TEXTURE_2D, sim.texture);
-    gl.uniform2f(u.px, w, h); gl.uniform1i(u.S, 0); gl.uniform1i(u.G, 1); gl.uniform1f(u.held, Math.min(sim.held, 1e9)); gl.uniform1f(u.melt, Math.max(k.melt ?? 0, sim.held && 1e-3)); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, sim.ghost.t); gl.activeTexture(gl.TEXTURE0);
-    gl.uniform1f(u.view, k.view); gl.uniform1f(u.until, k.until ?? 1e9); gl.uniform1f(u.reach, Math.min(k.until ?? 1e9, Math.max(sim.radius, Math.min(sim.held, sim.size), k.melt ?? 0)) + 4); gl.uniform2f(u.pan, ...(k.pan ?? [0, 0] as [number, number])); gl.uniform1f(u.turn, k.turn ?? Math.PI / 6);
+    gl.uniform2f(u.px, w, h); gl.uniform1i(u.S, 0); gl.uniform1i(u.G, 1); gl.uniform1i(u.R, 2); gl.uniform1f(u.held, Math.min(sim.held, 1e9)); gl.uniform1f(u.melt, Math.max(k.melt ?? 0, sim.held && 1e-3)); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, sim.tip?.t ?? null); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, sim.ghost.t); gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1f(u.view, k.view); gl.uniform1f(u.until, k.until ?? 1e9); gl.uniform1f(u.far, Math.max(sim.tip ? 0 : sim.radius, Math.min(sim.held, sim.size), k.melt ?? 0)); gl.uniform1i(u.plot, sim.tip?.i ?? -1); gl.uniform2f(u.pan, ...(k.pan ?? [0, 0] as [number, number])); gl.uniform1f(u.turn, k.turn ?? Math.PI / 6);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.generateMipmap(gl.TEXTURE_2D);
     const q = k.alpha ? this.cut : this.b; u = q.u; gl.useProgram(q.p); gl.bindFramebuffer(gl.FRAMEBUFFER, to);
