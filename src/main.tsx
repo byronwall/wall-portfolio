@@ -4,7 +4,7 @@ import "./style.css";
 import { AIRS, CRYSTALS, brush, chance, endings, kin, pack, says, unpack } from "./crystals";
 import PAIRS from "./bentley/pairs.json";
 import { Field, SIZE, VIEW, plate, rows, storm, type Box, type Cam, type Spot, same, which } from "./field";
-import { LIGHTS, Painter, type Look, type Post } from "./render";
+import { LIGHTS, Painter, type Look, type Post, tint } from "./render";
 import { cutFile, film, give } from "./save";
 import { DIALS, differs as parted, labOf, skyOf, turned as other } from "./lab";
 import * as Link from "./link";
@@ -84,7 +84,9 @@ function App() {
   /** The point under the pointer stays there. On the way out the crystal comes back to the middle. */
   const zoom1 = (x: number, y: number, by: number) => { const q = room(true), e = eye(), z = clamp(e.z * by, 1, CLOSEST), k = z / e.z, X = x - q.x, Y = y - q.y, back = z < e.z ? e.z > 1 ? (z - 1) / (e.z - 1) : 0 : 1; if (z === 1 && e.z === 1) return; aimAt(z, (X - (X - e.x) * k) * back, (Y - (Y - e.y) * k) * back); };
   const place1 = () => { const q = seat1(), m = Math.min(innerWidth, innerHeight); return { view: SIZE * m / 2 / q.fit, x: q.x, y: q.y, px: q.fit / SIZE, pan: [(q.x - innerWidth / 2) / (m / 2), (innerHeight / 2 - q.y) / (m / 2)] as [number, number] }; };
-  const look = (): Look => { const p = place1(); return { light: LIGHTS[light()], q: sky().branch, view: p.view, pan: p.pan, until, melt, ring: ring(), sun, ice: iced }; };
+  /** How one crystal is drawn: 0 is real ice, 1 is perfect ice. The crystal and its link stay the same. */
+  const [pure, setPure] = createSignal(clamp(+(localStorage.getItem("snow-pure") ?? 0) || 0)); createEffect(() => localStorage.setItem("snow-pure", `${pure()}`));
+  const look = (): Look => { const p = place1(); return { light: tint(LIGHTS[light()], pure()), pure: pure(), q: sky().branch, view: p.view, pan: p.pan, until, melt, ring: ring(), sun, ice: iced }; };
   const cams: Partial<Record<Place, Cam>> = {}, swaps = new Map<string, Sky>(); let cam: Cam = { x: 0, y: 0, z: 100 }, spot: Spot = { key: "s0,0", sky: start.one ?? CRYSTALS[3].sky, x: 0, y: 0, s: 1, rot: 0 }, wind = 0, busy = -1e9, vary: Spot[] = [], from: { sky: Sky; k: number } | null = null;
   /** The crystals of a place that are in the box, with a person's own changes in them. */
   const spots = (b: Box): Spot[] => {
@@ -171,8 +173,8 @@ function App() {
     const d = fitCanvas(), w = canvas.width, h = canvas.height, q = room(), one = room(true), pen = place() === "draw" && !fly && size() ? sketched(now, d) : [], all = spots(box()).filter((s) => !fly || s.key !== spot.key), mine = fly ? [spot] : [], first = !cells++;
     const list = [...all, ...mine].map((s) => ({ s, g: field.want(s.sky, { wait: place() === "snow" ? first && !start.detail ? 200 + Math.hypot(onto(s).x - q.x, onto(s).y - q.y) * 3.2 : Math.random() * 900 : 0 }), p: onto(s) })).filter(({ s, p }) => fly && s.key === spot.key || (p.x + p.r > q.x - q.w / 2 && p.x - p.r < q.x + q.w / 2 && p.y + p.r > 0 && p.y - p.r < q.y + q.h / 2));
     const near = (s: Spot) => fly && s.key === spot.key, m = Math.max(innerWidth, innerHeight) / 2;
-    field.draw(list.map(({ s, g, p }) => ({ g, px: (near(s) ? one.fit : p.r) * 2 * VIEW * d, spot: near(s) ? [(one.x - innerWidth / 2) / m, (innerHeight / 2 - one.y) / m, one.fit * VIEW / m] as [number, number, number] : undefined })), light(), 2.6e6);
-    painter.field(w, h, LIGHTS[light()], [...pen.map((k) => ({ c: k.s.card!, x: k.x * d, y: h - k.y * d, half: k.r * VIEW * d, rot: 0, fade: k.fade })), ...list.filter(({ g }) => g.card && g.seed).map(({ s, g, p }) => ({ c: g.card!, x: p.x * d, y: h - p.y * d, half: p.r * VIEW * d, rot: s.rot * (near(s) ? 1 - e : 1), fade: near(s) ? 1 : 1 - e }))]);
+    field.draw(list.map(({ s, g, p }) => ({ g, px: (near(s) ? one.fit : p.r) * 2 * VIEW * d, spot: near(s) ? [(one.x - innerWidth / 2) / m, (innerHeight / 2 - one.y) / m, one.fit * VIEW / m] as [number, number, number] : undefined, pure: near(s) ? pure() : 0 })), light(), 2.6e6);
+    painter.field(w, h, tint(LIGHTS[light()], pure() * e), [...pen.map((k) => ({ c: k.s.card!, x: k.x * d, y: h - k.y * d, half: k.r * VIEW * d, rot: 0, fade: k.fade })), ...list.filter(({ g }) => g.card && g.seed).map(({ s, g, p }) => ({ c: g.card!, x: p.x * d, y: h - p.y * d, half: p.r * VIEW * d, rot: s.rot * (near(s) ? 1 - e : 1), fade: near(s) ? 1 : 1 - e }))]);
     setNames(fly || cam.z < 42 ? [] : list.filter(({ s }) => s.name).map(({ s, p }) => ({ name: s.name!, x: p.x, y: p.y + p.r * 1.04 })));
     canvas.dataset.field = `${list.filter(({ g }) => !field.moving(g)).length}/${list.length}`; canvas.dataset.grown = ""; ask();
   };
@@ -189,7 +191,7 @@ function App() {
     canvas.dataset.grown = rest && done ? "1" : ""; iced = rest && done && !playing ? `${pack(sky())}.${bare}.${sim.held}` : ""; still = rest && done && !!offer(); if (!rest || !done || !drawn) { paint(); drawn = rest && done; } clearTimeout(calm);
     if (!rest || !done || offer() || busy1) ask(); else calm = window.setTimeout(() => { if (asked || filming() || playing || !focus()) return; still = true; paint(); }, 160);
   };
-  createEffect(() => { intro(); light(); mode(); if (open() !== "science" && field) stir(); }); // what a still crystal is drawn with
+  createEffect(() => { intro(); light(); pure(); mode(); if (open() !== "science" && field) stir(); }); // what a still crystal is drawn with
   let low = 0, drawn = false, leaving = 0;
   /** Crystals like the one on the screen, offered when it is done. */
   const [like, setLike] = createSignal<Sky[]>([]); let asked1: Sky[] = [];
@@ -386,11 +388,11 @@ function App() {
 
   // ——— files ———
   const name = () => (state().photo ? `after-bentley-${state().photo}` : (nameOf(sky()) ?? "snowflake").toLowerCase().replaceAll(" ", "-"));
-  const square = (n: number, k: Partial<Look>) => { canvas.width = canvas.height = n; painter.draw(sim, n, n, { light: LIGHTS[light()], q: sky().branch, view: SIZE * 1.14, ...k }); };
+  const square = (n: number, k: Partial<Look>) => { canvas.width = canvas.height = n; painter.draw(sim, n, n, { light: tint(LIGHTS[light()], pure()), pure: pure(), q: sky().branch, view: SIZE * 1.14, ...k }); };
   const picture = (alpha: boolean) => { square(3000, { alpha, view: SIZE * (alpha ? 1.03 : 1.14) }); canvas.toBlob((b) => { if (b) give(b, `${name()}${alpha ? "-clear" : ""}.png`); stir(); }); setOpen(""); };
   const cut = () => { square(1600, { view: SIZE * 1.03, plain: true }); give(new Blob([cutFile(painter.fields(), 1600, SIZE)], { type: "image/svg+xml" }), `${name()}.svg`); setOpen(""); stir(); };
   const movie = async () => {
-    setOpen(""); shut(); setFilming(true); const n = 1080, k = { light: LIGHTS[light()], q: sky().branch, view: SIZE * 1.14 }; square(n, { until: 3 });
+    setOpen(""); shut(); setFilming(true); const n = 1080, k = { light: tint(LIGHTS[light()], pure()), pure: pure(), q: sky().branch, view: SIZE * 1.14 }; square(n, { until: 3 });
     const end = film(canvas); await replay(4200, () => painter.draw(sim, n, n, { ...k, until }));
     const t0 = performance.now(); await new Promise<void>((ok) => { const hold = (t: number) => { painter.draw(sim, n, n, k); t - t0 < 1400 ? requestAnimationFrame(hold) : ok(); }; requestAnimationFrame(hold); });
     const [b, x] = await end(); give(b, `${name()}.${x}`); setFilming(false); stir();
@@ -440,7 +442,8 @@ function App() {
     <Show when={offer()}>{(o) => <section class="offer" classList={{ below: o().y >= 0 }} aria-label="Choose how it regrows" style={near()}><h2>Choose how it regrows</h2>
       <For each={o().all}>{(a, i) => <button onPointerEnter={() => setDraft(a.sky)} onPointerLeave={() => setDraft(null)} onFocus={() => setDraft(a.sky)} onClick={() => take(a.sky)}><canvas ref={(c) => { boxes[i()] = c; }} width="256" height="256" />{a.name}</button>}</For>
       <button class="four" onClick={() => vary4(sky(), o().k)}><Icon of="again" /><span>Grow four random endings<i> side by side</i></span></button></section>}</Show>
-    <Show when={size() && !(small() && focus()) && hint()}>{(t) => <p class="hint" classList={{ night: night() }} style={small() ? { bottom: `${side.offsetHeight + 12}px` } : {}}>{t()}</p>}</Show>
+    <Show when={size() && !(small() && focus()) && hint()}>{(t) => <p class="hint" classList={{ night: night() }} style={small() ? { bottom: `${side.offsetHeight + 12}px` } : focus() ? { bottom: "62px" } : {}}>{t()}</p>}</Show>
+    <Show when={focus() && !intro() && !filming() && !open()}><label class="look"><span onClick={() => setPure(1)}>Perfect</span><input type="range" min="0" max="1" step="0.01" value={1 - pure()} aria-label="How the ice looks, from perfect to realistic" onInput={(e) => setPure(+(1 - +e.currentTarget.value).toFixed(2))} /><span onClick={() => setPure(0)}>Realistic</span></label></Show>
     <aside class="side" ref={side} aria-label="Controls">
       <nav><For each={NAV}>{([p, icon, label]) => <button class="go" classList={{ lit: place() === p && !focus() && open() !== "photos" && open() !== "science" }} onClick={() => go(p)}><Icon of={icon} />{label}<Show when={p === "kept"}><i>{kept().length || ""}</i></Show></button>}</For>
         <button class="go" classList={{ lit: open() === "photos" }} onClick={() => turnPage("photos")}><Icon of="photo" />Bentley’s photos</button>

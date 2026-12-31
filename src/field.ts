@@ -1,5 +1,5 @@
 import { CRYSTALS, chance, pack } from "./crystals";
-import { LIGHTS, type Body, type Card, type Painter } from "./render";
+import { LIGHTS, type Body, type Card, type Painter, tint } from "./render";
 import { Bed, type Leaf, type Moment, type Seedling } from "./sim";
 import { clamp, weather, type Sky } from "./weather";
 // The field: crystals that lie in an endless plane, all under one light. One unit is the reach of a full crystal.
@@ -8,7 +8,7 @@ export const SIZE = 200, VIEW = 1.14;
 /** A place for one crystal. `s` is its size, `rot` its turn. */
 export type Spot = { key: string; sky: Sky; x: number; y: number; s: number; rot: number; name?: string };
 /** A crystal of the field, by its weather. `low` is where its growth starts to show. `whole` says that its card shows all of it. */
-export type Grown = { sky: Sky; seed: Seedling | null; card: Card | null; light: number; born: number; low: number; ms: number; seen: number; fresh: boolean; whole: boolean; last: number; from?: Moment };
+export type Grown = { sky: Sky; seed: Seedling | null; card: Card | null; light: number; pure?: number; born: number; low: number; ms: number; seen: number; fresh: boolean; whole: boolean; last: number; from?: Moment };
 export type Cam = { x: number; y: number; z: number };
 export type Box = { x0: number; y0: number; x1: number; y1: number };
 
@@ -58,17 +58,17 @@ export class Field {
   }
   moving(g: Grown) { return !g.seed?.done || performance.now() < g.born + g.ms; }
   /** Bring the pictures up to date, at most `most` pixels of them in each frame, and none while the GPU still works on the last ones. `px` is how wide each one is on the screen. */
-  draw(list: { g: Grown; px: number; spot?: [number, number, number] }[], light: number, most: number, dull = false) {
+  draw(list: { g: Grown; px: number; spot?: [number, number, number]; pure?: number }[], light: number, most: number, dull = false) {
     const { gl } = this, now = performance.now(); let sum = 0;
-    const todo = list.filter(({ g }) => { g.seen = now; return g.seed; }).map((q) => ({ ...q, n: Math.min(2048, 2 ** Math.ceil(Math.log2(Math.max(96, q.px * .92)))) })).filter((q) => q.g.fresh || q.g.light !== light || !q.g.whole || !q.g.card || q.g.card.n < q.n || (dull && q.g.card.n > q.n * 2));
+    const todo = list.filter(({ g }) => { g.seen = now; return g.seed; }).map((q) => ({ ...q, n: Math.min(2048, 2 ** Math.ceil(Math.log2(Math.max(96, q.px * .92)))) })).filter((q) => q.g.fresh || q.g.light !== light || (q.g.pure ?? 0) !== (q.pure ?? 0) || !q.g.whole || !q.g.card || q.g.card.n < q.n || (dull && q.g.card.n > q.n * 2));
     if (!dull && this.sent) { if (gl.clientWaitSync(this.sent, 0, 0) === gl.TIMEOUT_EXPIRED) return; gl.deleteSync(this.sent); this.sent = null; }
     todo.sort((a, b) => +!!a.g.card - +!!b.g.card || (a.g.light === light ? 1 : 0) - (b.g.light === light ? 1 : 0) || a.g.last - b.g.last);
     for (const q of todo) {
       if (sum && sum + q.n * q.n > most) break; sum += q.n * q.n; const { g } = q, s = g.seed!, f = clamp((now - g.born) / g.ms), over = f >= 1 && s.done; if (!s.done) this.bed.show(s);
       if (!g.card || g.card.n !== q.n) { if (g.card) this.painter.drop(g.card); g.card = this.painter.card(q.n); }
       const body: Body = { texture: s.leaf.t, ghost: s.leaf, held: 0, radius: s.radius, size: SIZE, tip: s.done ? undefined : { t: this.bed.tip[this.bed.k].t, i: s.i } };
-      this.painter.fill(g.card, body, { light: LIGHTS[light], q: g.sky.branch, view: SIZE * VIEW, until: over ? 1e9 : g.low + (SIZE + 4 - g.low) * (1 - (1 - f) ** 1.6), spot: q.spot ?? [0, 0, .5] });
-      g.light = light; g.fresh = false; g.whole = over; g.last = now;
+      this.painter.fill(g.card, body, { light: tint(LIGHTS[light], q.pure ?? 0), pure: q.pure, q: g.sky.branch, view: SIZE * VIEW, until: over ? 1e9 : g.low + (SIZE + 4 - g.low) * (1 - (1 - f) ** 1.6), spot: q.spot ?? [0, 0, .5] });
+      g.light = light; g.pure = q.pure; g.fresh = false; g.whole = over; g.last = now;
     }
     if (!dull && sum) { this.sent = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }
   }

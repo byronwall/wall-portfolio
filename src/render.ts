@@ -82,7 +82,7 @@ void main(){
 
 const LIT = `#version 300 es
 precision highp float; precision highp sampler2D;
-uniform sampler2D F, B, T; uniform vec2 px, sun, pan; uniform vec3 spot_; uniform float view, ring, clear, depth; uniform bool glass;
+uniform sampler2D F, B, T; uniform vec2 px, sun, pan; uniform vec3 spot_; uniform float view, ring, clear, depth, pure; uniform bool glass; uniform vec3 pure0, pure1;
 uniform float size, q[24]; uniform vec3 sky0, sky1, ice0, ice1, ice2, edge; out vec4 o;
 float site;
 #ifdef CLOSE
@@ -126,10 +126,10 @@ vec3 lantern(vec2 p, vec4 t, float l){
   dark = max(dark, .75 * smoothstep(.6, .8, deep) * hair(deep, .84, w)); // the inner side of a bevel
   vec2 g = vec2(THICK(p + vec2(w, 0.)) - THICK(p - vec2(w, 0.)), THICK(p + vec2(0., w)) - THICK(p - vec2(0., w)));
   dark = max(dark, .42 * smoothstep(.16, .6, length(g)) * solid);
-  float grain = hash(dot(floor((p - mid) / max(1., site * .5)), vec2(.7123, 1.317))), v = .98 + .1 * (grain - .5);
+  float grain = hash(dot(floor((p - mid) / max(1., site * .5)), vec2(.7123, 1.317))), v = .98 + .1 * (grain - .5) * (1. - pure);
   // Real ice is uneven: frost, and light that is not the same from side to side. This does not repeat from arm to arm.
-  vec2 s = (p - mid) / site; float own = 7. * (q[3] + 2. * q[9] + 3. * q[14] + 5. * q[20]), frost = .4 * spot(s * .04 + own) + .3 * spot(s * .15 + own) + .3 * spot(s * .5); v -= .15 * smoothstep(.25, .85, frost) * solid; v += .1 * dot(s, vec2(-.6, .8)) / size;
-  dark *= .7 + .6 * spot(s * .2 + 11.);
+  vec2 s = (p - mid) / site; float own = 7. * (q[3] + 2. * q[9] + 3. * q[14] + 5. * q[20]), frost = .4 * spot(s * .04 + own) + .3 * spot(s * .15 + own) + .3 * spot(s * .5); v -= .15 * smoothstep(.25, .85, frost) * solid * (1. - pure); v += .1 * dot(s, vec2(-.6, .8)) / size * (1. - pure);
+  dark *= mix(.7 + .6 * spot(s * .2 + 11.), 1., pure);
   v = mix(v, .07, dark); v = mix(v, 1.04, (1. - smoothstep(.7, .97, t.r)) * (.45 + .55 * spot(s * .08 + 21.)));
   return mix(vec3(.9, .94, 1.04), vec3(.985, .99, 1.), smoothstep(.4, .95, v)) * v;
 }
@@ -168,6 +168,10 @@ void main(){
   through += ice2 * rim * max(d + .25, 0.) * .3; through = mix(through, edge, near * rim * (.3 + .3 * smoothstep(.1, -.4, d)));
   through = mix(through, edge, .34 * smoothstep(.6, .8, deep) * hair(deep, .84, max(1., site * .7)));
   if (glass) through = lantern(p, t, l);
+  else if (pure > 0.) { // no bumps and no glints: each face has one tone, by the way that it grew, with a clean line inside its edge
+    vec3 clean = mix(pure0, pure1, .6 - .4 * dot(way(p, max(2., site * 3.)), sun)); clean = mix(clean, pure1, max(.75 * rib, .7 * rim));
+    through = mix(through, mix(clean, pure0 * .8, .6 * smoothstep(.6, .8, deep) * hair(deep, .84, max(1., site * .6))), pure);
+  }
   float halo = wide(p, l + 2.);
   back = mix(back, back * .91, clamp(halo * .8, 0., 1.) * (1. - ice));
   float w = max(fwidth(t.b), .001), lost = max(t.a, ring > 0. ? smoothstep(-w, w, t.b - ring) : 0.);
@@ -177,12 +181,12 @@ void main(){
   o = vec4(col, ALPHA);
 }`;
 
-export type Light = { name: string; sky: [string, string]; ice: [string, string, string]; edge: string; clear: number; depth: number; glass?: boolean };
+export type Light = { name: string; sky: [string, string]; ice: [string, string, string]; edge: string; clear: number; depth: number; glass?: boolean; pure: { sky: [string, string]; ice: [string, string] } };
 export const LIGHTS: Light[] = [
-  { name: "Dusk", sky: ["#6d86ad", "#b9c6d8"], ice: ["#2f4f8f", "#a9c4e6", "#fff4ea"], edge: "#20345f", clear: .35, depth: .9 },
-  { name: "Rose", sky: ["#7d6fa8", "#e3b7b4"], ice: ["#4b3f94", "#d9b6d6", "#fff1de"], edge: "#33265f", clear: .32, depth: .9 },
-  { name: "Paper", sky: ["#e6e3dc", "#f3f1ec"], ice: ["#3f6d9c", "#cfdfea", "#ffffff"], edge: "#23415f", clear: .4, depth: .85 },
-  { name: "Bentley", sky: ["#070707", "#0b0b0b"], ice: ["#55585c", "#a9adb1", "#fbfbf8"], edge: "#0a0a0a", clear: .5, depth: 1.1, glass: true },
+  { name: "Dusk", sky: ["#6d86ad", "#b9c6d8"], ice: ["#2f4f8f", "#a9c4e6", "#fff4ea"], edge: "#20345f", clear: .35, depth: .9, pure: { sky: ["#2c456c", "#466592"], ice: ["#a6c5ec", "#ffffff"] } },
+  { name: "Rose", sky: ["#7d6fa8", "#e3b7b4"], ice: ["#4b3f94", "#d9b6d6", "#fff1de"], edge: "#33265f", clear: .32, depth: .9, pure: { sky: ["#4f365f", "#835d88"], ice: ["#e0badb", "#ffffff"] } },
+  { name: "Paper", sky: ["#e6e3dc", "#f3f1ec"], ice: ["#3f6d9c", "#cfdfea", "#ffffff"], edge: "#23415f", clear: .4, depth: .85, pure: { sky: ["#e6e3dc", "#f3f1ec"], ice: ["#3f6b98", "#a3c4de"] } },
+  { name: "Bentley", sky: ["#070707", "#0b0b0b"], ice: ["#55585c", "#a9adb1", "#fbfbf8"], edge: "#0a0a0a", clear: .5, depth: 1.1, glass: true, pure: { sky: ["#070707", "#0b0b0b"], ice: ["#a9adb1", "#fbfbf8"] } },
 ];
 // The field: sky first, then each crystal as a small picture with its soft shadow.
 const SKY = `#version 300 es
@@ -206,8 +210,11 @@ export type Card = { t: WebGLTexture; f: WebGLFramebuffer; n: number };
 
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
 
-/** `ice` names ice that does not change now, so that a picture of the same ice can use the last fields again. `plain` leaves the fields as `fields()` reads them. */
-export type Look = { light: Light; q: number[]; view: number; until?: number; ring?: number; turn?: number; pan?: [number, number]; alpha?: boolean; plain?: boolean; ice?: string; melt?: number; sun?: [number, number]; spot?: [number, number, number] };
+/** A light on its way to perfect ice: the sky gets darker, so that clean ice stands out. */
+export const tint = (L: Light, pure: number): Light => pure ? { ...L, sky: [0, 1].map((i) => { const a = rgb(L.sky[i]), b = rgb(L.pure.sky[i]); return `#${a.map((v, j) => Math.round((v + (b[j] - v) * pure) * 255).toString(16).padStart(2, "0")).join("")}`; }) as [string, string] } : L;
+
+/** `pure` goes from 0, real ice, to 1, perfect ice. `ice` names ice that does not change now, so that a picture of the same ice can use the last fields again. `plain` leaves the fields as `fields()` reads them. */
+export type Look = { light: Light; q: number[]; view: number; until?: number; ring?: number; turn?: number; pan?: [number, number]; alpha?: boolean; plain?: boolean; pure?: number; ice?: string; melt?: number; sun?: [number, number]; spot?: [number, number, number] };
 
 export class Painter {
   /** The smooth fields of the last picture: how much ice, and when it froze. */
@@ -287,7 +294,7 @@ export class Painter {
     }
     const q = close ? k.alpha ? this.near.cut : this.near.b : k.alpha ? this.cut : this.b; u = q.u; gl.useProgram(q.p); if (close) [u.F, u.B, u.T].forEach((n, i) => gl.uniform1i(n, i)); gl.bindFramebuffer(gl.FRAMEBUFFER, to);
     const L = k.light; gl.uniform2f(u.px, w, h); gl.uniform1f(u.view, k.view); gl.uniform2f(u.pan, ...(k.pan ?? [0, 0] as [number, number])); gl.uniform3f(u.spot_, ...(k.spot ?? [0, 0, 1] as [number, number, number])); gl.uniform2f(u.sun, ...(k.sun ?? [-.6, .8] as [number, number]));
-    gl.uniform1f(u.ring, k.ring ?? 0); gl.uniform1f(u.clear, L.clear); gl.uniform1f(u.depth, L.depth); gl.uniform1i(u.glass, L.glass ? 1 : 0); gl.uniform1f(u.size, sim.size); gl.uniform1fv(u["q[0]"], k.q);
+    gl.uniform1f(u.ring, k.ring ?? 0); gl.uniform1f(u.clear, L.clear); gl.uniform1f(u.depth, L.depth); gl.uniform1i(u.glass, L.glass ? 1 : 0); gl.uniform1f(u.pure, k.pure ?? 0); gl.uniform3f(u.pure0, ...rgb(L.pure.ice[0])); gl.uniform3f(u.pure1, ...rgb(L.pure.ice[1])); gl.uniform1f(u.size, sim.size); gl.uniform1fv(u["q[0]"], k.q);
     gl.uniform3f(u.sky0, ...rgb(L.sky[0])); gl.uniform3f(u.sky1, ...rgb(L.sky[1])); gl.uniform3f(u.edge, ...rgb(L.edge));
     gl.uniform3f(u.ice0, ...rgb(L.ice[0])); gl.uniform3f(u.ice1, ...rgb(L.ice[1])); gl.uniform3f(u.ice2, ...rgb(L.ice[2]));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
