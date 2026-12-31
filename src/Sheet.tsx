@@ -35,6 +35,9 @@ export async function print(): Promise<[string, Blob]> {
 let at: [number, number] = [innerWidth / 2, innerHeight / 2], clock = 0;
 export function Sheet() {
   let cv!: HTMLCanvasElement, press: Press, frame = 0, near = view() === "block" ? 1 : 0, up1 = 0, arrive = still || setting() !== "cover" || view() !== "sheet" ? 0 : performance.now(), last = 0, began = -1e9, spin: { from: number; to: number; t: number } | undefined, hold: { x: number; y: number; by?: Slide; t: number; moved: boolean } | undefined, settle: { by: Slide; from: number; to: number; t: number } | undefined; const [bad, setBad] = createSignal(""), [pulling, setPulling] = createSignal(false);
+  // Once the label lies on the sheet, a drawn hand pulls a row out and back, to say that the sheet moves. It stops when you touch anything, and it does not come back after you have pulled the sheet yourself.
+  let hint = 0; const [palm, setPalm] = createSignal<{ x: number; y: number; o: number; shut: boolean }>(), shy = () => kept("pulled", false) || view() !== "sheet" || setting() !== "cover" || away(), calm = () => { if (hint || palm()) { hint = 0; setPalm(undefined); wake(); } }, home = () => { const { W, H } = win(); return W > 760 ? [W * 0.68, H * 0.4] : [W / 2 - 30, H * 0.1]; };
+  const HINT = 2600, reach = (u: number) => (u < 0.18 ? 0 : u < 0.45 ? soft((u - 0.18) / 0.27) : u < 0.55 ? 1 : u < 0.85 ? 1 - soft((u - 0.55) / 0.3) : 0);
   const wake = () => { if (!frame) frame = requestAnimationFrame(tick); };
   function tick(t: number) {
     frame = 0; const dt = Math.min(50, t - last), slide = (v: number, to: number, ms: number) => (still ? to : v < to ? Math.min(to, v + dt / ms) : Math.max(to, v - dt / ms)), to = view() === "block" ? 1 : 0; near = slide(near, to, 520); up1 = slide(up1, lifted() ? 1 : 0, 140); const aim: [() => number, (v: number) => void, number, number][] = [[bord, setBord, setting() === "border" ? 1 : 0, 700], [gone, setGone, away() ? 1 : 0, 380]]; let shifts = false; for (const [v, put, to, ms] of aim) if (v() !== to) { put(slide(v(), to, ms)); shifts = true; }
@@ -43,10 +46,11 @@ export function Sheet() {
     const n = look.inks.length, each = 520, gap = 300, pulled = look.inks.map((_, i) => (still || !i ? 1 : ease(Math.max(0, Math.min(1, (t - began - (i - 1) * gap) / each))))), busy = t - began < (n - 2) * gap + each && !still, { W, H } = win();
     if (settle) { const c = settle, u = still ? 1 : Math.min(1, (t - c.t) / 180); setLook("pull", pullOf(plate(), look, c.by, c.from + (c.to - c.from) * ease(u))); if (u === 1) settle = undefined; }
     // The label is laid on the sheet from the left when you arrive, which also says that it can be moved.
-    const S = set(), land = arrive ? ease(Math.min(1, (t - arrive) / 900)) : 1; if (land === 1) arrive = 0; const box = S.label && land < 1 ? { ...S.label, x: S.label.x * land - S.label.w * (1 - land) * 1.1 } : S.label; if (box && land < 1) cv.parentElement!.style.setProperty("--land", `${box.x - S.label!.x}px`); else cv.parentElement!.style.removeProperty("--land");
-    const p = moved(), e = near < 0.5 ? 4 * near ** 3 : 1 - (2 - 2 * near) ** 3 / 2, B = near ? bench(source(), W, H) : undefined, L = B ? { ...look, lay: "flat" as const, across: Math.exp(Math.log(look.across) * (1 - e) + Math.log(Math.min(W, H * 1.15) / (B.k * p.w)) * e) } : look, pan: [number, number] = B ? [B.pan[0] * e, B.pan[1] * e] : [0, 0];
-    press.print(p, L, { W, H, dpr: Math.min(2, devicePixelRatio), at, time: clock, pulled, ...S, label: box, pan, lift: S.label ? (0.25 + 0.75 * up1) * (1 - soft(bord())) : 0 }, spin || settle || hold?.moved ? 1024 : cutting() || upTo() !== undefined || (near > 0 && near < 1) ? 1024 : 0);
-    if ((busy || shifts || spin || settle || arrive || near !== to || up1 !== (lifted() ? 1 : 0) || (moving && !still)) && (view() === "sheet" || view() === "block")) wake();
+    const S = set(), land = arrive ? ease(Math.min(1, (t - arrive) / 900)) : 1; if (land === 1) { if (arrive && !shy()) hint = t + 350; arrive = 0; } const box = S.label && land < 1 ? { ...S.label, x: S.label.x * land - S.label.w * (1 - land) * 1.1 } : S.label; if (box && land < 1) cv.parentElement!.style.setProperty("--land", `${box.x - S.label!.x}px`); else cv.parentElement!.style.removeProperty("--land");
+    let on: typeof look = look; if (hint && t >= hint) { const u = (t - hint) / HINT, [x, y] = home(), px = reach(u) * Math.min(150, W * 0.2); if (u >= 1 || shy()) { hint = 0; setPalm(undefined); } else { const k = scaleOf(plate(), look, W, H), by = take(plate(), look, "x", [(x - W / 2) / k, (y - H / 2) / k]); on = { ...look, pull: pullOf(plate(), look, by, slid(by, px / k)) }; setPalm({ x: x + px, y, o: Math.min(1, u / 0.1, (1 - u) / 0.1), shut: u > 0.13 && u < 0.88 }); } }
+    const p = moved(), e = near < 0.5 ? 4 * near ** 3 : 1 - (2 - 2 * near) ** 3 / 2, B = near ? bench(source(), W, H) : undefined, L = B ? { ...look, lay: "flat" as const, across: Math.exp(Math.log(look.across) * (1 - e) + Math.log(Math.min(W, H * 1.15) / (B.k * p.w)) * e) } : on, pan: [number, number] = B ? [B.pan[0] * e, B.pan[1] * e] : [0, 0];
+    press.print(p, L, { W, H, dpr: Math.min(2, devicePixelRatio), at, time: clock, pulled, ...S, label: box, pan, lift: S.label ? (0.25 + 0.75 * up1) * (1 - soft(bord())) : 0 }, spin || settle || hint || hold?.moved ? 1024 : cutting() || upTo() !== undefined || (near > 0 && near < 1) ? 1024 : 0);
+    if ((busy || shifts || hint || spin || settle || arrive || near !== to || up1 !== (lifted() ? 1 : 0) || (moving && !still)) && (view() === "sheet" || view() === "block")) wake();
   }
   onMount(() => {
     try { press = new Press(cv); } catch (e) { return void setBad((e as Error).message); }
@@ -60,6 +64,8 @@ export function Sheet() {
       if (k === "Escape" && view() !== "sheet") return void setView("sheet"); if (!["sheet", "block", "original"].includes(view())) return;
       if (k === "ArrowRight") go(1); else if (k === "ArrowLeft") go(-1); else if (view() === "original") return; else if (k === " ") { if ((e.target as HTMLElement).closest?.("button,a")) return; e.preventDefault(); reink(); } else if (k === "h") setAway(!away());
     };
+    if (still && !shy()) { const [x, y] = home(); setPalm({ x, y, o: 1, shut: false }); const n = setTimeout(calm, 4000); onCleanup(() => clearTimeout(n)); }
+    for (const n of ["pointerdown", "wheel", "keydown"]) { addEventListener(n, calm, true); onCleanup(() => removeEventListener(n, calm, true)); }
     onHand(() => { if (spin) setLook("turn", spin.to % 360); if (settle) setLook("pull", pullOf(plate(), look, settle.by, settle.to)); spin = settle = undefined; });
     addEventListener("resize", size); addEventListener("keydown", key); onCleanup(() => { removeEventListener("resize", size); removeEventListener("keydown", key); cancelAnimationFrame(frame); });
   });
@@ -67,7 +73,7 @@ export function Sheet() {
   const down = (e: PointerEvent) => { if (e.button) return; cv.setPointerCapture(e.pointerId); if (view() === "block") return cutDown(e.clientX, e.clientY, win().W, win().H); hold = { x: e.clientX, y: e.clientY, t: 0, moved: false }; settle = undefined; };
   const move = (e: PointerEvent) => {
     if (view() === "block") { if (cutting()) for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) cutMove(q.clientX, q.clientY, win().W, win().H); else if (e.pointerType === "mouse") point(e.clientX, e.clientY, win().W, win().H); return; } at = [e.clientX, e.clientY]; if (look.lay === "dome") wake(); if (!hold) return; const dx = e.clientX - hold.x, dy = e.clientY - hold.y; if (!hold.by && Math.hypot(dx, dy) < 5) return;
-    const { W, H } = win(), k = scaleOf(plate(), look, W, H); if (!hold.by) { hold.by = take(plate(), look, look.lay === "wheel" || Math.abs(dx) >= Math.abs(dy) ? "x" : "y", [(hold.x - W / 2) / k, (hold.y - H / 2) / k]); hold.moved = true; setPulling(true); }
+    const { W, H } = win(), k = scaleOf(plate(), look, W, H); if (!hold.by) { hold.by = take(plate(), look, look.lay === "wheel" || Math.abs(dx) >= Math.abs(dy) ? "x" : "y", [(hold.x - W / 2) / k, (hold.y - H / 2) / k]); hold.moved = true; setPulling(true); keep("pulled", true); }
     hold.t = slid(hold.by, (hold.by.axis === "x" ? dx : dy) / k); setLook("pull", pullOf(plate(), look, hold.by, hold.t));
   };
   const up = () => {
@@ -79,6 +85,7 @@ export function Sheet() {
   return <div class="page">
     <canvas ref={cv} class="sheet" classList={{ pulling: pulling(), cutting: view() === "block", moving: view() === "block" && tool() === "move", on: !!over() }} aria-label={`${plate().name}, printed over the whole page. Drag to pull the rows, scroll to change the size, click to turn the block.`}
       onPointerDown={down} onPointerMove={move} onPointerLeave={() => setOver(undefined)} onPointerUp={up} onPointerCancel={() => { cutUp(); hold = undefined; setPulling(false); }} onWheel={(e) => { e.preventDefault(); if (view() === "block") return cutWheel(e.deltaY, e.shiftKey || e.altKey); setLook("across", Math.max(0.6, Math.min(30, look.across * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0016))))); }} />
+    <Show when={palm()}>{(h) => <svg class="palm" viewBox="-60 -30 120 60" style={{ left: `${h().x}px`, top: `${h().y}px`, opacity: h().o }} aria-hidden="true"><For each={["way under", "way"]}>{(c) => <path class={c} d="M-38 -9L-48 0L-38 9M38 -9L48 0L38 9" />}</For><path d={h().shut ? "M-17 0C-18 -8 -10 -10 -8 -5C-8 -13 0 -13 1 -7C2 -13 9 -12 9 -6C11 -11 17 -9 17 -3C17 6 16 12 11 19H-6C-10 14 -16 8 -17 0z" : "M-10 2V-16C-10 -21 -3 -21 -3 -16V-20C-3 -25 4 -25 4 -20V-17C4 -22 11 -22 11 -17V-11C11 -15 17 -15 17 -11V4C17 11 15 16 12 22H-5C-10 16 -15 10 -19 4C-21 0 -16 -4 -13 -1z"} /><path class="crease" d={h().shut ? "M-8 -5V1M1 -7V0M9 -6V1" : "M-3 -16V-1M4 -18V-1M11 -13V0"} /></svg>}</Show>
     <Show when={!bad()} fallback={<p class="bad">{bad()}</p>}><Show when={view() !== "block"} fallback={<Block W={win().W} H={win().H} />}><Show when={set().label}>{(b) => <Label box={b()} />}</Show><Show when={away()}><button class="tab" onClick={() => setAway(false)}><For each={look.inks.slice(1)}>{(c) => <i style={{ background: c }} />}</For>show the controls</button></Show></Show></Show>
   </div>;
 }

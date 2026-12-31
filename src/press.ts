@@ -37,7 +37,7 @@ export const type = (inks: string[]) => legible(dark(inks), inks[0], 7);
 export function table(inks: string[]) {
   const all = inks.map((c) => lab(rgb(c))), [paper, ...on] = all, hues = all.filter((c) => Math.hypot(c[1], c[2]) > 0.02).map((c) => Math.atan2(c[2], c[1])).flatMap((h) => [h, h + Math.PI]); if (!hues.length) hues.push(1.4);
   let best = [128, 128, 128], most = -1;
-  for (let L = 0.34; L < 0.9; L += 0.02) for (const C of [0.015, 0.03, 0.05, 0.08]) for (const h of hues) { const q = [L, C * Math.cos(h), C * Math.sin(h)], c = unlab(q); if (c.some((v) => !(v >= 0 && v <= 255))) continue; const k = Math.min(0.32, ...on.map((i) => gap(i, q)), gap(paper, q) * 2.5) - 0.15 * C; if (k > most) { most = k; best = c.map(Math.round); } }
+  for (let L = 0.34; L < 0.9; L += 0.02) for (const C of [0.015, 0.03, 0.05, 0.08, 0.1]) for (const h of hues) { const q = [L, C * Math.cos(h), C * Math.sin(h)], c = unlab(q); if (c.some((v) => !(v >= 0 && v <= 255))) continue; const k = Math.min(0.32, ...on.map((i) => gap(i, q)), gap(paper, q) * 2.5) - 0.15 * C; if (k > most) { most = k; best = c.map(Math.round); } }
   const least = (v: number) => Math.min(apart(best, [v, v, v]), apart(rgb(inks[0]), [v, v, v]));
   return { color: `rgb(${best.join()})`, line: least(255) > least(0) ? "#fff" : "#000", rgb: best };
 }

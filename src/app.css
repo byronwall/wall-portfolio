@@ -57,6 +57,9 @@ h1, h2, p { margin: 0; font-weight: 400; } i { font-style: italic; }
 .label .type:not(.bench) .shelf { inset: -34px -8px -4px; }
 .type > * { transition: opacity .25s; } .type h1, .type .by { transition: transform .5s cubic-bezier(.3, .7, .2, 1); } .quiet > :not(h1, .by) { opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; } .quiet h1, .quiet .by { transform: translateY(var(--sink)); }
 
+/* The hand that shows that the sheet can be pulled */
+.palm { position: absolute; width: 200px; height: 100px; translate: -50% -50%; pointer-events: none; overflow: visible; filter: drop-shadow(0 2px 5px #0005); } .palm path { fill: var(--card); stroke: var(--type); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; } .palm .crease { fill: none; stroke-width: 1.4; } .palm .way { fill: none; stroke: var(--card); stroke-width: 3.5; } .palm .under { stroke: var(--type); stroke-width: 6.5; }
+
 /* The block */
 .sheet.cutting { cursor: crosshair; } .sheet.moving { cursor: default; } .sheet.moving.on { cursor: move; }
 .rim { position: absolute; inset: 0; pointer-events: none; animation: come .25s .4s both; } .rim path { fill: none; } .rim .veil { fill: var(--paper); opacity: .5; } .rim .edge { stroke: var(--ink); stroke-width: 1.5; } .rim .axis { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 2 6; opacity: .6; } .rim .frame { stroke: var(--ink); stroke-width: 1.3; } .rim .near { stroke-dasharray: 4 4; } .rim .grip { pointer-events: all; touch-action: none; } .rim .grip circle:first-child { fill: transparent; } .rim .grip circle:last-child { fill: var(--paper); stroke: var(--ink); stroke-width: 1.6; } .rim .grip:hover circle:last-child, .rim .grip:active circle:last-child { fill: var(--ink); } .rim .size0 { cursor: nwse-resize; } .rim .size1 { cursor: nesw-resize; } .rim .spin { cursor: grab; }
