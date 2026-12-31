@@ -1,0 +1,36 @@
+import { sky, clamp, type Sky } from "./weather";
+// The tray: name, light, turning points [when, branch, web].
+export type Crystal = { name: string; light: string; sky: Sky };
+type P = [number, number, number];
+const c = (name: string, light: string, ...p: P[]): Crystal => ({ name, light, sky: sky(...p) });
+/** Air that holds, then turns: [until, branch, web] in order. */
+const s = (name: string, light: string, ...h: P[]) => { const p: P[] = []; let from = 0; for (const [until, b, w] of h) { p.push([from, b, w], [Math.max(from, until - .045), b, w]); from = until; } return c(name, light, ...p); };
+const D = "Dusk", R = "Rose", A = "Paper", B = "Bentley";
+export const CRYSTALS: Crystal[] = [
+  s("Paddle star", B, [.38, .72, 0], [1, .02, 0]), s("Fern", D, [1, 1, 0]), s("Porthole", R, [.42, .75, .6], [1, .82, 0]), s("Signet", D, [.28, 0, 0], [.62, .76, 0], [1, .02, 0]),
+  s("Broad star", A, [1, .45, 0]), s("Spider star", B, [.36, 1, .6], [1, .97, 0]), s("Lantern", R, [.3, .1, 0], [1, .74, 0]), s("Six oars", D, [.55, .7, 0], [1, .12, 0]),
+  s("Quiet plate", A, [1, .24, 0]), s("Lace collar", D, [.5, .66, .6], [1, .1, 0]), s("Pine", B, [.2, .1, 0], [1, .95, 0]), s("Compass", R, [.18, .8, 0], [.4, .1, 0], [1, .88, 0]),
+  s("Beads", D, [.2, .9, 0], [.36, .1, 0], [.56, .9, 0], [.74, .1, 0], [1, .9, 0]), s("Windmill", A, [.24, .0, 0], [1, .5, 0]), s("Harp", B, [1, .74, .6]), s("Petals", R, [.12, .8, 0], [1, .3, 0]),
+  c("Slow thaw", D, [0, 1, 0], [1, 0, 0]), c("Rising damp", A, [0, 0, 0], [1, 1, 0]), s("Drum", B, [.5, .52, .6], [1, .76, 0]), s("Kite", R, [.6, .84, 0], [1, .3, 0]),
+  s("Crown", D, [.3, .3, .6], [.7, .8, 0], [1, .2, 0]), s("Rosette", R, [.34, .5, .6], [1, .34, 0]), s("Thistle", B, [.44, .06, 0], [1, 1, 0]), s("Anchor", A, [.7, .75, 0], [1, .0, 0]),
+  s("Netted fern", D, [.7, 1, .55], [1, 1, 0]), s("Star plate", B, [.5, 1, .8], [1, .45, 0]), s("Signal", A, [.22, .7, 0], [.44, 0, 0], [.68, .72, 0], [1, 0, 0]), s("Wheel", R, [.7, .72, .62], [1, .8, 0]),
+  s("Frost flower", D, [.16, .0, 0], [.34, .9, 0], [1, .34, 0]), s("Antler", B, [.4, .46, 0], [1, .82, 0]), s("Button", A, [.6, .1, 0], [1, .7, 0]), s("Snow pea", R, [.3, .95, 0], [.5, .2, 0], [1, .74, 0]),
+  c("Long fall", B, [0, .2, 0], [.3, .85, 0], [.6, .45, 0], [1, .95, 0]), s("Shutter", D, [.8, .6, .6], [1, .3, 0]), s("Tern", A, [.26, 1, 0], [1, .62, 0]), s("Mitten", R, [.48, .78, 0], [1, .38, 0]),
+  s("Snare", D, [.3, 1, .7], [.6, .1, 0], [1, .9, 0]), s("Larch", A, [1, .86, 0]), s("Medal", B, [.5, .04, 0], [.74, .78, 0], [1, .06, 0]), s("Veil", R, [.26, .76, 0], [.6, .76, .6], [1, .85, 0]),
+  s("Oak", D, [.3, .5, 0], [.55, .9, 0], [1, .46, 0]), s("Clock", B, [.62, .3, .62], [1, .78, 0]), s("Sprig", A, [.1, .3, 0], [1, .78, 0]), s("Moth", R, [.45, .62, 0], [.7, .62, .6], [1, .2, 0]),
+  c("First snow", D, [0, .1, 0], [.5, .5, 0], [1, .8, 0]), s("Rib cage", B, [.24, .74, 0], [1, .74, .58]), s("Ice garden", R, [.2, .95, .6], [.42, .15, 0], [.7, .92, 0], [1, .15, 0]), s("Last flake", A, [.85, .92, 0], [1, .1, 0]),
+];
+export const chance = (): Sky => {
+  const r = Math.random, h: P[] = [], n = 2 + Math.floor(r() * 3), cuts = Array.from({ length: n - 1 }, () => .14 + r() * .7).sort((a, b) => a - b); let last = -1;
+  for (const until of [...cuts, 1]) { let b = r(); while (Math.abs(b - last) < .25) b = r(); last = b; h.push([until, clamp(b * 1.1 - .05), r() < .28 && until < 1 ? .58 + r() * .12 : 0]); }
+  return s("", D, ...h).sky;
+};
+/** What the weather makes, in words: "plate, fern". */
+export const says = (k: Sky) => {
+  const word = (b: number, w: number) => w > .45 ? "web" : b < .2 ? "plate" : b < .55 ? "broad arms" : b < .86 ? "branches" : "fern", out: string[] = []; let run = 0, was = "";
+  k.branch.forEach((b, i) => { const x = word(b, k.web[i]); run = x === was ? run + 1 : 1; was = x; if (run === 2 && out.at(-1) !== x) out.push(x); });
+  const t = out.slice(0, 4).join(", then "); return t[0].toUpperCase() + t.slice(1);
+};
+const DIG = "0123456789abcdefghijklmnopqrstuvwxyz";
+export const pack = (k: Sky) => [...k.branch, ...k.web].map((v) => DIG[Math.round(v * 35)]).join("");
+export const unpack = (t: string): Sky | null => { if (!/^[0-9a-z]{48}$/.test(t)) return null; const v = [...t].map((x) => DIG.indexOf(x) / 35); return { branch: v.slice(0, 24), web: v.slice(24) }; };
