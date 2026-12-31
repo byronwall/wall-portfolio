@@ -64,7 +64,7 @@ It lives at https://byroni.us/tools/color-studies. It leaves out every display r
 
 ```bash
 pnpm lineup         # copy the ranking into src/lineup.json; do this after you rank
-pnpm publish:blog   # build dist-blog and copy it into ../wall-portfolio (PORTFOLIO=path for another checkout)
+pnpm publish:blog   # build dist-blog and copy it to public/tools/color-studies in this repository
 ```
 
-Check it on the portfolio's dev server at `/tools/color-studies`, then commit there. The page's title, text and link preview are in `tools/blog.ts` and `tools/card.ts`.
+Check it on the site's dev server at `/tools/color-studies`, then commit both folders in one PR. The page's title, text and link preview are in `tools/blog.ts` and `tools/card.ts`.
