@@ -3,7 +3,7 @@ import { program, type Sim } from "./sim";
 
 const FIELDS = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-uniform sampler2D S, G; uniform bool haunt; uniform vec2 px; uniform float view, until; uniform vec2 pan; uniform float turn; out vec4 o;
+uniform sampler2D S, G; uniform vec2 px; uniform float view, until, held, melt; uniform vec2 pan; uniform float turn; out vec4 o;
 const float H = 0.8660254;
 void main(){
   vec2 P = ((gl_FragCoord.xy - .5 * px) / min(px.x, px.y) * 2. - pan) * view;
@@ -17,15 +17,19 @@ void main(){
     if (s.y < 0) s = ivec2(s.x - s.y, -s.y);
     if (2 * s.y > s.x) s.y = s.x - s.y;
     vec4 t = texelFetch(S, clamp(s, ivec2(0), lim), 0);
-    w += g; if (t.a > 0. && t.a <= until) { m += g; mass += g * min(t.b, 2.2); when += v * t.a; all += v; }
-    else if (haunt && texelFetch(G, clamp(s, ivec2(0), lim), 0).a > 0.) old += g;
+    w += g; bool on = t.a > 0. && t.a <= until;
+    if (!on && melt > 0.) { // ice of the crystal before the last change: some of it stays, the rest melts back
+      vec4 u = texelFetch(G, clamp(s, ivec2(0), lim), 0);
+      if (u.a > 0. && u.a <= min(held, until)) { t = u; on = true; } else if (u.a > held && u.a <= melt) { t = u; on = true; old += g; }
+    }
+    if (on) { m += g; mass += g * min(t.b, 2.2); when += v * t.a; all += v; }
   }
-  o = vec4(m / w, mass / w, when / max(all, 1e-4), (old + (haunt ? m : 0.)) / w);
+  o = vec4(m / w, mass / w, when / max(all, 1e-4), old / max(m, 1e-4));
 }`;
 
 const LIT = `#version 300 es
 precision highp float; precision highp sampler2D;
-uniform sampler2D F; uniform vec2 px, sun; uniform float view, ring, band, clear, depth;
+uniform sampler2D F; uniform vec2 px, sun; uniform float view, ring, clear, depth;
 uniform float size, q[24]; uniform vec3 sky0, sky1, ice0, ice1, ice2, edge; out vec4 o;
 float site;
 float wide(vec2 p, float l){ // a soft read of a small copy, without squares
@@ -64,13 +68,9 @@ void main(){
   through = mix(through, edge, rim * .62);
   float halo = wide(p, l + 2.);
   back = mix(back, back * .82, clamp(halo * .8, 0., 1.) * (1. - ice));
-  back = mix(back, mix(ice1, ice2, .3), .3 * smoothstep(.45, .55, t.a));
-  vec3 col = mix(back, through, ice);
-  if (ring > 0.) { // the crystal as it was at one moment
-    float w = max(fwidth(t.b), .001), now = abs(t.b - ring);
-    float line = (1. - smoothstep(w * .6, w * 1.8, now)) * ice, zone = exp(-now * now / (band * band)) * ice;
-    col = mix(col, vec3(1., .72, .2), max(line, zone * .38));
-  }
+  float w = max(fwidth(t.b), .001), lost = max(t.a, ring > 0. ? smoothstep(-w, w, t.b - ring) : 0.);
+  vec3 col = mix(back, through, ice * (1. - .74 * lost));
+  if (ring > 0.) col = mix(col, vec3(1., .72, .2), (1. - smoothstep(w * .8, w * 2., abs(t.b - ring))) * ice); // the crystal as it was at one moment
   col += (fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))) - .5) / 255.;
   o = vec4(col, ALPHA);
 }`;
@@ -84,7 +84,7 @@ export const LIGHTS: Light[] = [
 ];
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
 
-export type Look = { light: Light; q: number[]; view: number; until?: number; ring?: number; band?: number; turn?: number; pan?: [number, number]; alpha?: boolean; ghost?: boolean; sun?: [number, number] };
+export type Look = { light: Light; q: number[]; view: number; until?: number; ring?: number; turn?: number; pan?: [number, number]; alpha?: boolean; melt?: number; sun?: [number, number] };
 
 export class Painter {
   /** The smooth fields of the last picture: how much ice, and when it froze. */
@@ -105,13 +105,13 @@ export class Painter {
     }
     gl.viewport(0, 0, w, h); gl.activeTexture(gl.TEXTURE0);
     let u = this.a.u; gl.useProgram(this.a.p); gl.bindFramebuffer(gl.FRAMEBUFFER, this.f); gl.bindTexture(gl.TEXTURE_2D, sim.texture);
-    gl.uniform2f(u.px, w, h); gl.uniform1i(u.S, 0); gl.uniform1i(u.G, 1); gl.uniform1i(u.haunt, k.ghost ? 1 : 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, sim.ghost.t); gl.activeTexture(gl.TEXTURE0);
+    gl.uniform2f(u.px, w, h); gl.uniform1i(u.S, 0); gl.uniform1i(u.G, 1); gl.uniform1f(u.held, Math.min(sim.held, 1e9)); gl.uniform1f(u.melt, Math.max(k.melt ?? 0, sim.held && 1e-3)); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, sim.ghost.t); gl.activeTexture(gl.TEXTURE0);
     gl.uniform1f(u.view, k.view); gl.uniform1f(u.until, k.until ?? 1e9); gl.uniform2f(u.pan, ...(k.pan ?? [0, 0] as [number, number])); gl.uniform1f(u.turn, k.turn ?? Math.PI / 6);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.generateMipmap(gl.TEXTURE_2D);
     const q = k.alpha ? this.cut : this.b; u = q.u; gl.useProgram(q.p); gl.bindFramebuffer(gl.FRAMEBUFFER, to);
     const L = k.light; gl.uniform2f(u.px, w, h); gl.uniform1f(u.view, k.view); gl.uniform2f(u.sun, ...(k.sun ?? [-.6, .8] as [number, number]));
-    gl.uniform1f(u.ring, k.ring ?? 0); gl.uniform1f(u.band, k.band ?? 6); gl.uniform1f(u.clear, L.clear); gl.uniform1f(u.depth, L.depth); gl.uniform1f(u.size, sim.size); gl.uniform1fv(u["q[0]"], k.q);
+    gl.uniform1f(u.ring, k.ring ?? 0); gl.uniform1f(u.clear, L.clear); gl.uniform1f(u.depth, L.depth); gl.uniform1f(u.size, sim.size); gl.uniform1fv(u["q[0]"], k.q);
     gl.uniform3f(u.sky0, ...rgb(L.sky[0])); gl.uniform3f(u.sky1, ...rgb(L.sky[1])); gl.uniform3f(u.edge, ...rgb(L.edge));
     gl.uniform3f(u.ice0, ...rgb(L.ice[0])); gl.uniform3f(u.ice1, ...rgb(L.ice[1])); gl.uniform3f(u.ice2, ...rgb(L.ice[2]));
     gl.drawArrays(gl.TRIANGLES, 0, 3);

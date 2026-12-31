@@ -9,6 +9,8 @@ await Promise.all([0, 1, 2].map(async () => {
   await p.goto("http://localhost:5207/lab.html"); await p.waitForFunction(() => document.title === "ready"); n = await p.evaluate(() => window.count);
   while (next < n) { const i = next++; got[i] = await p.evaluate((i) => window.crystal(i, 200, 440), i); writeFileSync(`src/tray/${String(i).padStart(2, "0")}.webp`, Buffer.from(got[i].url.split(",")[1], "base64")); }
 }));
+const f = await b.newPage(); await f.routeWebSocket(/./, () => {}); await f.goto("http://localhost:5207/lab.html"); await f.waitForFunction(() => document.title === "ready"); mkdirSync("src/airs", { recursive: true });
+for (const [i, u] of (await f.evaluate(() => window.faces(168))).entries()) writeFileSync(`src/airs/${i}.webp`, Buffer.from(u.split(",")[1], "base64")); // one small picture for each kind of ice
 const p = await b.newPage({ viewport: { width: 8 * 264, height: 400 } });
 await p.setContent(`<body style="margin:0;background:#222;color:#ddd;font:13px system-ui;display:grid;grid-template-columns:repeat(8,260px);gap:4px">` + got.map((g, i) => `<div><img src="${g.url}" width="260" style="display:block">${i} ${g.name} · ${g.says} · ${g.ms}ms</div>`).join(""));
 await p.screenshot({ path: "tmp/tray.jpg", type: "jpeg", quality: 85, fullPage: true }); await b.close();

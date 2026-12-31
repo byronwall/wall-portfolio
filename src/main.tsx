@@ -1,13 +1,14 @@
 import { For, Show, createEffect, createMemo, createSignal, onMount, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import "./style.css";
-import { CRYSTALS, chance, pack, says, unpack } from "./crystals";
+import { AIRS, CRYSTALS, brush, chance, pack, says, unpack } from "./crystals";
 import { LIGHTS, Painter, type Look } from "./render";
 import { cutFile, film, give } from "./save";
 import { Sim, fold } from "./sim";
 import { N, clamp, snap, weather, type Sky } from "./weather";
 
 const SIZE = 200, shots = Object.entries(import.meta.glob("./tray/*.webp", { eager: true, query: "?url", import: "default" }) as Record<string, string>).sort(([a], [b]) => a < b ? -1 : 1).map(([, u]) => u);
+const faces = Object.values(import.meta.glob("./airs/*.webp", { eager: true, query: "?url", import: "default" }) as Record<string, string>);
 type State = { sky: Sky; light: number };
 const read = (): State => { const [k, l] = location.hash.slice(1).split("."), sky = unpack(k ?? ""); return sky ? { sky, light: clamp(+l || 0, 0, LIGHTS.length - 1) | 0 } : { sky: CRYSTALS[3].sky, light: 0 }; };
 const lightOf = (name: string) => LIGHTS.findIndex((l) => l.name === name);
@@ -23,33 +24,37 @@ const Btn = (p: { of: string; tip: string; on: () => void; off?: boolean; lit?: 
 
 function App() {
   const start = read(), [state, setState] = createSignal<State>(start), [past, setPast] = createSignal<State[]>([]), [next, setNext] = createSignal<State[]>([]);
-  const [ring, setRing] = createSignal(0), [open, setOpen] = createSignal<"" | "tray" | "save">(""), [copied, setCopied] = createSignal(false), [filming, setFilming] = createSignal(false), [held, setHeld] = createSignal(false);
-  const [taught, setTaught] = createSignal(!!localStorage.getItem("snow-taught")), [fault, setFault] = createSignal("");
+  const [ring, setRing] = createSignal(0), [open, setOpen] = createSignal<"" | "tray" | "save">(""), [copied, setCopied] = createSignal(false), [filming, setFilming] = createSignal(false);
+  const [ice, setIce] = createSignal(clamp(+(localStorage.getItem("snow-ice") ?? 3) | 0, 0, AIRS.length - 1)), [aim, setAim] = createSignal<[number, number] | null>(null), [draft, setDraft] = createSignal<Sky | null>(null), [fault, setFault] = createSignal("");
   const sky = () => state().sky, tray = createMemo(() => { const k = pack(sky()); return CRYSTALS.findIndex((c) => pack(c.sky) === k); });
-  let canvas!: HTMLCanvasElement, slide!: HTMLElement, gl: WebGL2RenderingContext, sim: Sim, painter: Painter, asked = 0, done = false, until = 1e9, sun: [number, number] = [-.6, .8], playing = 0, from = 0, late = -1;
-  const [size, setWindow] = createSignal(0);
+  let canvas!: HTMLCanvasElement, slide!: HTMLElement, gl: WebGL2RenderingContext, sim: Sim, painter: Painter, asked = 0, done = false, until = 1e9, sun: [number, number] = [-.6, .8], playing = 0, melt = 0, tall = 0, turned = -1e9, quiet: [number, number] | null = null, showing = 0;
 
   // ——— picture ———
   const place = () => { // the crystal sits in the space over the slide
     const w = innerWidth, h = innerHeight, room = h - slide.offsetHeight - 26, m = Math.min(w, h), fit = Math.min(w, room) * .47;
     return { view: SIZE * m / 2 / fit, x: w / 2, y: room / 2 + 8, px: fit / SIZE, pan: [0, (h / 2 - (room / 2 + 8)) / (m / 2)] as [number, number] };
   };
-  const look = (): Look => { const p = place(); return { light: LIGHTS[state().light], q: sky().branch, view: p.view, pan: p.pan, until, ghost: !done && from > 8, ring: ring(), band: SIZE / N * 1.3, sun }; };
+  const look = (): Look => { const p = place(); return { light: LIGHTS[state().light], q: sky().branch, view: p.view, pan: p.pan, until, melt, ring: ring(), sun }; };
   const paint = () => {
-    const d = Math.min(devicePixelRatio, 2) * (done && !held() ? 1 : .6), w = Math.round(innerWidth * d), h = Math.round(innerHeight * d);
+    const d = Math.min(devicePixelRatio, 2), w = Math.round(innerWidth * d), h = Math.round(innerHeight * d);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     painter.draw(sim, w, h, look());
   };
-  const frame = () => { asked = 0; if (!done && late >= 0 && sim.radius > from + 24) { sim.rewind(late, weather(sky(), SIZE)(2).rho); from = Math.min(from, late); late = -1; }
-    if (!done) { done = sim.grow(weather(sky(), SIZE), held() ? 14 : 11); if (done && late >= 0) { done = false; sim.rewind(late, weather(sky(), SIZE)(2).rho); late = -1; } canvas.dataset.grown = done ? "1" : ""; } if (!filming()) paint(); if (!done) ask(); };
-  const ask = () => { asked ||= requestAnimationFrame(frame); };
-  // While a hand still moves, a regrowth first gets far enough to be seen. Then the newest weather takes over.
-  const regrow = (at: number) => {
-    if (!done && held() && sim.radius < from + 24) late = late < 0 ? at : Math.min(late, at);
-    else { sim.rewind(at, weather(sky(), SIZE)(2).rho); from = done ? at : Math.min(from, at); late = -1; }
-    done = false; canvas.dataset.grown = ""; stop(); ask();
+  // A change shows in two beats: the lost ice melts back to the ring, then the new ice grows out from it.
+  const MELT = 320, GROW = 1000;
+  const frame = () => {
+    asked = 0; if (!done && sim.grow(weather(sky(), SIZE), 11)) { done = true; sim.file(pack(sky())); }
+    if (filming()) return; let rest = true;
+    if (!playing) { const t = performance.now() - turned, f = clamp(t / MELT), g = clamp((t - MELT * .8) / GROW); melt = f < 1 ? low + (tall - low) * (1 - f * f) : 0; until = g < 1 ? low + (SIZE + 4 - low) * g : 1e9; rest = done && g >= 1; }
+    canvas.dataset.grown = rest && done ? "1" : ""; paint(); if (!rest || !done) ask(); else if (!shown) { shown = true; if (!ring()) show(); }
   };
-  const settle = () => { if (late >= 0) { sim.rewind(late, weather(sky(), SIZE)(2).rho); late = -1; done = false; canvas.dataset.grown = ""; } };
+  let low = 0, shown = false;
+  const ask = () => { asked ||= requestAnimationFrame(frame); };
+  const regrow = (at: number) => {
+    stop(); const rho = weather(sky(), SIZE)(2).rho, was = Math.min(sim.held > sim.radius ? SIZE : sim.radius, until);
+    if (sim.recall(pack(sky()), at, rho)) turned = -1e9; else if (sim.turn(at, rho)) { turned = performance.now(); low = at; tall = was; }
+    done = false; canvas.dataset.grown = ""; ask();
+  };
   const stop = () => { if (playing) cancelAnimationFrame(playing); playing = 0; until = 1e9; };
   const replay = (ms = 4200, each?: () => void) => new Promise<void>((ok) => {
     stop(); const t0 = performance.now();
@@ -64,47 +69,59 @@ function App() {
   const change = (s: Partial<State>) => { keep(); put({ ...state(), ...s }); };
   const undo = () => { const s = past().at(-1); if (!s) return; setNext((n) => [...n, state()]); setPast((p) => p.slice(0, -1)); put(s); };
   const redo = () => { const s = next().at(-1); if (!s) return; setPast((p) => [...p, state()]); setNext((n) => n.slice(0, -1)); put(s); };
-  createEffect(() => { const s = state(); if (!held()) history.replaceState(null, "", `#${pack(s.sky)}.${s.light}`); });
+  createEffect(() => { const s = state(); history.replaceState(null, "", `#${pack(s.sky)}.${s.light}`); });
   /** Lift one moment of a curve, and the moments beside it with it. */
   const lift = (base: number[], t: number, by: number, wide: number) => base.map((v, i) => { const d = (i / (N - 1) - t) / wide; return snap(v + by * Math.exp(-d * d)); });
 
-  // ——— the crystal is its own timeline ———
-  const moment = (e: PointerEvent) => {
-    const p = place(), X = (e.clientX - p.x) / p.px, Y = (p.y - e.clientY) / p.px, r = Math.hypot(X, Y); if (r > SIZE * 1.12) return 0;
-    const a = Math.PI / 6, [u, v] = fold(X * Math.cos(a) + Y * Math.sin(a), -X * Math.sin(a) + Y * Math.cos(a)), hit = new Float32Array(4);
-    if (u < sim.W && done) { gl.bindFramebuffer(gl.FRAMEBUFFER, sim.leaf[sim.at].f); gl.readPixels(Math.round(u), Math.min(Math.round(v), Math.round(u) >> 1), 1, 1, gl.RGBA, gl.FLOAT, hit); }
-    return hit[3] > 0 ? Math.max(4, hit[3]) : clamp(u, 4, SIZE);
+  // ——— the crystal is its own timeline: pick an ice, then click where it starts ———
+  const ringAt = (k: number) => k / (N - 1) * SIZE;
+  /** The moment under a point, as a step of the curves. 0 is off the crystal. */
+  const moment = (x: number, y: number) => {
+    const p = place(), X = (x - p.x) / p.px, Y = (p.y - y) / p.px; if (Math.hypot(X, Y) > SIZE * 1.04) return 0;
+    const a = Math.PI / 6, [u, v] = fold(X * Math.cos(a) + Y * Math.sin(a), -X * Math.sin(a) + Y * Math.cos(a)), i = Math.round(u);
+    return clamp(Math.round((sim.froze(i, Math.min(Math.round(v), i >> 1)) || u) / SIZE * (N - 1)), 1, N - 3);
   };
-  const hover = (e: PointerEvent) => { if (held() || filming()) return; sun = [clamp((e.clientX / innerWidth - .5) * 1.6, -.8, .8), .8 - e.clientY / innerHeight * .9]; setRing(playing || e.pointerType === "touch" ? 0 : moment(e)); ask(); };
+  const point = (x: number, y: number) => { hush(); const k = moment(x, y); setRing(k && ringAt(k)); setAim(k ? [x, y] : null); ask(); return k; };
+  const rest = () => { setRing(0); setAim(null); ask(); };
+  const hush = () => { cancelAnimationFrame(showing); showing = 0; };
+  const hover = (e: PointerEvent) => {
+    if (filming() || playing || e.pointerType === "touch") return;
+    if (quiet) { if (Math.hypot(e.clientX - quiet[0], e.clientY - quiet[1]) < (canvas.dataset.grown ? 10 : 40)) return; quiet = null; } // let a change be seen before the next one is offered
+    if (!point(e.clientX, e.clientY)) sun = [clamp((e.clientX / innerWidth - .5) * 1.6, -.8, .8), .8 - e.clientY / innerHeight * .9];
+  };
   const grab = (e: PointerEvent) => {
-    if (e.button || filming()) return; setOpen(""); const m = moment(e); if (!m) return; canvas.setPointerCapture(e.pointerId);
-    const p = place(), base = sky(), r0 = Math.hypot(e.clientX - p.x, e.clientY - p.y); let moved = false; setRing(m);
-    canvas.onpointermove = (f) => {
-      const by = (Math.hypot(f.clientX - p.x, f.clientY - p.y) - r0) / 150; if (!moved && Math.abs(by) < .02) return;
-      if (!moved) { moved = true; keep(); setHeld(true); setTaught(true); localStorage.setItem("snow-taught", "1"); }
-      put({ ...state(), sky: { ...base, branch: lift(base.branch, m / SIZE, by, .085) } });
-    };
-    canvas.onpointerup = canvas.onpointercancel = () => { canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = null; setHeld(false); settle(); if (e.pointerType === "touch") setRing(0); ask(); };
+    if (e.button || filming()) return; setOpen(""); stop(); let k = point(e.clientX, e.clientY); if (!k) return; quiet = null; canvas.setPointerCapture(e.pointerId);
+    canvas.onpointermove = (f) => { k = point(f.clientX, f.clientY); };
+    canvas.onpointerup = (f) => { let_(); quiet = [f.clientX, f.clientY]; if (k) change({ sky: brush(sky(), AIRS[ice()], k) }); };
+    const let_ = canvas.onpointercancel = () => { canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = null; rest(); };
   };
+  /** Slides the ring in from the tips once, to show where an ice can start. */
+  const show = () => {
+    hush(); if (filming() || matchMedia("(prefers-reduced-motion: reduce)").matches) return; const t0 = performance.now();
+    const go = (t: number) => { const f = clamp((t - t0) / 900), k = 20 - 11 * (1 - (1 - f) ** 3), p = place(), r = ringAt(k) * p.px; if (t - t0 > 1500 || playing) return rest(); setRing(ringAt(k)); setAim([p.x + r * Math.cos(Math.PI / 6), p.y - r * Math.sin(Math.PI / 6)]); ask(); showing = requestAnimationFrame(go); };
+    showing = requestAnimationFrame(go);
+  };
+  const pick = (i: number) => { setIce(i); localStorage.setItem("snow-ice", String(i)); show(); };
 
   // ——— the same weather as two curves ———
   const W = 640;
   const Lane = (q: { of: "branch" | "web"; h: number; tip: string }) => {
-    const y = (v: number) => q.h - 3 - v * (q.h - 6), line = createMemo(() => sky()[q.of].map((v, i) => `${(i / (N - 1) * W).toFixed(1)} ${y(v).toFixed(1)}`).join("L"));
+    const y = (v: number) => q.h - 3 - v * (q.h - 6), line = createMemo(() => (draft() ?? sky())[q.of].map((v, i) => `${(i / (N - 1) * W).toFixed(1)} ${y(v).toFixed(1)}`).join("L"));
     let el!: SVGSVGElement;
     const when = (e: PointerEvent) => { const b = el.getBoundingClientRect(); return clamp((e.clientX - b.left) / b.width); };
-    const down = (e: PointerEvent) => {
-      if (e.button || filming()) return; el.setPointerCapture(e.pointerId); keep(); setHeld(true); let last = -1;
-      const move = (f: PointerEvent) => { // draw the curve itself
-        const b = el.getBoundingClientRect(), v = clamp((b.bottom - 3 - f.clientY) / (b.height - 6)), t = when(f), i = Math.round(t * (N - 1)), c = [...sky()[q.of]], from = last < 0 ? i : last, was = last < 0 ? v : c[from];
+    const down = (e: PointerEvent) => { // draw the curve. The crystal shows what will go, and changes on release
+      if (e.button || filming()) return; hush(); setAim(null); el.setPointerCapture(e.pointerId); let last = -1;
+      const move = (f: PointerEvent) => {
+        const b = el.getBoundingClientRect(), v = clamp((b.bottom - 3 - f.clientY) / (b.height - 6)), i = Math.round(when(f) * (N - 1)), d = draft() ?? sky(), c = [...d[q.of]], from = last < 0 ? i : last, was = last < 0 ? v : c[from];
         for (let k = Math.min(from, i); k <= Math.max(from, i); k++) c[k] = snap(from === i ? v : was + (v - was) * (k - from) / (i - from));
-        last = i; setRing(Math.max(4, t * SIZE)); put({ ...state(), sky: { ...sky(), [q.of]: c } });
+        last = i; const to = { ...d, [q.of]: c }; setDraft(to); setRing(Math.max(4, differs(sky(), to))); ask();
       };
-      move(e); el.onpointermove = move; el.onpointerup = el.onpointercancel = () => { el.onpointermove = (f) => over(f); el.onpointerup = el.onpointercancel = null; setHeld(false); settle(); ask(); };
+      const end = (on: boolean) => { const d = draft(); el.onpointermove = el.onpointerup = el.onpointercancel = null; setDraft(null); rest(); if (on && d && differs(sky(), d) >= 0) change({ sky: d }); };
+      move(e); el.onpointermove = move; el.onpointerup = () => end(true); el.onpointercancel = () => end(false);
     };
-    const over = (e: PointerEvent) => { if (!held()) { setRing(Math.max(4, when(e) * SIZE)); ask(); } };
+    const over = (e: PointerEvent) => { if (!draft()) { hush(); setAim(null); setRing(Math.max(4, when(e) * SIZE)); ask(); } };
     return <svg ref={el} class={`lane ${q.of}`} viewBox={`0 0 ${W} ${q.h}`} preserveAspectRatio="none" style={{ height: `${q.h}px` }} tabindex="0" role="application" aria-label={`${q.tip}. Left and right pick a moment, up and down change it.`} onPointerDown={down}
-      onKeyDown={(e) => { const x = { ArrowLeft: -1, ArrowRight: 1 }[e.key], v = { ArrowUp: .06, ArrowDown: -.06 }[e.key]; if ((!x && !v) || filming()) return; e.preventDefault(); const i = clamp(Math.round((ring() || SIZE / 2) / SIZE * (N - 1)) + (x ?? 0), 0, N - 1); setRing(Math.max(4, i / (N - 1) * SIZE)); if (v) change({ sky: { ...sky(), [q.of]: lift(sky()[q.of], i / (N - 1), v, .06) } }); else ask(); }} onPointerMove={over} onPointerLeave={() => { if (!held()) { setRing(0); ask(); } }}>
+      onKeyDown={(e) => { const x = { ArrowLeft: -1, ArrowRight: 1 }[e.key], v = { ArrowUp: .06, ArrowDown: -.06 }[e.key]; if ((!x && !v) || filming()) return; e.preventDefault(); const i = clamp(Math.round((ring() || SIZE / 2) / SIZE * (N - 1)) + (x ?? 0), 0, N - 1); setRing(Math.max(4, i / (N - 1) * SIZE)); if (v) change({ sky: { ...sky(), [q.of]: lift(sky()[q.of], i / (N - 1), v, .06) } }); else ask(); }} onPointerMove={over} onPointerLeave={() => { if (!draft()) rest(); }}>
       <path class="fill" d={`M0 ${q.h}L${line()}L${W} ${q.h}Z`} /><path class="line" d={`M${line()}`} />
       <Show when={ring()}><path class="now" d={`M${(ring() / SIZE * W).toFixed(1)} 0V${q.h}`} /></Show>
     </svg>;
@@ -127,7 +144,7 @@ function App() {
     try { gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: "high-performance" })!; if (!gl) throw new Error("This browser has no WebGL 2, so it cannot grow a crystal."); sim = new Sim(gl, SIZE); painter = new Painter(gl); }
     catch (e) { setFault((e as Error).message); return; }
     if (import.meta.env.DEV) (window as any).ice = () => { const a = sim.read(); let h = 0; for (let i = 0; i < a.length; i++) h = (Math.imul(h, 31) + Math.round(a[i] * 1e6)) | 0; return `${sim.steps}:${h}`; };
-    sim.seed(weather(sky(), SIZE)(2).rho); ask(); setWindow(1); addEventListener("resize", () => { setWindow((v) => v + 1); ask(); });
+    sim.seed(weather(sky(), SIZE)(2).rho); turned = performance.now() - MELT; ask(); addEventListener("resize", ask);
     addEventListener("hashchange", () => { const s = read(); if (pack(s.sky) !== pack(sky()) || s.light !== state().light) { keep(); put(s); } });
     addEventListener("keydown", (e) => {
       if (filming()) return; const z = e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey);
@@ -137,11 +154,12 @@ function App() {
   });
 
   return <main style={{ "--back": LIGHTS[state().light].sky[1] }} classList={{ filming: filming() }}>
-    <canvas ref={canvas} class="ice" classList={{ on: ring() > 0, held: held() }} aria-label={`A snow crystal: ${says(sky())}`} onPointerMove={hover} onPointerDown={grab} onPointerLeave={() => { if (!held()) { setRing(0); ask(); } }} />
+    <canvas ref={canvas} class="ice" classList={{ on: !!aim() }} aria-label={`A snow crystal: ${says(sky())}`} onPointerMove={hover} onPointerDown={grab} onPointerLeave={() => { if (!showing) rest(); }} />
     <Show when={fault()}><p class="fault">{fault()}</p></Show>
-    <Show when={size() && !taught() && !open()}><div class="hint" style={(() => { size(); const p = place(), a = p.px * SIZE; return { left: `${p.x}px`, top: `${p.y}px`, "--x0": `${a * .3}px`, "--y0": `${a * -.173}px`, "--x1": `${a * .62}px`, "--y1": `${a * -.358}px` }; })()} aria-hidden="true"><i /></div></Show>
+    <Show when={aim()}>{(a) => <div class="aim" classList={{ left: a()[0] > innerWidth - 150 }} style={{ transform: `translate(${a()[0]}px, ${a()[1]}px)` }} aria-hidden="true"><span><img src={faces[ice()]} alt="" />{AIRS[ice()].name}</span></div>}</Show>
     <section class="slide" ref={slide} aria-label="Weather">
       <div class="label"><b>{tray() < 0 ? "Snow study" : CRYSTALS[tray()].name}</b><span>{says(sky())}</span></div>
+      <div class="airs" role="radiogroup" aria-label="Ice to start at a ring"><For each={AIRS}>{(a, i) => <button role="radio" aria-checked={ice() === i()} classList={{ lit: ice() === i() }} onClick={() => pick(i())}><img src={faces[i()]} alt="" width="56" height="56" />{a.name}</button>}</For></div>
       <div class="glass">
         <div class="ends"><svg viewBox="0 0 24 24"><path d={ICON.dice} /></svg><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /></svg></div>
         <Lane of="branch" h={62} tip="How much it branches, from the center to the tips" />
@@ -152,7 +170,7 @@ function App() {
       <div class="tools">
         <Btn class="main" of="dice" tip="New snowflake (space)" on={() => change({ sky: chance() })}>New</Btn>
         <Btn of="tray" tip="Tray of 48" lit={open() === "tray"} on={() => setOpen(open() === "tray" ? "" : "tray")} />
-        <Btn of="play" tip="Watch it grow" on={() => { setRing(0); if (done) void replay(); }} />
+        <Btn of="play" tip="Watch it grow" on={() => { hush(); rest(); if (done) void replay(); }} />
         <Btn of="undo" tip="Undo" off={!past().length} on={undo} /><Btn of="redo" tip="Redo" off={!next().length} on={redo} />
         <div class="saver"><Btn of="save" tip="Save" lit={open() === "save"} on={() => setOpen(open() === "save" ? "" : "save")} />
           <Show when={open() === "save"}><div class="menu">

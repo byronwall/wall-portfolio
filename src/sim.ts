@@ -60,8 +60,10 @@ export class Sim {
   leaf: Leaf[]; at = 0; steps = 0; radius = 2; rho = 0;
   /** The crystal at even radii, so that a change regrows only what came after it. */
   moments: Moment[] = [];
-  /** The last finished crystal, to show under one that regrows. */
-  ghost: Leaf;
+  /** The crystal before its last change. Its ice up to `held` is also the new crystal's, so it stays on show until the growth is there again. */
+  ghost: Leaf; held = 0;
+  /** Finished crystals by name, so that an undo is there at once. */
+  private album = new Map<string, Leaf>();
   private spare: Leaf[] = []; private step; private row: Float32Array;
   constructor(gl: WebGL2RenderingContext, size: number) {
     if (!gl.getExtension("EXT_color_buffer_float")) throw new Error("This browser cannot draw to float textures.");
@@ -88,6 +90,28 @@ export class Sim {
     const { gl, W, H } = this;
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.f);
     gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  }
+  /** The weather changed after `at`. Returns false when nothing that has grown is lost. */
+  turn(at: number, rho: number) {
+    if (this.radius >= this.held) { if (at >= this.radius) return false; this.copy(this.leaf[this.at], this.ghost); this.held = at; }
+    else { if (at >= this.held) return false; this.held = at; }
+    if (this.radius > at) this.rewind(at, rho);
+    return true;
+  }
+  /** Show a crystal that was finished before, and grow it again out of sight. */
+  recall(name: string, at: number, rho: number) {
+    const l = this.album.get(name); if (!l) return false;
+    this.copy(l, this.ghost); this.held = Infinity; this.rewind(at, rho); return true;
+  }
+  file(name: string) {
+    this.held = 0; let l = this.album.get(name); this.album.delete(name);
+    if (!l) { const old = this.album.size >= 24 ? this.album.keys().next().value! : ""; l = old ? this.album.get(old)! : this.make(); this.album.delete(old); }
+    this.copy(this.leaf[this.at], l); this.album.set(name, l);
+  }
+  /** When the ice at a texel froze, or 0. */
+  froze(x: number, y: number) {
+    const { gl } = this, hit = new Float32Array(4), get = (l: Leaf) => { gl.bindFramebuffer(gl.FRAMEBUFFER, l.f); gl.readPixels(x, y, 1, 1, gl.RGBA, gl.FLOAT, hit); return hit[3]; };
+    return get(this.leaf[this.at]) || (this.held && get(this.ghost) <= this.held ? hit[3] : 0);
   }
   /** Go back to the last kept moment before the tip was at `radius`. */
   rewind(radius: number, rho: number) {
@@ -121,7 +145,6 @@ export class Sim {
         this.moments.push({ ...l, radius: r, steps: this.steps, rho: this.rho });
       }
     }
-    this.copy(this.leaf[this.at], this.ghost);
     return true;
   }
   read() {

@@ -1,9 +1,9 @@
 import * as fit from "./fit";
-import { chance } from "./crystals";
+import { AIRS, brush, chance } from "./crystals";
 import { snap } from "./weather";
 import { CRYSTALS, says } from "./crystals";
 import { LIGHTS, Painter } from "./render";
-import { sky, weather } from "./weather";
+import { sky, weather, type Sky } from "./weather";
 import { Sim, fold, type Air } from "./sim";
 const c = document.createElement("canvas"), gl = c.getContext("webgl2")!;
 const sims = new Map<number, Sim>();
@@ -28,12 +28,14 @@ let painter: Painter;
   c.width = c.height = S; painter.draw(sim, S, S, { light: LIGHTS.find((l) => l.name === light)!, view: sim.radius * 1.14, q: k.branch });
   return { url: c.toDataURL("image/png"), steps: sim.steps, radius: sim.radius, ms: Math.round(ms) };
 };
-(window as any).crystal = (i: number, size: number, S: number) => {
-  const k = CRYSTALS[i], sim = sims.get(size) ?? new Sim(gl, size); sims.set(size, sim); painter ??= new Painter(gl);
-  const w = weather(k.sky, size), t0 = performance.now(); sim.seed(w(2).rho); sim.grow(w, Infinity, size, 60000); const ms = Math.round(performance.now() - t0);
-  c.width = c.height = S; painter.draw(sim, S, S, { light: LIGHTS.find((l) => l.name === k.light)!, view: sim.radius * 1.14, q: k.sky.branch });
-  return { url: c.toDataURL("image/webp", .86), name: k.name, says: says(k.sky), steps: sim.steps, radius: sim.radius, ms };
+(window as any).crystal = (i: number, size: number, S: number) => ({ name: CRYSTALS[i].name, ...grown(CRYSTALS[i].sky, CRYSTALS[i].light, S, size) });
+const grown = (k: Sky, light: string, S: number, size = 200) => {
+  const sim = sims.get(size) ?? new Sim(gl, size); sims.set(size, sim); painter ??= new Painter(gl);
+  const w = weather(k, size), t0 = performance.now(); sim.seed(w(2).rho); sim.grow(w, Infinity, size, 60000); const ms = Math.round(performance.now() - t0);
+  c.width = c.height = S; painter.draw(sim, S, S, { light: LIGHTS.find((l) => l.name === light)!, view: sim.radius * 1.14, q: k.branch });
+  return { url: c.toDataURL("image/webp", .86), says: says(k), steps: sim.steps, radius: sim.radius, ms };
 };
+(window as any).faces = (S: number) => AIRS.map((a) => grown(sky([0, a.b, a.w], [1, a.b, a.w]), "Dusk", S).url);
 (window as any).count = CRYSTALS.length;
-Object.assign(window, { fit, chance, snap, gl });
+Object.assign(window, { AIRS, brush, grown, CRYSTALS, fit, chance, snap, gl });
 document.title = "ready";

@@ -1,4 +1,4 @@
-import { sky, clamp, type Sky } from "./weather";
+import { N, sky, clamp, snap, type Sky } from "./weather";
 // The tray: name, light, turning points [when, branch, web].
 export type Crystal = { name: string; light: string; sky: Sky };
 type P = [number, number, number];
@@ -24,6 +24,17 @@ export const chance = (): Sky => {
   const r = Math.random, h: P[] = [], n = 2 + Math.floor(r() * 3), cuts = Array.from({ length: n - 1 }, () => .14 + r() * .7).sort((a, b) => a - b); let last = -1;
   for (const until of [...cuts, 1]) { let b = r(); while (Math.abs(b - last) < .25) b = r(); last = b; h.push([until, clamp(b * 1.1 - .05), r() < .28 && until < 1 ? .58 + r() * .12 : 0]); }
   return s("", D, ...h).sky;
+};
+/** The kinds of ice that a person can start at a ring: how much it branches, how much web, and how far each click may stray. */
+export const AIRS = [
+  { name: "Plate", b: .04, w: 0, stray: .3 }, { name: "Broad", b: .42, w: 0, stray: .3 }, { name: "Branches", b: .76, w: 0, stray: -.4 },
+  { name: "Fern", b: .98, w: 0, stray: -.45 }, { name: "Web", b: .66, w: .6, stray: .2 },
+] as const;
+export type Ice = (typeof AIRS)[number];
+/** The same past up to moment `k`, then this ice. Short turns in the air make each click a new crystal. */
+export const brush = (base: Sky, ice: Ice, k: number): Sky => {
+  const r = Math.random, turns = Array.from({ length: 1 + Math.floor(r() * 2) }, () => ({ at: k + 2 + r() * (N - k - 3), wide: .7 + r() * 1.1, by: ice.stray * (.5 + r() * .5) }));
+  return { branch: base.branch.map((v, i) => i <= k ? v : snap(turns.reduce<number>((s, t) => s + t.by * Math.exp(-(((i - t.at) / t.wide) ** 2)), ice.b))), web: base.web.map((v, i) => i <= k ? v : snap(ice.w)) };
 };
 /** What the weather makes, in words: "plate, fern". */
 export const says = (k: Sky) => {
