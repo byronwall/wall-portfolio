@@ -3,12 +3,13 @@ import { program, type Sim } from "./sim";
 
 const FIELDS = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-uniform sampler2D S, G; uniform vec2 px; uniform float view, until, held, melt; uniform vec2 pan; uniform float turn; out vec4 o;
+uniform sampler2D S, G; uniform vec2 px; uniform float view, until, held, melt, reach; uniform vec2 pan; uniform float turn; out vec4 o;
 const float H = 0.8660254;
 void main(){
   vec2 P = ((gl_FragCoord.xy - .5 * px) / min(px.x, px.y) * 2. - pan) * view;
   P = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * P;
-  float a = abs(atan(P.y, P.x)), r = length(P); a = mod(a, 1.04719755); a = min(a, 1.04719755 - a);
+  float r = length(P); if (r > reach) { o = vec4(0.); return; } // open sky
+  float a = abs(atan(P.y, P.x)); a = mod(a, 1.04719755); a = min(a, 1.04719755 - a);
   P = r * vec2(cos(a), sin(a));
   vec2 q = vec2(P.x + P.y / H * .5, P.y / H); ivec2 b = ivec2(floor(q)), lim = textureSize(S, 0) - 1;
   float w = 0., m = 0., mass = 0., when = 0., all = 0., old = 0.;
@@ -68,6 +69,10 @@ void main(){
   site = min(px.x, px.y) * .5 / view;
   vec4 t = textureLod(F, p / px, 0.);
   float soft = max(fwidth(t.r), .02), ice = smoothstep(.5 - soft, .5 + soft, t.r), l = log2(site * 2.2), e = max(1., site * .55);
+  if (t.r < .002 && !CUT) { // open sky, with the soft shadow of the ice
+    float far = dot(c, normalize(vec2(.35, 1.))); vec3 sky = mix(sky0, sky1, smoothstep(-1.2, 1.2, far)) * (1. - .064 * dot(c, c)); sky *= 1. - .18 * clamp(wide(p, l + 2.) * .8, 0., 1.);
+    o = vec4(sky + (fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))) - .5) / 255., 1.); return;
+  }
   vec2 g = vec2(height(p + vec2(e, 0.), l) - height(p - vec2(e, 0.), l), height(p + vec2(0., e), l) - height(p - vec2(0., e), l));
   // A facet leans the way it grew.
   float k = max(2., site * 1.6); vec2 way = vec2(textureLod(F, (p + vec2(k, 0.)) / px, 0.).b - textureLod(F, (p - vec2(k, 0.)) / px, 0.).b, textureLod(F, (p + vec2(0., k)) / px, 0.).b - textureLod(F, (p - vec2(0., k)) / px, 0.).b);
@@ -113,7 +118,7 @@ export class Painter {
   fields() { const gl = this.gl, a = new Float32Array(this.w * this.h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, this.f); gl.readPixels(0, 0, this.w, this.h, gl.RGBA, gl.FLOAT, a); return a; }
   private gl; private a; private b; private cut; private tex: WebGLTexture | null = null; private f: WebGLFramebuffer; private w = 0; private h = 0;
   constructor(gl: WebGL2RenderingContext) {
-    this.gl = gl; this.a = program(gl, FIELDS); this.b = program(gl, LIT.replace("ALPHA", "1.")); this.cut = program(gl, LIT.replace("vec4(col, ALPHA)", "vec4(through * ice, ice)")); this.f = gl.createFramebuffer()!;
+    this.gl = gl; this.a = program(gl, FIELDS); this.b = program(gl, LIT.replace("ALPHA", "1.").replace("CUT", "false")); this.cut = program(gl, LIT.replace("vec4(col, ALPHA)", "vec4(through * ice, ice)").replace("CUT", "true")); this.f = gl.createFramebuffer()!;
     gl.getExtension("OES_texture_float_linear");
   }
   draw(sim: Sim, w: number, h: number, k: Look, to: WebGLFramebuffer | null = null) {
@@ -128,7 +133,7 @@ export class Painter {
     gl.viewport(0, 0, w, h); gl.activeTexture(gl.TEXTURE0);
     let u = this.a.u; gl.useProgram(this.a.p); gl.bindFramebuffer(gl.FRAMEBUFFER, this.f); gl.bindTexture(gl.TEXTURE_2D, sim.texture);
     gl.uniform2f(u.px, w, h); gl.uniform1i(u.S, 0); gl.uniform1i(u.G, 1); gl.uniform1f(u.held, Math.min(sim.held, 1e9)); gl.uniform1f(u.melt, Math.max(k.melt ?? 0, sim.held && 1e-3)); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, sim.ghost.t); gl.activeTexture(gl.TEXTURE0);
-    gl.uniform1f(u.view, k.view); gl.uniform1f(u.until, k.until ?? 1e9); gl.uniform2f(u.pan, ...(k.pan ?? [0, 0] as [number, number])); gl.uniform1f(u.turn, k.turn ?? Math.PI / 6);
+    gl.uniform1f(u.view, k.view); gl.uniform1f(u.until, k.until ?? 1e9); gl.uniform1f(u.reach, Math.min(k.until ?? 1e9, Math.max(sim.radius, Math.min(sim.held, sim.size), k.melt ?? 0)) + 4); gl.uniform2f(u.pan, ...(k.pan ?? [0, 0] as [number, number])); gl.uniform1f(u.turn, k.turn ?? Math.PI / 6);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.generateMipmap(gl.TEXTURE_2D);
     const q = k.alpha ? this.cut : this.b; u = q.u; gl.useProgram(q.p); gl.bindFramebuffer(gl.FRAMEBUFFER, to);

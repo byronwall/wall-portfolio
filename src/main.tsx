@@ -38,8 +38,10 @@ function App() {
     return { view: SIZE * m / 2 / fit, x: w / 2, y: room / 2 + 8, px: fit / SIZE, pan: [0, (h / 2 - (room / 2 + 8)) / (m / 2)] as [number, number] };
   };
   const look = (): Look => { const p = place(); return { light: LIGHTS[state().light], q: sky().branch, view: p.view, pan: p.pan, until, melt, ring: ring(), sun }; };
+  /** While something moves, a very large window is drawn with fewer pixels, so that growth and pointer keep pace. */
+  const MOST = 5.4e6; let still = true, calm = 0;
   const paint = () => {
-    const d = Math.min(devicePixelRatio, 2), w = Math.round(innerWidth * d), h = Math.round(innerHeight * d);
+    const most = still ? 1 : Math.sqrt(MOST / (innerWidth * innerHeight)) / Math.min(devicePixelRatio, 2), d = Math.min(devicePixelRatio, 2) * Math.min(1, most), w = Math.round(innerWidth * d), h = Math.round(innerHeight * d);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     painter.draw(sim, w, h, look());
   };
@@ -49,7 +51,7 @@ function App() {
     asked = 0; if (!done && sim.grow(weather(sky(), SIZE), 11)) { done = true; sim.file(pack(sky())); }
     if (filming()) return; let rest = true;
     if (!playing) { const t = performance.now() - turned, f = clamp(t / MELT), g = clamp((t - MELT * .8) / GROW); melt = f < 1 ? low + (tall - low) * (1 - f * f) : 0; until = g < 1 ? low + (SIZE + 4 - low) * g : 1e9; rest = done && g >= 1; }
-    canvas.dataset.grown = rest && done ? "1" : ""; paint(); if (!rest || !done) ask();
+    canvas.dataset.grown = rest && done ? "1" : ""; still = false; paint(); clearTimeout(calm); if (!rest || !done) ask(); else calm = window.setTimeout(() => { if (asked || filming() || playing) return; still = true; paint(); }, 160);
   };
   let low = 0;
   const ask = () => { asked ||= requestAnimationFrame(frame); };
