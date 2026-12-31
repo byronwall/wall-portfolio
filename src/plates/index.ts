@@ -3,8 +3,8 @@ import { CURWEN } from "./curwen.ts";
 import { RIFFS } from "./riffs.ts";
 import { VIENNA } from "./vienna.ts";
 export const CHAPTERS: { name: string; says: string; plates: Plate[] }[] = [
-  { name: "Curwen Press", says: "Traced from the pattern papers of 1928", plates: CURWEN },
-  { name: "Die Fläche", says: "Traced from the Vienna portfolio of 1903", plates: VIENNA },
+  { name: "Curwen Press", says: "Traced from pattern papers of the 1920s", plates: CURWEN },
+  { name: "Die Fläche", says: "From the Vienna portfolio of 1903: eight traced, and seven fitted to it shape by shape", plates: VIENNA },
   { name: "New blocks", says: "Some take an idea from a later paper, and some start from nothing", plates: RIFFS },
 ];
 export const PLATES = CHAPTERS.flatMap((c) => c.plates);

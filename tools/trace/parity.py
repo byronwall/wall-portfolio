@@ -1,5 +1,5 @@
 import cv2,numpy as np,json,sys; sys.path.insert(0,"tools/trace"); from cfg import C
-ids=sys.argv[2:] or list(C); r=[]; lab=lambda q:cv2.cvtColor(cv2.GaussianBlur(q,(0,0),5).astype(np.float32)/255,cv2.COLOR_BGR2LAB)
+ids=sys.argv[2:] or list(C); r=[]; where={}; lab=lambda q:cv2.cvtColor(cv2.GaussianBlur(q,(0,0),5).astype(np.float32)/255,cv2.COLOR_BGR2LAB)
 for i in ids:
     p,t=(cv2.imread(f"tmp/trace/{i}-{k}.png") for k in("photo","tool")); T=lab(t); mid=p[60:-60,60:-60]; best=(-2,)
     for z in np.linspace(.93,1.07,15):
@@ -7,6 +7,7 @@ for i in ids:
         _,v,_,xy=cv2.minMaxLoc(m)
         if v>best[0]: best=(v,z,xy,u)
     v,z,(x,y),u=best; w=u[y:y+640,x:x+640]; d=np.linalg.norm(lab(w)-lab(p),axis=2); print(f"{i:10} match {v:.3f} scale {z:.2f} median dE {np.median(d):.1f} worst tenth {np.quantile(d,.9):.1f}")
+    where[i]=[float(z),int(x),int(y)]
     J=json.load(open(f"tmp/trace/{i}.json")); q=p[y0:y0+0] if False else p
     if v>.7 and i not in("tulips","squares"):
         w8=cv2.GaussianBlur(w,(0,0),1); real={}
@@ -20,3 +21,4 @@ for i in ids:
     c=np.hstack([p,np.full((640,6,3),90,np.uint8),w]); cv2.putText(c,i,(10,34),0,1.1,(0,0,0),6); cv2.putText(c,i,(10,34),0,1.1,(255,255,255),2); r.append(cv2.copyMakeBorder(cv2.resize(c,None,fx=.7,fy=.7,interpolation=cv2.INTER_AREA),5,5,5,5,cv2.BORDER_CONSTANT,value=(90,90,90)))
 while len(r)%3: r.append(np.full_like(r[0],90))
 cv2.imwrite(sys.argv[1],np.vstack([np.hstack(r[k:k+3]) for k in range(0,len(r),3)]),[1,90])
+json.dump(where,open("tmp/trace/where.json","w"))   # where each photo lies on the print, for photos.py

@@ -56,9 +56,9 @@ export function Sheet() {
     const size = () => { setWin({ W: innerWidth, H: innerHeight }); wake(); };
     const key = (e: KeyboardEvent) => {
       if (undoKey(e)) return; if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest?.("[role=slider],input")) return; const k = e.key;
-      const v = ({ b: "book", i: "inks", c: "block", l: "layers", k: "keep" } as Record<string, View>)[k]; if (v) return void setView(view() === v ? "sheet" : v);
-      if (k === "Escape" && view() !== "sheet") return void setView("sheet"); if (view() !== "sheet" && view() !== "block") return;
-      if (k === "ArrowRight") go(1); else if (k === "ArrowLeft") go(-1); else if (k === " ") { if ((e.target as HTMLElement).closest?.("button,a")) return; e.preventDefault(); reink(); } else if (k === "h") setAway(!away());
+      const v = ({ b: "book", i: "inks", c: "block", l: "layers", o: "original", k: "keep" } as Record<string, View>)[k]; if (v === "original" && !source().traced) return; if (v) return void setView(view() === v ? "sheet" : v);
+      if (k === "Escape" && view() !== "sheet") return void setView("sheet"); if (!["sheet", "block", "original"].includes(view())) return;
+      if (k === "ArrowRight") go(1); else if (k === "ArrowLeft") go(-1); else if (view() === "original") return; else if (k === " ") { if ((e.target as HTMLElement).closest?.("button,a")) return; e.preventDefault(); reink(); } else if (k === "h") setAway(!away());
     };
     onHand(() => { if (spin) setLook("turn", spin.to % 360); if (settle) setLook("pull", pullOf(plate(), look, settle.by, settle.to)); spin = settle = undefined; });
     addEventListener("resize", size); addEventListener("keydown", key); onCleanup(() => { removeEventListener("resize", size); removeEventListener("keydown", key); cancelAnimationFrame(frame); });

@@ -8,8 +8,8 @@ import type { Mark } from "./shapes.ts";
 
 export type Setting = "cover" | "border";
 /** The sheet, or one of the things you can open from its label. */
-export type View = "sheet" | "book" | "inks" | "block" | "layers" | "keep";
-const VIEWS: View[] = ["sheet", "book", "inks", "block", "layers", "keep"];
+export type View = "sheet" | "book" | "inks" | "block" | "layers" | "keep" | "original";
+const VIEWS: View[] = ["sheet", "book", "inks", "block", "layers", "keep", "original"];
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => (q.has(k) && Number.isFinite(+q.get(k)!) ? +q.get(k)! : d);
 export function kept<T>(k: string, d: T): T { try { return (JSON.parse(localStorage.getItem(`pattern-studies.${k}`) ?? "null") as T | null) ?? d; } catch { return d; } }
 export const keep = (k: string, v: unknown) => localStorage.setItem(`pattern-studies.${k}`, JSON.stringify(v));
@@ -36,7 +36,7 @@ export const [setting, setSetting] = createSignal<Setting>(q.get("on") === "bord
 export const [away, setAway] = createSignal(q.has("bare"));
 export type Side = "layout" | "print";
 export const [side, setSide] = createSignal<Side>(kept<Side>("side", "layout"));
-export const [view, setView] = createSignal<View>(VIEWS.find((v) => v === q.get("v")) ?? "sheet");
+export const [view, setView] = createSignal<View>(VIEWS.find((v) => v === q.get("v") && (v !== "original" || first.traced)) ?? "sheet");
 /** Goes up each time the sheet should go through the press again, one ink after another. */
 export const [run, setRun] = createSignal(0);
 
@@ -62,7 +62,7 @@ const still = () => { const w = worn(); if (w?.id === source().id) setWorn({ ...
 /** The inks that a plate goes on the press with. A block of your own has the inks that you cut it for. */
 export function inksFor(p: Plate): string[] { const c = cutOf(p), w = worn(); return !w ? c.inks : w.id === p.id && w.inks.length === c.inks.length ? w.inks : p.id.startsWith("own-") ? c.inks : dress(c.inks, w.set); }
 /** Puts a plate on the press. How the page is set stays, and so do the inks you chose, and how the ink prints if you changed it; the rest is the plate's own. */
-export function open(p: Plate, to: View = "sheet") { batch(() => { const was = fresh(source()), f = { ...fresh(cutOf(p)), inks: [...inksFor(p)] }, { reg, wear, cut } = look, mine = reg !== was.reg || wear !== was.wear || cut !== was.cut; setLive([]); setUpTo(undefined); setSource(p); setLook(mine ? { ...f, reg, wear, cut } : f); setView(to); if (to !== "block") setRun((n) => n + 1); }); }
+export function open(p: Plate, to: View = "sheet") { batch(() => { const was = fresh(source()), f = { ...fresh(cutOf(p)), inks: [...inksFor(p)] }, { reg, wear, cut } = look, mine = reg !== was.reg || wear !== was.wear || cut !== was.cut; setLive([]); setUpTo(undefined); setSource(p); setLook(mine ? { ...f, reg, wear, cut } : f); setView(to); if (to === "sheet") setRun((n) => n + 1); }); }
 /** A bare block in the inks on the press now, with a few more if there are not many. If you left one bare, you get that one. */
 export function blank() {
   const left = own().find((p) => !cutOf(p).marks.length); if (left) return open(left, "block");
@@ -70,7 +70,8 @@ export function blank() {
   const n = own().reduce((a, p) => Math.max(a, +p.id.slice(4)), 0) + 1, p: Plate = { id: `own-${n}`, name: n > 1 ? `My block ${n}` : "My block", by: "Cut by you", w: 200, h: 200, inks, marks: [], across: 5 }; setOwn([...own(), p]); keep("own", own()); open(p, "block");
 }
 export const number = createRoot(() => createMemo(() => all().findIndex((p) => p.id === source().id) + 1));
-export const go = (d: number) => open(all()[(number() - 1 + d + all().length) % all().length], view() === "block" ? "block" : "sheet");
+/** The plate before or after. The editor stays open, and so do the originals, which only the traced plates have. */
+export const go = (d: number) => { const v = view(), l = all(); let i = number() - 1; do i = (i + d + l.length) % l.length; while (v === "original" && !l[i].traced); open(l[i], v === "block" || v === "original" ? v : "sheet"); };
 type Dress = { name: string; inks: string[]; set?: string[] };
 export function wear(s: Dress) { batch(() => { setLook("inks", [...s.inks]); hold(s.set); setView("sheet"); setRun((n) => n + 1); }); }
 /** Every set this plate can be printed in: its own, the mixed sets, then the inks of the other plates. */

@@ -14,4 +14,5 @@ export type Plate = {
   across: number; // blocks in the width of a page
   lay?: Lay;
   traced?: boolean; // cut from a photo of the real paper, so its edges already hold the hand's wobble
+  fitted?: boolean; // its shapes were fitted to the photo one by one, because the photo is small
 };

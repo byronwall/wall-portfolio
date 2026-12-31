@@ -18,6 +18,7 @@ const one = (): Plugin => ({
   },
 });
 export default defineConfig({
+  base: process.env.ONE ? "/tools/pattern-studies/" : "/", // the photos lie beside the page
   plugins: [solid(), ...(process.env.ONE ? [one()] : [])], server: { watch: { ignored: ["**/tmp/**"] } },
   build: process.env.ONE ? { outDir: "dist-one", assetsInlineLimit: 1e8, cssCodeSplit: false, modulePreload: false } : {},
 });
