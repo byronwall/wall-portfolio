@@ -163,7 +163,7 @@ export class Search {
     const t0 = performance.now(), left = () => ms - (performance.now() - t0); let better = false;
     if (!this.d.marks.length || !this.pool.length) return false;
     while (this.live.size < this.plots && this.bed.room && left() > 0) { const k = this.child(); this.live.set(this.bed.plant(weather(k, this.size))!, k); }
-    this.bed.grow(Math.max(0, left()));
+    this.bed.grow(true);
     for (const [s, k] of this.live) {
       if (!s.done) continue; const g = grown(k, trace(this.gl, this.bed, s)); this.bed.free(s); this.live.delete(s); this.grown++;
       if (!library().some((o) => o.key === g.key)) library().push(g);

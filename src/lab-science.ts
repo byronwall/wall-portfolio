@@ -8,17 +8,13 @@ export type Job = { label: string; air: Air | ((q: number) => Air) };
 type Row = { name: string; jobs: Job[] };
 /** Grows the jobs together. A crystal that needs more than `most` steps is stopped, and counts as not finished. */
 const grow = async (jobs: Job[], most: number) => {
-  const steps = jobs.map(() => 0), seeds = jobs.map((j, i) => bed.plant((r) => { steps[i] += 24; return typeof j.air === "function" ? j.air(r / SIZE) : j.air; })!);
-  while (seeds.some((s, i) => !s.done && steps[i] < most)) {
-    bed.grow(60); seeds.forEach((s, i) => { if (!s.done && steps[i] >= most) { bed.show(s); bed.pull(s); } }); await new Promise((r) => setTimeout(r));
-    if (seeds.every((s, i) => s.done || steps[i] >= most)) break;
-  }
-  return seeds.map((s, i) => {
+  bed.ends = [SIZE, Math.ceil(most / 24)]; const seeds = jobs.map((j) => bed.plant((r) => typeof j.air === "function" ? j.air(r / SIZE) : j.air)!); bed.grow(); await new Promise((r) => setTimeout(r));
+  return seeds.map((s) => {
     const a = new Float32Array(bed.W * bed.H * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, s.leaf.f); gl.readPixels(0, 0, bed.W, bed.H, gl.RGBA, gl.FLOAT, a);
     // Ice as a share of the hexagon that the six tips span, and how far the ice reaches beyond that hexagon.
     let ice = 0, all = 0, far = 0;
     for (let y = 0; y < bed.H; y++) for (let x = 2 * y; x < bed.W; x++) { const on = a[(y * bed.W + x) * 4 + 3] > 0, k = y === 0 || 2 * y === x ? 1 : 2; if (x <= s.radius) { all += k; if (on) ice += k; } if (on) far = Math.max(far, x); }
-    const out = { a, radius: s.radius, steps: steps[i], done: s.done, fill: +(ice / all).toFixed(2), over: far - s.radius }; bed.free(s); return out;
+    const out = { a, radius: s.radius, steps: s.steps, done: s.radius >= SIZE, fill: +(ice / all).toFixed(2), over: far - s.radius }; bed.free(s); return out;
   });
 };
 const paint = (g: CanvasRenderingContext2D, a: Float32Array, radius: number, X: number, Y: number) => {

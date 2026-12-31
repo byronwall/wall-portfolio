@@ -4,7 +4,7 @@ import "./style.css";
 import { AIRS, CRYSTALS, brush, chance, endings, kin, pack, says, unpack } from "./crystals";
 import PAIRS from "./bentley/pairs.json";
 import { Field, SIZE, VIEW, plate, rows, storm, type Box, type Cam, type Spot, same, which } from "./field";
-import { LIGHTS, Painter, type Look } from "./render";
+import { LIGHTS, Painter, type Look, type Post } from "./render";
 import { cutFile, film, give } from "./save";
 import { DIALS, differs as parted, labOf, skyOf, turned as other, type Kind } from "./lab";
 import * as Link from "./link";
@@ -125,13 +125,13 @@ function App() {
     let e = 0; const quick = calmly();
     if (fly) { const f = quick ? 1 : clamp((now - fly.t0) / FLY), g = ease(f), { a, b } = fly; cam = { z: Math.exp(Math.log(a.z) + (Math.log(b.z) - Math.log(a.z)) * g), x: 0, y: 0 }; const h = Math.abs(a.z - b.z) < 1e-6 ? g : (1 / cam.z - 1 / a.z) / (1 / b.z - 1 / a.z); cam.x = a.x + (b.x - a.x) * h; cam.y = a.y + (b.y - a.y) * h; e = fly.into ? g : 1 - g; if (f >= 1) { const q = fly; fly = null; if (q.into) { setFocus(true); q.then?.(); return ask(); } q.then?.(); } }
     else if (place() === "snow" && !quick && !drag && !over()) { const want = now - busy > 1600 ? 1 : 0; wind += (want - wind) * (want ? .02 : .2); cam.y += wind * .0003 * Math.min(40, now - last) ; }
-    last = now; field.grow(fly ? 4 : 8);
+    last = now; field.grow();
     if (hunt) { if (place() !== "draw") rest(); else { hunt.step(6); if (now - hunted > 8000) { const b = best(hunt.best); rest(); setHits(b); b.forEach((m) => field.want(m.sky, { ms: 1800 })); } } }
     const d = fitCanvas(), w = canvas.width, h = canvas.height, q = room(), all = spots(box()).filter((s) => !fly || s.key !== spot.key), mine = fly ? [spot] : [], first = !cells++;
     const list = [...all, ...mine].map((s) => ({ s, g: field.want(s.sky, { wait: place() === "snow" ? first && !start.detail ? 200 + Math.hypot(onto(s).x - q.x, onto(s).y - q.y) * 3.2 : Math.random() * 900 : 0 }), p: onto(s) })).filter(({ s, p }) => fly && s.key === spot.key || (p.x + p.r > q.x - q.w / 2 && p.x - p.r < q.x + q.w / 2 && p.y + p.r > 0 && p.y - p.r < q.y + q.h / 2));
     if (!seen() && list.length) { const q = room(); setSeen(list.reduce((a, b) => Math.hypot(a.p.x - q.x, a.p.y - q.y) < Math.hypot(b.p.x - q.x, b.p.y - q.y) ? a : b).s.sky); }
     const near = (s: Spot) => fly && s.key === spot.key, m = Math.max(innerWidth, innerHeight) / 2;
-    field.draw(list.map(({ s, g, p }) => ({ g, px: (near(s) ? q.fit : p.r) * 2 * VIEW * d, spot: near(s) ? [(q.x - innerWidth / 2) / m, (innerHeight / 2 - q.y) / m, q.fit * VIEW / m] as [number, number, number] : undefined })), light(), 9);
+    field.draw(list.map(({ s, g, p }) => ({ g, px: (near(s) ? q.fit : p.r) * 2 * VIEW * d, spot: near(s) ? [(q.x - innerWidth / 2) / m, (innerHeight / 2 - q.y) / m, q.fit * VIEW / m] as [number, number, number] : undefined })), light(), 2.6e6);
     painter.field(w, h, LIGHTS[light()], list.filter(({ g }) => g.card && g.seed).map(({ s, g, p }) => ({ c: g.card!, x: p.x * d, y: h - p.y * d, half: p.r * VIEW * d, rot: s.rot * (near(s) ? 1 - e : 1), fade: near(s) ? 1 : 1 - e })));
     setNames(fly || cam.z < 42 ? [] : list.filter(({ s }) => s.name).map(({ s, p }) => ({ name: s.name!, x: p.x, y: p.y + p.r * 1.04 })));
     canvas.dataset.field = `${list.filter(({ g }) => !field.moving(g)).length}/${list.length}`; canvas.dataset.grown = ""; ask();
@@ -280,13 +280,14 @@ function App() {
     const at = ringAt(k), m = sim.before(at); field.halt(); const all = AIRS.map((a) => ({ name: a.name, sky: brush(sky(), a, k) }));
     all.forEach((o) => { const g = field.want(o.sky, { from: m, low: at, ms: 1500 }); if (!g.seed?.done) g.born = performance.now(); }); setOffer({ k, x, y, all }); stir();
   };
-  const boxes: HTMLCanvasElement[] = []; let pixels: Uint8ClampedArray<ArrayBuffer> | null = null, beat = 0;
-  const preview = () => {
-    const all = offer()?.all.map((q) => q.sky) ?? like(); field.grow(7); if (beat++ % 2) return; const n = 256; pixels ??= new Uint8ClampedArray(n * n * 4);
+  const boxes: HTMLCanvasElement[] = [], posts: (Post & { is: string; done: boolean })[] = []; let pixels: Uint8ClampedArray<ArrayBuffer> | null = null, beat = 0;
+  const preview = () => { // each small picture is drawn, then asked for, and put in its box when the GPU has it
+    const all = offer()?.all.map((q) => q.sky) ?? like(); field.grow(); if (beat++ % 2) return; const n = 256; pixels ??= new Uint8ClampedArray(n * n * 4);
     all.forEach((s, i) => {
-      const c = boxes[i], g = field.want(s); if (!c || !g.seed) { g.seen = performance.now(); return; } const key = `${pack(s)}.${light()}`; if (!field.moving(g) && c.dataset.is === key) { g.seen = performance.now(); return; }
-      const on = field.moving(g); field.draw([{ g, px: 230 }], light(), 1, true); if (!g.card || g.card.n !== n) return; gl.bindFramebuffer(gl.FRAMEBUFFER, g.card.f); gl.readPixels(0, 0, n, n, gl.RGBA, gl.UNSIGNED_BYTE, pixels!); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      c.getContext("2d")!.putImageData(new ImageData(pixels!, n, n), 0, 0); c.dataset.is = on ? "" : key;
+      const c = boxes[i], g = field.want(s), key = `${pack(s)}.${light()}`, p = posts[i]; g.seen = performance.now(); if (!c || !g.seed) return;
+      if (p?.s) { if (painter.got(p, pixels!) && p.is === key) { c.getContext("2d")!.putImageData(new ImageData(pixels!, n, n), 0, 0); c.dataset.is = p.done ? key : ""; } return; }
+      if (c.dataset.is === key) return;
+      const on = field.moving(g); field.draw([{ g, px: 230 }], light(), 0, true); if (g.card?.n === n) posts[i] = { ...painter.post(g.card, p), is: key, done: !on };
     });
   };
   const take = (s: Sky) => { const g = field.get(s); if (g?.seed?.done) sim.lend(pack(s), g.seed.leaf); change({ sky: s }, true); };

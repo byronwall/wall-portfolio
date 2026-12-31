@@ -9,7 +9,7 @@ const grow = (skies: Sky[], each: (i: number, s: Seedling) => void, most = 90000
   bed ??= new Bed(gl, 200); let next = 0; const live = new Map<Seedling, { i: number; t: number }>();
   while (next < skies.length || live.size) {
     while (next < skies.length && bed.room) { const i = next++; live.set(bed.plant(weather(skies[i], 200))!, { i, t: 0 }); }
-    bed.grow(60);
+    bed.grow(true);
     for (const [s, q] of live) if (s.done) { each(q.i, s); bed.free(s); live.delete(s); } else if ((q.t += 60) > most) { bed.free(s); live.delete(s); }
   }
 };
