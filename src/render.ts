@@ -29,7 +29,7 @@ void main(){
 
 const LIT = `#version 300 es
 precision highp float; precision highp sampler2D;
-uniform sampler2D F; uniform vec2 px, sun; uniform float view, ring, clear, depth;
+uniform sampler2D F; uniform vec2 px, sun; uniform float view, ring, clear, depth; uniform bool glass;
 uniform float size, q[24]; uniform vec3 sky0, sky1, ice0, ice1, ice2, edge; out vec4 o;
 float site;
 float wide(vec2 p, float l){ // a soft read of a small copy, without squares
@@ -42,6 +42,23 @@ float level(float now){ float u = clamp(now / size, 0., 1.) * 23.; int i = min(2
 // Each band of ice remembers the air that it froze in, so a change of weather leaves a step.
 float bands(float now){ float a = bump(now * .16 + 3.), b = bump(now * .42 + 9.); return .24 * smoothstep(.55, .8, a) + .1 * smoothstep(.5, .9, b) - 1.2 * level(now); }
 float height(vec2 p, float l){ vec4 t = textureLod(F, p / px, 0.); float in_ = smoothstep(.3, .8, t.r); return in_ * .3 + 1.5 * t.g - .55 * textureLod(F, p / px, l + 1.).g + in_ * bands(t.b) * .55 + 1.3 * wide(p, l) + 1.1 * wide(p, l + 1.); }
+vec2 way(vec2 p, float k){ vec2 w = vec2(textureLod(F, (p + vec2(k, 0.)) / px, 0.).b - textureLod(F, (p - vec2(k, 0.)) / px, 0.).b, textureLod(F, (p + vec2(0., k)) / px, 0.).b - textureLod(F, (p - vec2(0., k)) / px, 0.).b); return w / max(length(w), .4); }
+float hair(float v, float at, float wide){ return 1. - smoothstep(wide * .5, wide * .5 + 1., abs(v - at) / max(fwidth(v), 1e-4)); }
+// Light from below, on black, as Bentley had it. Flat ice is bright. It is dark only where a face bends the light away.
+vec3 lantern(vec2 p, vec4 t, float l){
+  float k = site * 1.5, w = max(1., site * .7), dark = 0.;
+  vec2 a = way(p + vec2(k, 0.), k), b = way(p - vec2(k, 0.), k), c = way(p + vec2(0., k), k), d = way(p - vec2(0., k), k);
+  float solid = smoothstep(.75, 1., t.r), deep = wide(p, l + 1.);
+  dark = mix(.25, .8, smoothstep(.74, .92, deep)) * solid * smoothstep(.12, .5, 1. - min(dot(a, b), dot(c, d))) * smoothstep(.8, .95, wide(p, l + .5)); // ribs, where two faces meet
+  for (int i = 0; i < 23; i++) dark = max(dark, .9 * smoothstep(.07, .22, abs(q[i + 1] - q[i])) * hair(t.b, (float(i) + .5) / 23. * size, w)); // the air changed here
+  for (int i = 1; i < 9; i++) dark = max(dark, .4 * hash(float(i) * 3.7) * hair(t.b, (float(i) + .6 * hash(float(i))) / 9. * size, w * .7)); // and paused here
+  dark = max(dark, .75 * smoothstep(.6, .8, deep) * hair(deep, .84, w)); // the inner side of a bevel
+  vec2 g = vec2(textureLod(F, (p + vec2(w, 0.)) / px, 1.).g - textureLod(F, (p - vec2(w, 0.)) / px, 1.).g, textureLod(F, (p + vec2(0., w)) / px, 1.).g - textureLod(F, (p - vec2(0., w)) / px, 1.).g);
+  dark = max(dark, .55 * smoothstep(.12, .5, length(g)) * solid);
+  float grain = hash(dot(floor(p / max(1., site * .5)), vec2(.7123, 1.317))), v = .84 + .1 * smoothstep(.7, 1.6, t.g) + .12 * (bump(t.b * .11) - .5) + .06 * (grain - .5);
+  v = mix(v, .07, dark); v = mix(v, 1.04, 1. - smoothstep(.7, .97, t.r));
+  return vec3(.965, .98, 1.) * v;
+}
 void main(){
   vec2 p = gl_FragCoord.xy, c = (p - .5 * px) / max(px.x, px.y) * 2.;
   site = min(px.x, px.y) * .5 / view;
@@ -66,6 +83,7 @@ void main(){
   through += spec * .42 * mix(vec3(1.), ice2, .3) * smoothstep(.05, .35, length(n.xy));
   float rim = 1. - smoothstep(.5, .92, t.r);
   through = mix(through, edge, rim * .62);
+  if (glass) through = lantern(p, t, l);
   float halo = wide(p, l + 2.);
   back = mix(back, back * .82, clamp(halo * .8, 0., 1.) * (1. - ice));
   float w = max(fwidth(t.b), .001), lost = max(t.a, ring > 0. ? smoothstep(-w, w, t.b - ring) : 0.);
@@ -75,12 +93,12 @@ void main(){
   o = vec4(col, ALPHA);
 }`;
 
-export type Light = { name: string; sky: [string, string]; ice: [string, string, string]; edge: string; clear: number; depth: number };
+export type Light = { name: string; sky: [string, string]; ice: [string, string, string]; edge: string; clear: number; depth: number; glass?: boolean };
 export const LIGHTS: Light[] = [
   { name: "Dusk", sky: ["#6d86ad", "#b9c6d8"], ice: ["#2f4f8f", "#a9c4e6", "#fff4ea"], edge: "#20345f", clear: .35, depth: .9 },
   { name: "Rose", sky: ["#7d6fa8", "#e3b7b4"], ice: ["#4b3f94", "#d9b6d6", "#fff1de"], edge: "#33265f", clear: .32, depth: .9 },
   { name: "Paper", sky: ["#e6e3dc", "#f3f1ec"], ice: ["#3f6d9c", "#cfdfea", "#ffffff"], edge: "#23415f", clear: .4, depth: .85 },
-  { name: "Bentley", sky: ["#070707", "#0b0b0b"], ice: ["#55585c", "#a9adb1", "#fbfbf8"], edge: "#0a0a0a", clear: .5, depth: 1.1 },
+  { name: "Bentley", sky: ["#070707", "#0b0b0b"], ice: ["#55585c", "#a9adb1", "#fbfbf8"], edge: "#0a0a0a", clear: .5, depth: 1.1, glass: true },
 ];
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
 
@@ -111,7 +129,7 @@ export class Painter {
     gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.generateMipmap(gl.TEXTURE_2D);
     const q = k.alpha ? this.cut : this.b; u = q.u; gl.useProgram(q.p); gl.bindFramebuffer(gl.FRAMEBUFFER, to);
     const L = k.light; gl.uniform2f(u.px, w, h); gl.uniform1f(u.view, k.view); gl.uniform2f(u.sun, ...(k.sun ?? [-.6, .8] as [number, number]));
-    gl.uniform1f(u.ring, k.ring ?? 0); gl.uniform1f(u.clear, L.clear); gl.uniform1f(u.depth, L.depth); gl.uniform1f(u.size, sim.size); gl.uniform1fv(u["q[0]"], k.q);
+    gl.uniform1f(u.ring, k.ring ?? 0); gl.uniform1f(u.clear, L.clear); gl.uniform1f(u.depth, L.depth); gl.uniform1i(u.glass, L.glass ? 1 : 0); gl.uniform1f(u.size, sim.size); gl.uniform1fv(u["q[0]"], k.q);
     gl.uniform3f(u.sky0, ...rgb(L.sky[0])); gl.uniform3f(u.sky1, ...rgb(L.sky[1])); gl.uniform3f(u.edge, ...rgb(L.edge));
     gl.uniform3f(u.ice0, ...rgb(L.ice[0])); gl.uniform3f(u.ice1, ...rgb(L.ice[1])); gl.uniform3f(u.ice2, ...rgb(L.ice[2]));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
