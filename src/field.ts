@@ -14,6 +14,8 @@ export type Box = { x0: number; y0: number; x1: number; y1: number };
 
 const rand = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const cells = new Map<string, Spot>(); let salt = Math.floor(Math.random() * 1e9);
+/** Which storm this is, out of a billion. A link names it, so that another person gets the same crystals. */
+export const which = () => salt; export const same = (n: number) => { salt = n; cells.clear(); };
 /** The storm has no end: each cell of the plane has its own snowflake, the same each time you come back. */
 export const storm = (b: Box): Spot[] => {
   const out: Spot[] = [], PX = 2.55, PY = 2.25;

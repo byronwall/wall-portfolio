@@ -1,3 +1,4 @@
+import { ART } from "./science";
 // Lab only: grows crystals from the model's own numbers, one number changed at a time, and measures them.
 import { Bed, fold, type Air } from "./sim";
 import { air } from "./weather";
@@ -52,3 +53,15 @@ export const cloud = (C: number, damp: number): Air => {
 };
 Object.assign(window, { sheet, air, cloud, overIce });
 document.title = "ready";
+
+/** The small pictures for the chart of temperature and moisture, as one sheet with no background: a column for each temperature, a row for each moisture. */
+const chart = async () => {
+  const { C, damp, n } = ART, c = document.createElement("canvas"); c.width = C.length * n; c.height = damp.length * n; const g = c.getContext("2d")!, all = damp.flatMap((d) => C.map((t) => ({ label: "", air: cloud(t, d) })));
+  (await grow(all, 60000)).forEach((o, i) => {
+    const im = g.createImageData(n, n), R = o.radius * 1.04, a = Math.PI / 6;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let on = 0; for (let k = 0; k < 9; k++) { const X = ((x + (k % 3 + .5) / 3) / n * 2 - 1) * R, Y = (1 - (y + (Math.floor(k / 3) + .5) / 3) / n * 2) * R, [u, v] = fold(X * Math.cos(a) + Y * Math.sin(a), -X * Math.sin(a) + Y * Math.cos(a)), q = Math.min(bed.W - 1, Math.round(u)); if (o.a[(Math.min(Math.round(v), q >> 1) * bed.W + q) * 4 + 3] > 0) on++; } im.data.set([74, 112, 156, on / 9 * 255], (y * n + x) * 4); }
+    g.putImageData(im, i % C.length * n, Math.floor(i / C.length) * n);
+  });
+  return c.toDataURL("image/webp", .9);
+};
+Object.assign(window, { chart });

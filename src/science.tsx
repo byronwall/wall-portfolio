@@ -1,6 +1,7 @@
 import { For, Show, createEffect, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { Sim, fold, type Air, type Weather } from "./sim";
 import { clamp } from "./weather";
+import chartArt from "./chart.webp";
 // How snow grows, in nine small scenes. Scenes 3 to 7 use the same model as the tool. The others are drawings. Sources: docs/science.md
 const SIZE = 200, S = 600, TAU = Math.PI * 2;
 /** Numbers that make shapes like the ones grown in laboratories at `C` degrees. The model itself has no thermometer. `damp` is 1 in a cloud with drops. */
@@ -40,7 +41,15 @@ type Scene = { title: string; text: string; hint?: string; model?: boolean; slid
 
 const drops = Array.from({ length: 30 }, (_, i) => ({ x: (i * 137.5) % S, y: (i * 211.3) % S, r: 5 + (i * 7) % 6 })); let frozen = -1, frozeAt = 0;
 const path = [-11, -14.5, -14.5, -19, -16, -14], TX = (i: number) => 70 + i * 92, TY = (C: number) => 470 + (-C - 10) / 12 * 100; let held = -1, bent = false;
-const chart = { C: -14.5, damp: 1 }, CX = (C: number) => 40 - C / 25 * 540, CY = (d: number) => 196 - (d - .4) / .8 * 150;
+const chart = { C: -14.5, damp: 1 }, CX = (C: number) => 44 - C / 25 * 516, CY = (d: number) => 196 - (d - .4) / .8 * 150;
+/** Small pictures of what grows at a place of the chart. The crystals are from the model (`chart` in src/lab-science.ts), the others are drawings. */
+export const ART = { C: [-11.4, -14.3, -17.3, -20.4], damp: [1.06, .8, .54], n: 128 }; const art = new Image(); art.src = chartArt;
+const pictures = (g: G) => {
+  g.save(); g.globalAlpha = .38; ART.damp.forEach((d, j) => { ART.C.forEach((C, i) => { if (art.complete && art.naturalWidth) g.drawImage(art, i * ART.n, j * ART.n, ART.n, ART.n, CX(C) - 20, CY(d) - 20, 40, 40); }); });
+  g.globalAlpha = .5; g.strokeStyle = "#6f8db0"; g.fillStyle = "#f6faff"; g.lineWidth = 1.2;
+  ART.damp.forEach((d, j) => { const y = CY(d), r = [16, 13, 10][j]; hex(g, CX(-1.75), y, r, Math.PI / 6); g.fill(); g.stroke(); hex(g, CX(-1.75), y, r * .5, Math.PI / 6); g.stroke(); });
+  g.globalAlpha = .55; ART.damp.forEach((d, j) => { const y = CY(d), L = [38, 30, 22][j]; needle(g, CX(-5.2), y, L, [4, 6, 11][j], -.6); needle(g, CX(-8.2), y, L * .7, [11, 12, 13][j], .5); needle(g, CX(-23.6), y, L * .72, 12, -.5); }); g.restore();
+};
 const arm = (g: G, x: number, y: number, a: number, L: number, w = 5) => { g.save(); g.translate(x, y); g.rotate(a); g.lineWidth = w; g.beginPath(); g.moveTo(0, 0); g.lineTo(L, 0); for (let i = 1; i < 9; i++) { const r = i * 20, b = clamp((L - r) * .55, 0, 62 - i * 3); if (b > 2) for (const s of [-1, 1]) { g.moveTo(r, 0); g.lineTo(r + b * .5, s * b * .866); } } g.stroke(); g.restore(); };
 const needle = (g: G, x: number, y: number, L: number, w: number, a: number) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = ICE; g.strokeStyle = EDGE; g.lineWidth = 1.5; g.beginPath(); g.roundRect(-L / 2, -w / 2, L, w, 2); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-L / 2, -w / 6); g.lineTo(L / 2, -w / 6); g.moveTo(-L / 2, w / 5); g.lineTo(L / 2, w / 5); g.globalAlpha = .5; g.stroke(); g.restore(); };
 
@@ -64,9 +73,10 @@ const SCENES: Scene[] = [
   { title: "Why some sides stay flat", text: "Water molecules attach more easily in a notch than on a flat side. Notches fill in first, which keeps the side flat. Move the slider to change how hard it is to attach to a flat side.", model: true, slide: { name: "How hard it is to attach to a flat side", ends: ["easy", "hard"], from: 1.1, to: 1.65, at: 1.6 }, begin: (d, v) => d.start(() => ({ ...AIR, rho: .5, beta: v })), draw: (g, _, { dish }) => dish.draw(g, 0, 0, S, 2600) },
   { title: "Temperature and moisture", text: "Laboratory crystals are plates near −2 °C, needles near −5 and large stars near −15. Damper air adds branches. The reason is still being studied. From −10 to −22 the tool grows a crystal with settings chosen to look like the laboratory ones. Outside that range you see a drawing.", hint: "Move the point on the chart", begin: (d) => d.start(() => cloud(clamp(chart.C, -22, -10), chart.damp)),
     draw: (g, _, { dish, p, again }) => {
-      if (p.down && p.y < 230) { const C = -clamp((p.x - 40) / 540 * 25, .5, 25), d = clamp(.4 + (196 - p.y) / 150 * .8, .4, 1.2); if (Math.abs(C - chart.C) > .25 || Math.abs(d - chart.damp) > .04) { chart.C = C; chart.damp = d; again(); } }
+      if (p.down && p.y < 230) { const C = -clamp((p.x - 44) / 516 * 25, .5, 25), d = clamp(.4 + (196 - p.y) / 150 * .8, .4, 1.2); if (Math.abs(C - chart.C) > .25 || Math.abs(d - chart.damp) > .04) { chart.C = C; chart.damp = d; again(); } }
       sky(g); const live = chart.C <= -10 && chart.C >= -22; if (live) dish.draw(g, 125, 246, 350, 1500); else { const y = 420; if (chart.C > -3.5) { hex(g, 300, y, 78, Math.PI / 6); g.fillStyle = ICE; g.fill(); g.strokeStyle = EDGE; g.lineWidth = 2; g.stroke(); hex(g, 300, y, 40, Math.PI / 6); g.stroke(); } else if (chart.C > -10) { const thin = chart.C > -7; for (const [i, a] of [-.5, .3, 1.2].entries()) needle(g, 210 + i * 90, y + (i & 1) * 30, thin ? 190 : 100, thin ? 11 : 38, a); } else needle(g, 300, y, 130, 58, -.4); label(g, "Drawing", 300, 580, "#0d1624", 13); }
       g.fillStyle = "#f4f7fa"; g.fillRect(0, 0, S, 240); for (const [a, b, name, c] of [[0, 3.5, "plates", "#dce7f2"], [3.5, 10, "needles, columns", "#efe6da"], [10, 22, "plates and stars", "#c6d9ec"], [22, 25, "", "#efe6da"]] as const) { g.fillStyle = c; g.fillRect(CX(-a), 46, CX(-b) - CX(-a), 150); label(g, name, (CX(-a) + CX(-b)) / 2, 38, "#3a4759", 13); }
+      pictures(g);
       for (const C of [0, -5, -10, -15, -20, -25]) label(g, `${C ? "−" : ""}${-C} °C`, CX(C), 216, "#3a4759", 13); g.save(); g.translate(20, 121); g.rotate(-Math.PI / 2); label(g, "damper →", 0, 0, "#3a4759", 13); g.restore();
       g.fillStyle = "#d07a10"; g.beginPath(); g.arc(CX(chart.C), CY(chart.damp), 9, 0, TAU); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 2.5; g.stroke();
     } },
@@ -87,14 +97,14 @@ const SCENES: Scene[] = [
     } },
 ];
 
-export function Science(q: { close: JSX.Element }) {
+export function Science(q: { close: JSX.Element; at: number; on: (n: number) => void }) {
   let c!: HTMLCanvasElement, dish: Dish, t0 = 0, asked = 0; const p: Point = { x: -1, y: -1, down: false };
   const [n, setN] = createSignal(0), [v, setV] = createSignal(0), [on, setOn] = createSignal(false), [used, setUsed] = createSignal(false), s = () => SCENES[n()];
   const again = () => { t0 = performance.now(); s().begin?.(dish, v()); };
-  const go = (i: number) => { if (i < 0 || i >= SCENES.length) return; setN(i); setV(SCENES[i].slide?.at ?? 0); setOn(false); setUsed(false); again(); };
+  const go = (i: number) => { if (i < 0 || i >= SCENES.length) return; setN(i); q.on(i); setV(SCENES[i].slide?.at ?? 0); setOn(false); setUsed(false); again(); };
   const key = (e: KeyboardEvent) => { if ((e.target as Element).matches?.("input")) return; if (e.key === "ArrowRight") go(n() + 1); else if (e.key === "ArrowLeft") go(n() - 1); };
   onMount(() => {
-    dish = new Dish(); go(0); addEventListener("keydown", key); const g = c.getContext("2d")!;
+    dish = new Dish(); go(clamp(q.at, 0, SCENES.length - 1) | 0); addEventListener("keydown", key); const g = c.getContext("2d")!;
     const frame = () => { const d = Math.min(devicePixelRatio, 2) * c.clientWidth / S, w = Math.round(S * d); if (c.width !== w) c.width = c.height = w; g.setTransform(d, 0, 0, d, 0, 0); s().draw(g, (performance.now() - t0) / 1000, { dish, p, v: v(), on: on(), again }); asked = requestAnimationFrame(frame); }; asked = requestAnimationFrame(frame);
   });
   onCleanup(() => { cancelAnimationFrame(asked); removeEventListener("keydown", key); dish.end(); });
