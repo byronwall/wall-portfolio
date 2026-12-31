@@ -59,3 +59,5 @@ export const unpackLab = (t: string): Sky | null => {
   const kind = t[0] === "c" ? "cloud" : "model"; if (!/^[cm][0-9a-z]+$/.test(t) || t.length !== 1 + 2 * COUNT[kind]) return null;
   const v = (t.slice(1).match(/../g) ?? []).map((q) => parseInt(q, 36) / FINE); if (v.some((q) => q > 1)) return null; return skyOf({ kind, c: DIALS[kind].map((d, i) => v.slice(i * N, d.flat ? i * N + 1 : (i + 1) * N)) });
 };
+/** A cloud is said as its temperature at the center and at the tips. */
+export const sayLab = (l: Lab) => { if (l.kind === "model") return "Grown from its own settings"; const D = DIALS.cloud[0], t = (v: number) => `−${Math.round(-(D.from + (D.to - D.from) * v))} °C`, c = l.c[0], a = t(c[0]), b = t(c.at(-1)!); return a === b ? `Grown at ${a}` : `From ${a} at the center to ${b} at the tips`; };

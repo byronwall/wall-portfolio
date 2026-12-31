@@ -1,4 +1,4 @@
-import { graft, packLab, unpackLab } from "./lab";
+import { graft, packLab, unpackLab, sayLab } from "./lab";
 import { N, sky, clamp, snap, type Sky } from "./weather";
 // The tray: name, light, turning points [when, branch, web].
 export type Crystal = { name: string; light: string; sky: Sky };
@@ -48,7 +48,8 @@ export const parts = (k: Sky) => {
   return out;
 };
 /** What the weather makes, in words: "plate, then fern". */
-export const says = (k: Sky) => { const t = parts(k).slice(0, 4).map((p) => p.word).join(", then ") || "mixed"; return t[0].toUpperCase() + t.slice(1); };
+/** What a crystal is, in a few words. Settings of the model have no names for shapes, so they are said as they are. */
+export const says = (k: Sky) => { if (k.lab) return sayLab(k.lab); const t = parts(k).slice(0, 4).map((p) => p.word).join(", then ") || "mixed"; return t[0].toUpperCase() + t.slice(1); };
 const DIG = "0123456789abcdefghijklmnopqrstuvwxyz";
 export const pack = (k: Sky) => k.lab ? packLab(k.lab) : [...k.branch, ...k.web].map((v) => DIG[Math.round(v * 35)]).join("");
 export const unpack = (t: string): Sky | null => { if (t.length !== 48) return unpackLab(t); if (!/^[0-9a-z]{48}$/.test(t)) return null; const v = [...t].map((x) => DIG.indexOf(x) / 35); return { branch: v.slice(0, 24), web: v.slice(24) }; };

@@ -87,7 +87,7 @@ export const LONGEST = 80000;
 export type Leaf = { t: WebGLTexture; f: WebGLFramebuffer };
 /** A crystal at one moment: its ice, its tip, the tip one batch before, and its steps. */
 export type Moment = Leaf & { radius: number; was: number; steps: number };
-const leafOf = (gl: WebGL2RenderingContext, W: number, H: number): Leaf => {
+export const leafOf = (gl: WebGL2RenderingContext, W: number, H: number): Leaf => {
   const t = gl.createTexture()!, f = gl.createFramebuffer()!;
   gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, W, H);
   for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);

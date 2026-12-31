@@ -4,9 +4,10 @@
 import { pack, unpack } from "./crystals";
 import raw from "./library.json";
 import { fold, type Bed, type Seedling } from "./sim";
+import { shape, type Stroke } from "./sketch";
 import { N, snap, weather, type Sky } from "./weather";
 
-export type Stroke = [number, number][];
+export type { Stroke } from "./sketch";
 export type Match = { sky: Sky; score: number };
 /** Ice or not at each node of the twelfth, 80 nodes from the center to the tip. */
 export type Ice = Uint8Array;
@@ -55,7 +56,7 @@ const known = (k: Sky) => { const t = pack(k); return library().find((g) => g.ke
 
 // ---- the drawing ----
 type Mark = { at: Int16Array; left: Int16Array; right: Int16Array; end: Int16Array; n: number; weight: number };
-export type Drawing = { marks: Mark[]; rest: Int16Array; heft: Float32Array; full: number; roots: number[]; scale: number };
+export type Drawing = { marks: Mark[]; rest: Int16Array; heft: Float32Array; full: number; roots: number[]; scale: number; ice: Ice; dist: Uint8Array; heavy: number; plate: number };
 const SIDE = [3, 4, 5, 6, 7], NONE = -1, OPEN = -2, S60 = Math.PI / 3, FIT = [1, .75, .35, .1, 0];
 const walk = (s: Stroke) => { const out: Stroke = [s[0]]; for (let i = 1; i < s.length; i++) { const [x, y] = s[i - 1], [u, v] = s[i], n = Math.max(1, Math.ceil(Math.hypot(u - x, v - y) * G)); for (let k = 1; k <= n; k++) out.push([x + (u - x) * k / n, y + (v - y) * k / n]); } return out; };
 const turned = (s: Stroke, a: number, x = 0, y = 0): Stroke => s.map(([p, q]) => [x + (p - x) * Math.cos(a) - (q - y) * Math.sin(a), y + (p - x) * Math.sin(a) + (q - y) * Math.cos(a)]);
@@ -88,7 +89,8 @@ export const drawing = (strokes: Stroke[]): Drawing => {
   const out = new Uint8Array(NODES), edge: number[] = []; for (let k = ROW[G]; k < NODES; k++) if (away[k] > 2) { out[k] = 1; edge.push(k); }
   for (let k = edge.pop(); k !== undefined; k = edge.pop()) for (let q = 0; q < 6; q++) { const n = NEAR[k * 6 + q]; if (n >= 0 && !out[n] && away[n] > 2) { out[n] = 1; edge.push(n); } }
   const rest: number[] = [], heft: number[] = []; for (let i = 12; i <= G; i++) for (let j = 0; 2 * j <= i; j++) { const k = ROW[i] + j; if (out[k] && away[k] > 4) { rest.push(k); heft.push(SHARE[k] * Math.min(1, j / 16)); } }
-  return { marks, rest: Int16Array.from(rest), heft: Float32Array.from(heft), full: heft.reduce((a, v) => a + v, 0), roots: all.flatMap((q) => q.root ? [q.root * scale] : []), scale };
+  const s = shape(strokes, 204, scale), ice = outline(s.a, 204, 200); let heavy = 0; for (let k = 0; k < NODES; k++) if (ice[k]) heavy += SHARE[k];
+  return { ice, dist: steps(ice, 4), heavy, plate: s.share, marks, rest: Int16Array.from(rest), heft: Float32Array.from(heft), full: heft.reduce((a, v) => a + v, 0), roots: all.flatMap((q) => q.root ? [q.root * scale] : []), scale };
 };
 /** How much of one line has ice, and how well it stands out. */
 export const reads = (m: Mark, g: { ice: Ice; dist: Uint8Array }) => {
@@ -107,7 +109,14 @@ export const fits = (d: Drawing, g: { ice: Ice; dist: Uint8Array }) => {
   let hit = 0, clear = 0, all = 0, worst = 1, more = 0;
   for (const m of d.marks) { const q = reads(m, g); hit += q.hit * m.weight; clear += q.clear * m.weight; all += m.weight; worst = Math.min(worst, q.hit); }
   if (!all) return 0; for (let i = 0; i < d.rest.length; i++) if (g.ice[d.rest[i]]) more += d.heft[i];
-  return (.7 * hit / all + .3 * worst) * (TUNE[0] + TUNE[1] * clear / all + TUNE[2] * (1 - more / (d.full || 1)));
+  const lines = (.7 * hit / all + .3 * worst) * (TUNE[0] + TUNE[1] * clear / all + TUNE[2] * (1 - more / (d.full || 1)));
+  // The more of the drawing is plate, the more its whole shape counts, and the less its lines do.
+  const w = Math.min(.9, .25 + 2 * d.plate); return (1 - w) * lines + w * alike(d, g);
+};
+/** How well two shapes cover each other, 0 to 1. An edge that is one node off still counts. */
+const NEARLY = [1, .8, .3, 0, 0], alike = (d: Drawing, g: { ice: Ice; dist: Uint8Array }) => {
+  let a = 0, b = 0, own = 0; for (let k = 0; k < NODES; k++) { if (d.ice[k]) a += SHARE[k] * NEARLY[g.dist[k]]; if (g.ice[k]) { own += SHARE[k]; b += SHARE[k] * NEARLY[d.dist[k]]; } }
+  const p = a / (d.heavy || 1), q = b / (own || 1); return p + q ? 2 * p * q / (p + q) : 0;
 };
 /** What counts next to ice under the lines: a floor, lines that stand out, and an empty rest. */
 const TUNE = [.3, .4, .3];

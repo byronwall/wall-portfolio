@@ -9,6 +9,7 @@ import { cutFile, film, give } from "./save";
 import { DIALS, differs as parted, labOf, skyOf, turned as other, type Kind } from "./lab";
 import * as Link from "./link";
 import { Search, closest, drawing, type Match, type Stroke } from "./match";
+import { SHOWN, STARTS, Sketch } from "./sketch";
 import { notes, type Note } from "./notes";
 import { Science } from "./science";
 import { Sim, fold } from "./sim";
@@ -73,14 +74,14 @@ function App() {
   /** The crystals of a place that are in the box, with a person's own changes in them. */
   const spots = (b: Box): Spot[] => {
     const p = place(), q = room(), across = Math.max(2, Math.round(Math.sqrt((p === "kept" ? Math.max(4, held().length) : 48) * q.w / q.h * 1.1)));
-    const all = p === "snow" ? storm(b).map((s) => ({ ...s, key: `s${s.key}` })) : p === "plate" ? plate(across) : p === "kept" ? rows(held().map((k) => ({ sky: unpack(k)! })), Math.min(across, Math.max(1, held().length)), "k") : p === "draw" ? hits().map((m, i) => ({ key: `d${pack(m.sky)}`, sky: m.sky, rot: 0, ...(tallRoom() ? { x: (i % 3 - 1) * 1.5, y: -3.5 - Math.floor(i / 3) * 1.5, s: .72 } : { x: 3.5 + (i % 2) * 2.2, y: 2.2 - Math.floor(i / 2) * 2.2, s: 1 }) })) : vary;
+    const all = p === "snow" ? storm(b).map((s) => ({ ...s, key: `s${s.key}` })) : p === "plate" ? plate(across) : p === "kept" ? rows(held().map((k) => ({ sky: unpack(k)! })), Math.min(across, Math.max(1, held().length)), "k") : p === "draw" ? hits().map((m, i) => ({ key: `d${pack(m.sky)}`, sky: m.sky, rot: 0, ...seat(i) })) : vary;
     return all.map((s) => swaps.has(s.key) ? { ...s, sky: swaps.get(s.key)!, name: undefined } : s);
   };
   /** Closest and widest view. The storm never shows more than about 40 crystals. */
   const zooms = () => { const q = room(); return { lo: place() === "snow" ? Math.sqrt(q.w * q.h / 190) : Math.min(q.w, q.h) / 24, hi: q.fit * .9 }; };
   const whole = (): Cam => { // a view that holds all of a place
     const q = room(); if (place() === "snow") return { x: 0, y: 0, z: Math.sqrt(q.w * q.h / 80) };
-    if (place() === "draw") { const [x0, x1, y0, y1] = tallRoom() ? [-2.15, 2.15, -5.8, 2.2] : [-2.3, 6.9, -3.35, 3.35]; return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: Math.min(q.w / (x1 - x0), q.h / (y1 - y0)) }; }
+    if (place() === "draw") { const [x0, x1, y0, y1] = tallRoom() ? [-2.25, 2.25, -6, 3.35] : [-2.5, 6.9, -3.5, 3.95]; return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: Math.min(q.w / (x1 - x0), q.h / (y1 - y0)) }; }
     const all = spots({ x0: 0, y0: 0, x1: 0, y1: 0 }); if (!all.length) return { x: 0, y: 0, z: 100 }; const xs = all.map((s) => s.x), ys = all.map((s) => s.y), x0 = Math.min(...xs) - 1.1, x1 = Math.max(...xs) + 1.1, y0 = Math.min(...ys) - 1.6, y1 = Math.max(...ys) + 1.3;
     return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: Math.min(q.w / (x1 - x0), q.h / (y1 - y0), q.fit * .8) };
   };
@@ -89,26 +90,50 @@ function App() {
   const under = (x: number, y: number) => { let best: Spot | null = null, d = 1; for (const s of spots(box())) { const p = onto(s), e = Math.hypot(x - p.x, y - p.y) / p.r; if (e < d) { d = e; best = s; } } return best; };
 
   // ——— draw some lines, get crystals that have them ———
-  const tallRoom = () => { const q = room(); return q.w < q.h; }, HAND = 2; // the pad is a circle of this radius round 0, 0
-  const [strokes, setStrokes] = createSignal<Stroke[]>([]), [hits, setHits] = createSignal<Match[]>([]), [hunting, setHunting] = createSignal(false), [size, setSize] = createSignal(0); let hunt: Search | null = null, hunted = 0;
+  const tallRoom = () => { const q = room(); return q.w < q.h; }, HAND = 2.2; // an arm on the pad is this long, from 0, 0
+  /** The place of answer `i`, beside the pad or below it. */
+  const seat = (i: number) => tallRoom() ? { x: (i % 3 - 1) * 1.45, y: -3.75 - Math.floor(i / 3) * 1.45, s: .68 } : { x: 3.75 + (i % 2) * 2.15, y: 1.95 - Math.floor(i / 2) * 2.13, s: 1 };
+  const [strokes, setStrokes] = createSignal<Stroke[]>([]), [hits, setHits] = createSignal<Match[]>([]), [hunting, setHunting] = createSignal(false), [size, setSize] = createSignal(0), [line, setLine] = createSignal<Stroke>([]); let hunt: Search | null = null, hunted = 0, drawnAt = Infinity, shownAt = 0, dot: SVGCircleElement | undefined;
   /** Weak answers are left out. Some drawings have only one or two crystals. */
   const best = (all: Match[]) => all.filter((m, i) => !i || m.score > Math.max(.55, all[0].score - .16));
   const rest = () => { hunt?.stop(); hunt = null; setHunting(false); };
-  const drawn1 = (s: Stroke[]) => { rest(); setStrokes(s); setOver(null); field.halt(); setHits(s.length ? best(closest(s)) : []); hits().forEach((m) => field.want(m.sky, { ms: 1800 })); ask(); };
-  const seek = () => { if (hunt || !strokes().length) return; hunt = new Search(gl, field.bed, strokes(), { plots: 36, size: SIZE }); hunted = performance.now(); setHunting(true); ask(); };
+  const drawn1 = (s: Stroke[]) => { rest(); setStrokes(s); setOver(null); field.halt(); setHits(s.length ? best(closest(s)) : []); hits().forEach((m) => field.want(m.sky, { ms: 1800 })); drawnAt = s.length ? performance.now() : Infinity; shownAt = 0; ask(); };
+  /** Goes on from the best answers, and grows new crystals that are closer. It starts by itself when the hand has rested. */
+  const seek = () => { if (hunt || !strokes().length) return; hunt = new Search(gl, field.bed, strokes(), { plots: 36, size: SIZE }); hunted = performance.now(); drawnAt = Infinity; setHunting(true); ask(); };
   /** The lines of a pad in all twelve places, as one path. The crystal stands with one arm up, and a drawing has it at 0 degrees. */
   const inked = (all: Stroke[]) => Array.from({ length: 12 }, (_, i) => { const a = (i >> 1) * Math.PI / 3 + Math.PI / 6, c = Math.cos(a), k = Math.sin(a), f = i & 1 ? -1 : 1; return all.map((s) => `M${s.map(([x, y]) => `${(f * (x * c - y * k)).toFixed(4)} ${(-(x * k + y * c)).toFixed(4)}`).join("L")}${s.length < 2 ? "h0" : ""}`).join(""); }).join("");
   const pad = () => { size(); const c = whole(), q = room(); return { left: `${q.x - c.x * c.z}px`, top: `${q.y + c.y * c.z}px`, width: `${HAND * 2 * c.z}px` }; };
+  /** A box in the coordinates of the view, on the screen. */
+  const at = (x0: number, x1: number, y: number) => { size(); const c = whole(), q = room(); return { left: `${q.x + (x0 - c.x) * c.z}px`, width: `${(x1 - x0) * c.z}px`, top: `${q.y - (y - c.y) * c.z}px` }; };
+  const night = () => LIGHTS[light()].name === "Bentley", stood = ([x, y]: [number, number]) => { const c = Math.cos(Math.PI / 6); return [x * c - y * .5, -(x * .5 + y * c)]; };
   const Pad = () => {
-    let el!: SVGSVGElement; const [line, setLine] = createSignal<Stroke>([]);
-    const spot1 = (e: PointerEvent): [number, number] => { const b = el.getBoundingClientRect(), X = ((e.clientX - b.left) / b.width * 2 - 1) * 1.08, Y = (1 - (e.clientY - b.top) / b.height * 2) * 1.08, k = Math.min(1, 1 / Math.hypot(X, Y)), c = Math.cos(Math.PI / 6); return [(X * c + Y * .5) * k, (-X * .5 + Y * c) * k]; };
-    const begin = (e: PointerEvent) => { if (e.button) return; el.setPointerCapture(e.pointerId); setLine([spot1(e)]);
-      el.onpointermove = (f) => { const p = spot1(f), l = line(), [x, y] = l.at(-1)!; if (Math.hypot(p[0] - x, p[1] - y) > .012) setLine([...l, p]); };
-      const end = (on: boolean) => { el.onpointermove = el.onpointerup = el.onpointercancel = null; const l = line(); setLine([]); const long = l.length > 1 && Math.hypot(Math.max(...l.map((p) => p[0])) - Math.min(...l.map((p) => p[0])), Math.max(...l.map((p) => p[1])) - Math.min(...l.map((p) => p[1]))) > .05; if (on && long) drawn1([...strokes(), Link.inkIn(Link.inkOut(l))]); };
+    let el!: SVGSVGElement;
+    const spot1 = (e: PointerEvent): [number, number] => { const b = el.getBoundingClientRect(), X = (e.clientX - b.left) / b.width * 2 - 1, Y = 1 - (e.clientY - b.top) / b.height * 2, k = Math.min(1, 1 / Math.hypot(X, Y)), c = Math.cos(Math.PI / 6); return [(X * c + Y * .5) * k, (-X * .5 + Y * c) * k]; };
+    const begin = (e: PointerEvent) => { if (e.button) return; el.setPointerCapture(e.pointerId); rest(); drawnAt = Infinity; setLine([spot1(e)]); ask();
+      el.onpointermove = (f) => { const p = spot1(f), l = line(), [x, y] = l.at(-1)!; if (Math.hypot(p[0] - x, p[1] - y) > .012) setLine([...l, p]); ask(); };
+      const end = (on: boolean) => { el.onpointermove = el.onpointerup = el.onpointercancel = null; const l = line(); setLine([]); const long = l.length > 1 && Math.hypot(Math.max(...l.map((p) => p[0])) - Math.min(...l.map((p) => p[0])), Math.max(...l.map((p) => p[1])) - Math.min(...l.map((p) => p[1]))) > .05; if (on && long) drawn1([...strokes(), Link.inkIn(Link.inkOut(l))]); else if (strokes().length) drawnAt = performance.now(); };
       el.onpointerup = () => end(true); el.onpointercancel = () => end(false); };
-    return <div class="pad" style={pad()}><svg ref={el} viewBox="-1.08 -1.08 2.16 2.16" onPointerDown={begin} role="img" aria-label="Drawing pad"><circle r="1.07" class="paper" /><path class="rule" d={Array.from({ length: 6 }, (_, i) => `M0 0L${Math.sin(i * Math.PI / 3)} ${Math.cos(i * Math.PI / 3)}`).join("")} /><path class="ink" d={inked([...strokes(), ...(line().length ? [line()] : [])])} /></svg>
-      <Show when={!strokes().length && !line().length}><p>Draw part of one arm.<br />It is copied to all six.</p></Show>
-      <div class="acts"><button class="pill" disabled={!strokes().length} onClick={() => drawn1(strokes().slice(0, -1))}>Undo line</button><button class="pill" disabled={!strokes().length} onClick={() => drawn1([])}>Clear</button><button class="pill main" disabled={!strokes().length || hunting()} onClick={seek}>{hunting() ? "Searching…" : "Find closer ones"}</button></div></div>;
+    const empty = () => !strokes().length, wide = () => { size(); return !tallRoom(); };
+    return <div class="sketch" classList={{ night: night() }}>
+      <header style={at(-HAND, HAND, wide() ? 3.8 : 3.25)}><h2>Draw on any arm</h2><p><span>A line grows an arm.</span> <span>A closed loop grows a plate.</span></p>
+        <Btn of="undo" tip="Undo the last line" off={empty()} on={() => drawn1(strokes().slice(0, -1))} /><Btn of="close" tip="Clear the drawing" off={empty()} on={() => drawn1([])} /></header>
+      <svg ref={el} class="pad" style={pad()} viewBox="-1 -1 2 2" onPointerDown={begin} role="img" aria-label="Drawing pad. A line is copied to all six arms."><path class="rule" d={`${Array.from({ length: 6 }, (_, i) => `M0 0L${Math.sin(i * Math.PI / 3)} ${Math.cos(i * Math.PI / 3)}`).join("")}M${Array.from({ length: 6 }, (_, i) => `${Math.sin(i * Math.PI / 3)} ${Math.cos(i * Math.PI / 3)}`).join("L")}Z`} /><Show when={line().length}><path class="ink" d={`M${line().map((p) => stood(p).join(" ")).join("L")}`} /></Show><circle ref={dot} class="hand" r=".022" /></svg>
+      <header style={wide() ? at(2.75, 6.95, 3.8) : at(-HAND, HAND, -2.35)}><h2>{empty() ? "Or start from one of these" : "The nearest crystals that can grow"}</h2><p>{empty() ? "" : hunting() ? "Growing closer ones…" : "Click one to open it."}</p></header>
+      <Show when={empty() && !line().length}><For each={STARTS}>{(q, i) => { const p = () => { const k = seat(i()); return { ...at(k.x - k.s, k.x + k.s, k.y + k.s) }; }; return <button class="start" style={p()} aria-label={q.name} onClick={() => drawn1(q.strokes.map((l) => Link.inkIn(Link.inkOut(l))))} />; }}</For></Show></div>;
+  };
+  /** The drawing as ice, or on an empty pad a hand that shows what to do. */
+  let sketch: Sketch | null = null, starts: Sketch[] = [];
+  const sketched = (now: number, d: number) => {
+    const L = LIGHTS[light()], own = [...strokes(), ...(line().length > 1 ? [line()] : [])], out: { s: Sketch; x: number; y: number; r: number; fade: number }[] = [], c = onto({ x: 0, y: 0, s: HAND } as Spot); sketch ??= new Sketch(gl, painter, field.bed);
+    let show = own, fade = 1, tip: [number, number] | null = null;
+    if (!own.length && !line().length) {
+      shownAt ||= now; const t = calmly() ? 3000 : (now - shownAt) % 5200, f = [clamp((t - 300) / 900), clamp((t - 1500) / 1300)]; show = SHOWN.map((l, i) => l.slice(0, Math.round(l.length * f[i]))).filter((l) => l.length > 1); fade = .75 * clamp((4900 - t) / 600);
+      tip = calmly() || t > 3000 ? null : f[1] ? SHOWN[1][Math.max(0, Math.round(SHOWN[1].length * f[1]) - 1)] : SHOWN[0][Math.max(0, Math.round(SHOWN[0].length * f[0]) - 1)];
+      STARTS.forEach((q, i) => { const s = starts[i] ??= new Sketch(gl, painter, field.bed), p = onto({ ...seat(i) } as Spot); s.show(q.strokes, L, p.r * 2 * VIEW * d, SIZE * VIEW); out.push({ s, x: p.x, y: p.y, r: p.r * .84, fade: .9 }); });
+    }
+    if (dot) { dot.style.opacity = tip ? "1" : "0"; if (tip) { const [x, y] = stood(tip); dot.setAttribute("cx", `${x}`); dot.setAttribute("cy", `${y}`); } }
+    if (show.length) { sketch.show(show, L, c.r * 2 * VIEW * d, SIZE * VIEW); out.push({ s: sketch, x: c.x, y: c.y, r: c.r, fade }); }
+    return out;
   };
 
   // ——— picture ———
@@ -126,13 +151,14 @@ function App() {
     if (fly) { const f = quick ? 1 : clamp((now - fly.t0) / FLY), g = ease(f), { a, b } = fly; cam = { z: Math.exp(Math.log(a.z) + (Math.log(b.z) - Math.log(a.z)) * g), x: 0, y: 0 }; const h = Math.abs(a.z - b.z) < 1e-6 ? g : (1 / cam.z - 1 / a.z) / (1 / b.z - 1 / a.z); cam.x = a.x + (b.x - a.x) * h; cam.y = a.y + (b.y - a.y) * h; e = fly.into ? g : 1 - g; if (f >= 1) { const q = fly; fly = null; if (q.into) { setFocus(true); q.then?.(); return ask(); } q.then?.(); } }
     else if (place() === "snow" && !quick && !drag && !over()) { const want = now - busy > 1600 ? 1 : 0; wind += (want - wind) * (want ? .02 : .2); cam.y += wind * .0003 * Math.min(40, now - last) ; }
     last = now; field.grow();
-    if (hunt) { if (place() !== "draw") rest(); else { hunt.step(6); if (now - hunted > 8000) { const b = best(hunt.best); rest(); setHits(b); b.forEach((m) => field.want(m.sky, { ms: 1800 })); } } }
-    const d = fitCanvas(), w = canvas.width, h = canvas.height, q = room(), all = spots(box()).filter((s) => !fly || s.key !== spot.key), mine = fly ? [spot] : [], first = !cells++;
+    if (hunt) { if (place() !== "draw") rest(); else { hunt.step(6); if (now - hunted > 8000 && !over()) { const b = best(hunt.best); rest(); setHits(b); b.forEach((m) => field.want(m.sky, { ms: 1800 })); } } }
+    else if (now - drawnAt > 2600 && place() === "draw" && !fly) seek();
+    const d = fitCanvas(), w = canvas.width, h = canvas.height, q = room(), pen = place() === "draw" && !fly && size() ? sketched(now, d) : [], all = spots(box()).filter((s) => !fly || s.key !== spot.key), mine = fly ? [spot] : [], first = !cells++;
     const list = [...all, ...mine].map((s) => ({ s, g: field.want(s.sky, { wait: place() === "snow" ? first && !start.detail ? 200 + Math.hypot(onto(s).x - q.x, onto(s).y - q.y) * 3.2 : Math.random() * 900 : 0 }), p: onto(s) })).filter(({ s, p }) => fly && s.key === spot.key || (p.x + p.r > q.x - q.w / 2 && p.x - p.r < q.x + q.w / 2 && p.y + p.r > 0 && p.y - p.r < q.y + q.h / 2));
     if (!seen() && list.length) { const q = room(); setSeen(list.reduce((a, b) => Math.hypot(a.p.x - q.x, a.p.y - q.y) < Math.hypot(b.p.x - q.x, b.p.y - q.y) ? a : b).s.sky); }
     const near = (s: Spot) => fly && s.key === spot.key, m = Math.max(innerWidth, innerHeight) / 2;
     field.draw(list.map(({ s, g, p }) => ({ g, px: (near(s) ? q.fit : p.r) * 2 * VIEW * d, spot: near(s) ? [(q.x - innerWidth / 2) / m, (innerHeight / 2 - q.y) / m, q.fit * VIEW / m] as [number, number, number] : undefined })), light(), 2.6e6);
-    painter.field(w, h, LIGHTS[light()], list.filter(({ g }) => g.card && g.seed).map(({ s, g, p }) => ({ c: g.card!, x: p.x * d, y: h - p.y * d, half: p.r * VIEW * d, rot: s.rot * (near(s) ? 1 - e : 1), fade: near(s) ? 1 : 1 - e })));
+    painter.field(w, h, LIGHTS[light()], [...pen.map((k) => ({ c: k.s.card!, x: k.x * d, y: h - k.y * d, half: k.r * VIEW * d, rot: 0, fade: k.fade })), ...list.filter(({ g }) => g.card && g.seed).map(({ s, g, p }) => ({ c: g.card!, x: p.x * d, y: h - p.y * d, half: p.r * VIEW * d, rot: s.rot * (near(s) ? 1 - e : 1), fade: near(s) ? 1 : 1 - e }))]);
     setNames(fly || cam.z < 42 ? [] : list.filter(({ s }) => s.name).map(({ s, p }) => ({ name: s.name!, x: p.x, y: p.y + p.r * 1.04 })));
     canvas.dataset.field = `${list.filter(({ g }) => !field.moving(g)).length}/${list.length}`; canvas.dataset.grown = ""; ask();
   };
@@ -281,11 +307,20 @@ function App() {
     all.forEach((o) => { const g = field.want(o.sky, { from: m, low: at, ms: 1500 }); if (!g.seed?.done) g.born = performance.now(); }); setOffer({ k, x, y, all }); stir();
   };
   const boxes: HTMLCanvasElement[] = [], posts: (Post & { is: string; done: boolean })[] = []; let pixels: Uint8ClampedArray<ArrayBuffer> | null = null, beat = 0;
+  /** A very small picture loses thin ice. Here each line is made two pixels wider, and the ice is nearly white, for a dark tile. */
+  const bold = (a: Uint8ClampedArray, n: number) => {
+    const from = new Uint8ClampedArray(a); const R = 2;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const o = (y * n + x) * 4; let k = o, most = from[o + 3];
+      if (most < 250) for (let j = Math.max(0, y - R); j <= Math.min(n - 1, y + R); j++) for (let i = Math.max(0, x - R); i <= Math.min(n - 1, x + R); i++) { const q = (j * n + i) * 4, v = from[q + 3] * (Math.hypot(i - x, j - y) > R ? .5 : 1); if (v > most) { most = v; k = q; } }
+      const own = from[k + 3] || 1, t = most > from[o + 3] + 40 ? 1 : clamp(((from[k] + from[k + 1] + from[k + 2]) / 3 / own - .5) / .4); a[o] = 128 + 127 * t; a[o + 1] = 168 + 87 * t; a[o + 2] = 212 + 43 * t; a[o + 3] = most > 90 ? 255 : most * 2.8;
+    }
+  };
   const preview = () => { // each small picture is drawn, then asked for, and put in its box when the GPU has it
     const all = offer()?.all.map((q) => q.sky) ?? like(); field.grow(); if (beat++ % 2) return; const n = 256; pixels ??= new Uint8ClampedArray(n * n * 4);
     all.forEach((s, i) => {
       const c = boxes[i], g = field.want(s), key = `${pack(s)}.${light()}`, p = posts[i]; g.seen = performance.now(); if (!c || !g.seed) return;
-      if (p?.s) { if (painter.got(p, pixels!) && p.is === key) { c.getContext("2d")!.putImageData(new ImageData(pixels!, n, n), 0, 0); c.dataset.is = p.done ? key : ""; } return; }
+      if (p?.s) { if (painter.got(p, pixels!) && p.is === key) { if (!offer()) bold(pixels!, n); c.getContext("2d")!.putImageData(new ImageData(pixels!, n, n), 0, 0); c.dataset.is = p.done ? key : ""; } return; }
       if (c.dataset.is === key) return;
       const on = field.moving(g); field.draw([{ g, px: 230 }], light(), 0, true); if (g.card?.n === n) posts[i] = { ...painter.post(g.card, p), is: key, done: !on };
     });
@@ -373,7 +408,7 @@ function App() {
   const NAV = [["snow", "snow", "Snowfall"], ["plate", "tray", "The 48"], ["kept", "keep", "Kept"], ["draw", "pen", "Draw one"]] as const;
   /** The offer opens away from the center of the crystal, so that the ice that stays is in view. */
   const near = () => { const o = offer()!, w = 476, h = 186, q = room(), l = q.x - q.w / 2; return small() ? {} : { left: `${clamp(o.x - w / 2, l + 12, Math.max(l + 12, innerWidth - 12 - w))}px`, top: `${clamp(o.y < q.y ? o.y - 22 - h : o.y + 22, 12, innerHeight - 12 - h)}px` }; };
-  return <main style={{ "--back": LIGHTS[light()].sky[1], "--sky0": LIGHTS[light()].sky[0] }} classList={{ filming: filming() }}>
+  return <main data-place={focus() ? "one" : place()} data-light={LIGHTS[light()].name} style={{ "--back": LIGHTS[light()].sky[1], "--sky0": LIGHTS[light()].sky[0] }} classList={{ filming: filming() }}>
     <canvas ref={canvas} class="ice" classList={{ on: focus() ? !!ring() : !!over(), pan: !focus() && !over() }} aria-label={focus() ? `A snow crystal: ${says(sky())}` : "A field of snow crystals"} onPointerMove={move} onPointerDown={down} onPointerUp={up} onPointerCancel={up} onPointerLeave={(e) => { if (offer() || (e.relatedTarget as Element)?.closest?.(".tag")) return; setRing(0); setOver(null); if (focus()) stir(); }} />
     <canvas ref={flurry} class="flurry" aria-hidden="true" />
     <Show when={fault()}><p class="fault">{fault()}</p></Show>
