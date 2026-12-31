@@ -96,7 +96,7 @@ void main(){
   vec3 seen = lamp(c - n.xy * (.7 + 1.3 * thick)) * 1.08, through = mix(seen, body, min(1., clear * 1.05 + .22 * thick + .5 * smoothstep(.08, .45, tilt)));
   through = mix(through, edge, .4 * smoothstep(.6, .95, tilt)); through = mix(through, ice2, .5 * rib);
   float spec = pow(max(dot(n, normalize(vec3(sun * .75, 1.))), 0.), 42.);
-  through += spec * .42 * mix(vec3(1.), ice2, .3) * smoothstep(.05, .35, length(n.xy));
+  through += spec * 1.1 * max(vec3(0.), 1. - through) * smoothstep(.05, .35, length(n.xy));
   float rim = 1. - smoothstep(.5, .92, t.r);
   through += ice2 * rim * max(d + .25, 0.) * .3; through = mix(through, edge, rim * (.3 + .3 * smoothstep(.1, -.4, d)));
   through = mix(through, edge, .34 * smoothstep(.6, .8, deep) * hair(deep, .84, max(1., site * .7)));

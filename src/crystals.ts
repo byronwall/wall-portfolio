@@ -35,8 +35,10 @@ export type Ice = (typeof AIRS)[number];
 export const already = (base: Sky, ice: Ice, k: number) => base.branch.slice(k + 2).reduce((s, v) => s + Math.abs(v - ice.b), 0) / (N - k - 2) < .13 && base.web.slice(k + 2).every((v) => Math.abs(v - ice.w) < .2);
 /** The same past up to moment `k`, then this ice. Where it is this ice already, short turns in the air make another one. */
 export const brush = (base: Sky, ice: Ice, k: number): Sky => {
-  const r = Math.random, turns = Array.from({ length: already(base, ice, k) ? 1 + Math.floor(r() * 2) : 0 }, () => ({ at: k + 2 + r() * (N - k - 3), wide: .7 + r() * 1.1, by: ice.stray * (.5 + r() * .5) }));
-  return { branch: base.branch.map((v, i) => i <= k ? v : snap(turns.reduce<number>((s, t) => s + t.by * Math.exp(-(((i - t.at) / t.wide) ** 2)), ice.b))), web: base.web.map((v, i) => i <= k ? v : snap(ice.w)) };
+  // Each turn is one moment long, so it leaves a mark and the ice keeps its name.
+  const r = Math.random, left = N - k - 2, turns = new Map<number, number>(); if (already(base, ice, k)) for (let i = k + 2 + Math.floor(r() * Math.min(4, left)); i < N; i += 4 + Math.floor(r() * 4)) turns.set(i, ice.stray * (.5 + r() * .5));
+  const next = { branch: base.branch.map((v, i) => i <= k ? v : snap(ice.b + (turns.get(i) ?? 0))), web: base.web.map((v, i) => i <= k ? v : snap(ice.w)) };
+  return turns.size && pack(next) === pack(base) ? brush(base, ice, k) : next; // a click always changes something
 };
 /** What the weather makes, in words: "plate, fern". */
 export const says = (k: Sky) => {

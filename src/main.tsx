@@ -104,7 +104,7 @@ function App() {
   /** Slides the ring in from the tips once, to show where an ice can start. */
   const show = () => {
     hush(); if (filming() || matchMedia("(prefers-reduced-motion: reduce)").matches) return; const t0 = performance.now();
-    const go = (t: number) => { const f = clamp((t - t0) / 900), k = 20 - 11 * (1 - (1 - f) ** 3), p = place(), r = ringAt(k) * p.px; if (t - t0 > 1500 || playing) return rest(); setRing(ringAt(k)); setAim([p.x + r * Math.cos(Math.PI / 6), p.y - r * Math.sin(Math.PI / 6)]); ask(); showing = requestAnimationFrame(go); };
+    const go = (t: number) => { const f = clamp((t - t0) / 900), k = 20 - 11 * (1 - (1 - f) ** 3), p = place(), r = ringAt(k) * p.px; if (t - t0 > 4000 || playing) return rest(); setRing(ringAt(k)); setAim([p.x + r * Math.cos(Math.PI / 6), p.y - r * Math.sin(Math.PI / 6)]); ask(); showing = requestAnimationFrame(go); };
     showing = requestAnimationFrame(go);
   };
   const pick = (i: number) => { setIce(i); localStorage.setItem("snow-ice", String(i)); show(); };
