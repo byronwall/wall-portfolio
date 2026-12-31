@@ -14,7 +14,7 @@ export const DIALS: Record<Kind, Dial[]> = {
   model: [
     { name: "Vapor", what: "Water vapor in the air", from: .45, to: .7, less: "Less", more: "More", say: num(3) },
     { name: "Flat side", what: "How hard it is to attach to a flat side", from: 1.1, to: 1.9, less: "Easier", more: "Harder", say: num(2) },
-    { name: "Give-back", what: "Water that leaves the edge again", from: .02, to: .1, less: "Less", more: "More", say: num(3) },
+    { name: "Loss", what: "Water that leaves the edge again", from: .02, to: .1, less: "Less", more: "More", say: num(3) },
     { name: "Gaps", what: "How easily narrow gaps fill with ice", from: 0, to: .1, less: "Less", more: "More", say: num(3) },
     { name: "Direct freezing", what: "Vapor that freezes at once", from: 0, to: .01, less: "Less", more: "More", say: num(4), flat: true },
   ],
@@ -26,8 +26,9 @@ const FINE = 1295, fine = (v: number) => Math.round(clamp(v) * FINE) / FINE, val
 export const airOf = (l: Lab, t: number): Air => { const v = l.c.map((c, i) => val(DIALS[l.kind][i], read(c, t))); return l.kind === "cloud" ? cloud(v[0], v[1]) : { rho: v[0], beta: v[1], mu: v[2], theta: v[3], kappa: v[4], alpha: .08, gamma: 5e-5 }; };
 const airAt = (s: Sky, t: number) => s.lab ? airOf(s.lab, t) : air(at(s.branch, t), at(s.web, t));
 /** The settings of any crystal, as curves. In `cloud` this is the nearest one, because a cloud can make fewer shapes. */
-export const labOf = (s: Sky, kind: Kind): Lab => {
-  if (s.lab?.kind === kind) return s.lab; const D = DIALS[kind], all = Array.from({ length: N }, (_, i) => airAt(s, i / (N - 1)));
+export const labOf = (s: Sky, kind: Kind): Lab => s.lab?.kind === kind ? s.lab : curves(Array.from({ length: N }, (_, i) => airAt(s, i / (N - 1))), kind);
+const curves = (all: Air[], kind: Kind): Lab => {
+  const D = DIALS[kind];
   if (kind === "model") return { kind, c: [...(["rho", "beta", "mu", "theta"] as const).map((k, d) => all.map((a) => fine(share(D[d], a[k])))), [fine(share(D[4], all[0].kappa))]] };
   return { kind, c: [all.map((a) => fine(share(D[0], -14.3 - 1.9 * Math.sqrt(-Math.log(clamp((1.62 - a.beta) / .34, .0005, 1)))))), all.map((a) => fine(share(D[1], (a.rho - .46) / .14)))] };
 };
@@ -36,6 +37,10 @@ export const skyOf = (l: Lab): Sky => {
   const lab = { kind: l.kind, c: l.c.map((c) => c.map(fine)) }, near = Array.from({ length: N }, (_, i) => { const a = airOf(lab, i / (N - 1)); let best = 0, d0 = 1e9; for (let b = 0; b <= 35; b++) { const q = air(b / 35, 0), d = ((q.rho - a.rho) / .2) ** 2 + ((q.beta - a.beta) / .6) ** 2 + ((q.mu - a.mu) / .05) ** 2; if (d < d0) { d0 = d; best = b / 35; } } return [best, snap(a.theta / .1)]; });
   return { branch: near.map((q) => q[0]), web: near.map((q) => q[1]), lab };
 };
+/** A crystal that grows in this air. `r` goes to 200. */
+export const airSky = (way: (r: number) => Air) => skyOf(curves(Array.from({ length: N }, (_, i) => way(i / (N - 1) * 200)), "model"));
+/** A crystal that falls through a cloud. */
+export const cloudSky = (C: (t: number) => number, damp: number) => skyOf({ kind: "cloud", c: [Array.from({ length: N }, (_, i) => share(DIALS.cloud[0], C(i / (N - 1)))), Array(N).fill(share(DIALS.cloud[1], damp))] });
 /** `next` was made from the artist's curves of `base`. Where it did not change, the settings of `base` stay. */
 export const graft = (base: Sky, next: Sky): Sky => {
   if (!base.lab) return next; const l = labOf(base, "model"), m = labOf({ branch: next.branch, web: next.web }, "model");

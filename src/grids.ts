@@ -1,5 +1,6 @@
 import art from "./grids.png";
-import { cloud } from "./lab";
+import { airSky, cloud, cloudSky } from "./lab";
+import type { Sky } from "./weather";
 import type { Air } from "./sim";
 // The grids of the explainer: every setting at once. The crystals are from the model. They were grown one time (`bake` in src/lab-science.ts) and lie in grids.png:
 // one twelfth of each crystal, where a pixel says how large the crystal was when that ice froze. So a picture can show any moment.
@@ -19,6 +20,8 @@ const flat: Grid = { x: { name: "Harder to attach to a flat side", way: 1 }, y: 
 const lab: Grid = { x: { name: "Colder", way: 1 }, y: { name: "Damper", way: 1 }, cols: TEMP.map(deg), rows: DAMP.map(() => ""), warm: TEMP, air: (i, j) => i < 2 ? null : () => cloud(TEMP[i], DAMP[j]), ends: [["Coldest and dampest air", "Six wide, flat arms"], ["Coldest and driest air", "A flat plate with six sides"]], first: 30, tile: (i, j) => j * 4 + i - 2 };
 const turn: Grid = { x: { name: "Halfway through, the air gets", way: 0 }, y: { name: "Colder at the start", way: -1 }, cols: ["much warmer", "warmer", "no change", "cooler", "much cooler"], rows: FIRST.map(deg), turns: TURN, still: 2, air: (i, j) => (r) => mix(cloud(FIRST[j], 1), cloud(FIRST[j] + TURN[i], 1), Math.min(1, Math.max(0, (r - 90) / 20))), ends: [["Mild at first, then much cooler", "Branches inside, wide tips outside"], ["Cold at first, then even colder", "Six wide, flat arms"]], first: 50, tile: (i, j) => j * 5 + i };
 export const GRIDS = { arm, flat, lab, turn };
+/** The crystal of a cell with its settings, for scientist mode. */
+export const skyAt = (g: Grid, i: number, j: number): Sky | null => { const a = g.air(i, j); return !a ? null : g === lab ? cloudSky(() => TEMP[i], DAMP[j]) : g === turn ? cloudSky((t) => FIRST[j] + TURN[i] * Math.min(1, Math.max(0, (t - .45) / .1)), 1) : airSky(a); };
 /** All crystals of the sheet, in order. */
 export const jobs = () => { const out: Way[] = []; for (const g of Object.values(GRIDS)) g.rows.forEach((_, j) => g.cols.forEach((_, i) => { const a = g.air(i, j); if (a) out[g.first + g.tile(i, j)] = a; })); return out; };
 

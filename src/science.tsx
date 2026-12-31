@@ -1,7 +1,7 @@
 import { For, Show, createEffect, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { Sim, fold, type Weather } from "./sim";
-import { clamp } from "./weather";
-import { AIR, GRIDS, picture, type Axis, type Grid } from "./grids";
+import { clamp, type Sky } from "./weather";
+import { AIR, GRIDS, picture, skyAt, type Axis, type Grid } from "./grids";
 // How snow grows, in nine small scenes. Scenes 3 to 7 use the same model as the tool. The others are drawings. Sources: docs/science.md
 const SIZE = 200, S = 600, TAU = Math.PI * 2;
 type G = CanvasRenderingContext2D;
@@ -101,7 +101,7 @@ const SCENES: Scene[] = [
     } },
 ];
 
-export function Science(q: { close: JSX.Element; at: number; on: (n: number) => void }) {
+export function Science(q: { close: JSX.Element; at: number; on: (n: number) => void; enter: (k: Sky) => void }) {
   let c!: HTMLCanvasElement, dish: Dish, t0 = 0, asked = 0; const p: Point = { x: -1, y: -1, down: false };
   const [n, setN] = createSignal(0), [open, setOpen] = createSignal<[number, number] | null>(null), [used, setUsed] = createSignal(false), s = () => SCENES[n()];
   const again = () => { t0 = performance.now(); const o = open(), air = o && s().grid?.air(...o); if (air) dish.start(air); else s().begin?.(dish); };
@@ -120,7 +120,7 @@ export function Science(q: { close: JSX.Element; at: number; on: (n: number) => 
     <div class="stage"><canvas ref={c} classList={{ touch: !!s().hint, grid: !!s().grid }} onClick={pick} aria-label={s().title} onPointerMove={track} onPointerDown={(e) => { c.setPointerCapture(e.pointerId); track(e); p.down = true; setUsed(true); }} onPointerUp={() => { p.down = false; }} onPointerCancel={() => { p.down = false; }} onPointerLeave={() => { p.x = -1; }} />
       <div class="ends"><Show when={s().grid}>{(k) => <For each={k().ends}>{([a, b], i) => <p classList={{ gone: !!open() }} style={{ top: `${(i() ? S - (S - topOf(k())) / k().rows.length / 2 : topOf(k()) + (S - topOf(k())) / k().rows.length / 2) / S * 100}%` }}><svg viewBox="0 0 30 10"><path d="M29 5H2M7 1L2 5l5 4" /></svg><span><i>{i() ? "Bottom right: " : "Top right: "}</i><b>{a}</b>{b}</span></p>}</For>}</Show></div>
       <div class="words"><small>{n() + 1} of {SCENES.length}</small><h1>{s().title}</h1><p>{s().text}</p>
-        <div class="play"><Show when={s().grid}><button class="pill" classList={{ gone: !open() }} onClick={() => { setOpen(null); t0 = -1e9; }}>Show all</button><em classList={{ gone: !!open() }}>Click a crystal to enlarge it</em></Show><Show when={s().hint}><em classList={{ gone: used() }}>{s().hint}</em></Show></div>
+        <div class="play"><Show when={s().grid}>{(k) => <div class="two" classList={{ gone: !open() }}><button class="pill" onClick={() => { setOpen(null); t0 = -1e9; }}>Show all</button><button class="pill" disabled={!open() || !k().air(...open()!)} onClick={() => { const o = open(), a = o && skyAt(k(), ...o); if (a) q.enter(a); }}>Change its settings</button></div>}</Show><Show when={s().grid}><em classList={{ gone: !!open() }}>Click a crystal to enlarge it</em></Show><Show when={s().hint}><em classList={{ gone: used() }}>{s().hint}</em></Show></div>
         <div class="steps"><button class="pill" disabled={!n()} onClick={() => go(n() - 1)}>Back</button><button class="pill main" disabled={n() === SCENES.length - 1} onClick={() => go(n() + 1)}>Next</button><button class="pill" onClick={again}>Again</button></div>
         <ol><For each={SCENES}>{(x, i) => <li><button classList={{ lit: i() === n() }} onClick={() => go(i())}>{x.title}</button></li>}</For></ol></div></div></section>;
 }
