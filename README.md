@@ -1,11 +1,30 @@
 # Snow Studies
 
-Grow a snow crystal, then change its past. Every ring of a crystal is a moment of its fall. Pick one of five ices, then click the crystal. Everything inside that ring stays, and everything outside it melts and grows again as the ice you picked. The two curves on the slide show the same weather, and you can draw on them.
+Grow a snow crystal, then change the air that it falls through.
+
+- **Snowfall:** crystals grow and fall. Click one to open it.
+- **One crystal:** the two curves on the left are the air, from the center to the tips. Drag a curve, or click the ice. All the ice inside that ring stays, and the rest melts and grows again.
+- **Scientist:** the same crystal as temperature and moisture, or as the numbers of the model. A card beside it shows each setting turned down and up.
+- **Draw one:** a line is an arm, a closed loop is a plate. The page finds the crystals that come closest, then grows closer ones.
+- **How snow grows:** nine short scenes. `docs/science.md` has the sources.
+- A link holds exactly what is on the screen.
+
+## Code
 
 - `src/sim.ts`: growth on the GPU, after Gravner and Griffeath (2008). One twelfth is grown and mirrored. Spread, freeze, join and melt run in one pass, so results differ in detail from the paper's.
 - `src/weather.ts`: two curves (branch, web) become the model's numbers. 36 steps each, so a link holds the exact crystal.
-- `src/render.ts`: the light. The tool, the tray and the saved files all use it.
-- `src/crystals.ts`: the 48 in the tray, and the five ices.
-- `src/fit.ts`, `src/bentley/`: 13 photos by Wilson Bentley, each with the nearest crystal that a search grew. `node tools/fit.mjs` runs the search (minutes of GPU time) and writes `tmp/fit.json`. `node tools/bentley.mjs` draws the pairs.
-- `pnpm dev` (port 5207), then `node tools/tray.mjs` regrows the tray pictures and `node tools/walk.mjs` walks each view with a real mouse.
+- `src/lab.ts`: the settings of scientist mode, and how they convert to and from the two curves.
+- `src/field.ts`: many crystals at once. `src/render.ts`: the light, used by the page and by the saved files.
+- `src/sketch.ts`, `src/match.ts`: a drawing becomes a shape of ice, and the search looks for that shape. `src/library.json` holds the outlines of 1,480 grown crystals.
+- `src/science.tsx`, `src/grids.ts`: the scenes and their grids. `node tools/grids.mjs` grows the grid pictures again.
+- `src/fit.ts`, `src/bentley/`: 13 photos by Wilson Bentley, each with the nearest crystal that a search grew. `node tools/fit.mjs` runs the search (minutes of GPU time). `node tools/bentley.mjs` draws the pairs.
+
+## Checks
+
+Start `pnpm dev` (port 5207) first.
+
+- `pnpm check`: types.
+- `node tools/walk.mjs`: walks each view with a real mouse.
+- `node tools/perf.mjs`: frame times for each view.
+- `node tools/same.mjs`: the ice is the same on two servers.
 - `pnpm one` builds `dist-one/index.html`, one file.

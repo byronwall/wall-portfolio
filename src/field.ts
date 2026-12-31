@@ -46,10 +46,11 @@ export class Field {
   again(sky: Sky, ms = 4200) { const g = this.want(sky); g.born = performance.now(); g.low = 3; g.ms = ms; g.fresh = true; }
   /** Make room: crystals that are not finished start over when they are next in view. */
   halt() { for (const g of this.all.values()) if (g.seed && !g.seed.done) { this.bed.free(g.seed); g.seed = null; g.born = performance.now(); g.low = 3; } }
+  /** At most three seeds are planted in a frame: each one sends its own table of air to the GPU. */
   grow() {
     const now = performance.now(), queue = [...this.all.values()].filter((g) => !g.seed && g.born <= now && now - g.seen < 300).sort((a, b) => a.born - b.born);
     if (queue.length && !this.bed.room) { const lost = [...this.all.values()].find((g) => g.seed && !g.seed.done && now - g.seen > 1500); if (lost) { this.bed.free(lost.seed!); lost.seed = null; } }
-    for (const g of queue) { const s = this.bed.plant(weather(g.sky, SIZE)); if (!s) break; g.seed = s; g.born = now; }
+    for (const g of queue.slice(0, 3)) { const s = this.bed.plant(weather(g.sky, SIZE)); if (!s) break; g.seed = s; g.born = now; }
     this.bed.grow(true);
     if (this.all.size > 170) for (const [k, g] of [...this.all].sort((a, b) => a[1].seen - b[1].seen).slice(0, this.all.size - 150)) { if (now - g.seen < 3000) break; if (g.seed) this.bed.free(g.seed); if (g.card) this.painter.drop(g.card); this.all.delete(k); }
   }
