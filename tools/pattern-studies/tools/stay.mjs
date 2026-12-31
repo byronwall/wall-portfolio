@@ -1,7 +1,5 @@
 // What you picked stays, and undo works in every view: works the tool with a real mouse on all plates.
-import { createRequire } from "node:module";
-import { resolve } from "node:path";
-const { chromium } = createRequire(resolve(import.meta.dirname, "../../plan-viewer/package.json"))("playwright-core");
+import { chromium } from "playwright-core";
 const b = await chromium.launch({ args: ["--use-mock-keychain", "--password-store=basic", "--use-angle=metal", "--enable-gpu"] }), errs = []; let bad = 0; const ok = (n, v, x = "") => { if (!v) bad++; console.log(v ? "ok  " : "FAIL", n, x); };
 try {
   const pg = await (await b.newContext({ viewport: { width: 1680, height: 1000 }, reducedMotion: "reduce" })).newPage(); pg.on("pageerror", (e) => errs.push(e.message));

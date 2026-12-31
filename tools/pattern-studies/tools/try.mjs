@@ -1,7 +1,5 @@
 // Works the sheet with a real mouse and checks what changed, that nothing jumped, and how fast it draws.
-import { createRequire } from "node:module";
-import { resolve } from "node:path";
-const { chromium } = createRequire(resolve(import.meta.dirname, "../../plan-viewer/package.json"))("playwright-core");
+import { chromium } from "playwright-core";
 const b = await chromium.launch({ args: ["--use-mock-keychain", "--password-store=basic", "--use-angle=metal", "--enable-gpu"] }), errs = [];
 let bad = 0; const ok = (n, v, x = "") => { if (!v) bad++; console.log(v ? "ok  " : "FAIL", n, x); };
 try {

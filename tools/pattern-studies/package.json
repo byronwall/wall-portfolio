@@ -7,7 +7,7 @@
     "dev": "vite --port 5191",
     "build": "tsc --noEmit && vite build",
     "one": "tsc --noEmit && ONE=1 vite build",
-    "publish:blog": "pnpm one && mkdir -p ${PORTFOLIO:-../wall-portfolio}/public/tools/pattern-studies && cp -R dist-one/index.html dist-one/photos ${PORTFOLIO:-../wall-portfolio}/public/tools/pattern-studies/",
+    "publish:blog": "pnpm one && cp -R dist-one/index.html dist-one/photos ../../public/tools/pattern-studies/",
     "check": "tsc --noEmit"
   },
   "dependencies": {
@@ -16,6 +16,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "playwright-core": "1.58.2",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vite-plugin-solid": "^2.11.17"

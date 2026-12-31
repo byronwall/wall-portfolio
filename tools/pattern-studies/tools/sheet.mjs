@@ -1,9 +1,7 @@
 // Photographs plates in the running app and sets them on numbered contact sheets.
 // node tools/sheet.mjs [--only id,id] [--cols 5] [--out tmp/sheet]
-import { createRequire } from "node:module";
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
-const { chromium } = createRequire(resolve(import.meta.dirname, "../../plan-viewer/package.json"))("playwright-core");
+import { chromium } from "playwright-core";
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? d : process.argv[i + 1]; };
 const base = "http://localhost:5191", only = arg("only", "")?.split(",").filter(Boolean), cols = +arg("cols", 5), out = arg("out", "tmp/sheet"), W = 600, H = 740;
 mkdirSync("tmp/plates", { recursive: true });

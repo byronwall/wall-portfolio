@@ -1,8 +1,6 @@
 // Opens each view, cuts into a block, takes files away, and checks that every repeat meets at its edges.
-import { createRequire } from "node:module";
-import { resolve } from "node:path";
 import { execFileSync } from "node:child_process";
-const { chromium } = createRequire(resolve(import.meta.dirname, "../../plan-viewer/package.json"))("playwright-core");
+import { chromium } from "playwright-core";
 const b = await chromium.launch({ args: ["--use-mock-keychain", "--password-store=basic", "--use-angle=metal", "--enable-gpu"] }), errs = [];
 let bad = 0; const ok = (n, v, x = "") => { if (!v) bad++; console.log(v ? "ok  " : "FAIL", n, x); };
 try {

@@ -1,9 +1,8 @@
 // Runs the sweep on every plate and names the worst case of each row: gesture, editing, layout, export and speed. try.mjs, views.mjs and stay.mjs hold contrast, state and the loop. Pictures of the worst cases go to tmp/sweep.
-import { createRequire } from "node:module";
-import { resolve } from "node:path";
+import { chromium } from "playwright-core";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
-const { chromium } = createRequire(resolve(import.meta.dirname, "../../plan-viewer/package.json"))("playwright-core"), URL0 = process.env.AT ?? "http://localhost:5191/", D = "tmp/sweep"; mkdirSync(D, { recursive: true });
+const URL0 = process.env.AT ?? "http://localhost:5191/", D = "tmp/sweep"; mkdirSync(D, { recursive: true });
 const b = await chromium.launch({ args: ["--use-mock-keychain", "--password-store=basic", "--use-angle=metal", "--enable-gpu"] }), errs = []; let bad = 0; const ok = (n, v, x = "") => { if (!v) bad++; console.log(v ? "ok  " : "FAIL", n, typeof x === "string" ? x : JSON.stringify(x)); };
 const page = async (o = {}) => { const p = await (await b.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", ...o })).newPage(); p.on("pageerror", (e) => errs.push(e.message)); await p.goto(URL0); await p.waitForTimeout(500); return p; };
 const state = `const S = await import(performance.getEntriesByType("resource").map((r) => r.name).find((r) => r.includes("/src/state.ts")));`, open = (p, id, v = "sheet") => p.evaluate(`(async () => { ${state} const q = S.all().find((k) => k.id === "${id}"); S.open(q, "${v}"); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 40))); })()`);

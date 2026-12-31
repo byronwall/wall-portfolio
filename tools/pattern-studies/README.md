@@ -11,7 +11,7 @@ A sheet of printed pattern that you work by hand. Start it with `pnpm dev` and o
 Your blocks and cuts stay in this browser. The address holds the rest of the look. The inks that you choose stay when the pattern changes. Cmd+Z takes a step back in every view, and Cmd+Shift+Z brings it back.
 
 `src/plates` holds the blocks, `src/press.ts` cuts and prints them, `src/slide.ts` is the loop, `src/repeat.ts` makes the export files, and `src/Label.tsx` is the label.
-`node tools/sheet.mjs` makes the contact sheets and `node tools/try.mjs`, `node tools/views.mjs` and `node tools/stay.mjs` check the controls, the views, and what stays or can be undone. All need the app to run, and take Playwright from `../plan-viewer`.
+`node tools/sheet.mjs` makes the contact sheets and `node tools/try.mjs`, `node tools/views.mjs` and `node tools/stay.mjs` check the controls, the views, and what stays or can be undone. All need the app to run.
 
 The Die Fläche plates come from photos of the portfolio of 1903, and eight of the Curwen plates from the specimen book of 1928. Shell waves is a sketch from about 1927, and nothing in the photos dates Urns and Coral reef. `tools/trace/` lays every repeat in a photo over the others, averages them, and cuts out each ink. Run `avg.py`, then `morph.py` (flames only: its photo holds barely one repeat), `cut.py`, `parts.py` and `put.mjs`.
 
@@ -19,4 +19,4 @@ The Die Fläche plates come from photos of the portfolio of 1903, and eight of t
 
 ## Publish
 
-`PORTFOLIO=<checkout of wall-portfolio> pnpm publish:blog` builds one HTML file and copies it, with its photos, to `public/tools/pattern-studies/`. It is served at https://byroni.us/tools/pattern-studies. `tools/video/` makes the video for the X post.
+`pnpm publish:blog` builds one HTML file and copies it, with its photos, to `public/tools/pattern-studies/` in this repository. The preview card, `card.png`, is only there; the build does not make it. It is served at https://byroni.us/tools/pattern-studies. `tools/video/` makes the video for the X post.
