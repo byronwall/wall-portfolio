@@ -197,6 +197,9 @@ function App() {
   let origin: { place: Place; spot: Spot } = { place: "snow", spot };
   const home = () => { const c = cams[origin.place]; setOver(null); setPlace(origin.place); field.halt(); spot = origin.spot; const b = c ?? { ...whole(), x: spot.x, y: spot.y }; cam = { x: spot.x, y: spot.y, z: b.z * 1.7 }; setSeen(spot.sky); busy = performance.now(); fly = { t0: performance.now(), a: cam, b, into: false }; ask(); };
 
+  /** The buttons of a crystal lie below it, and below its name. At the lower edge of the window they lie above it. */
+  const below = (o: { s: Spot; x: number; y: number; r: number }) => { const q = room(), gap = o.s.name && cam.z >= 42 ? o.r * .04 + 24 : 5, up = o.y + o.r + gap + 42 > q.y + q.h / 2; return { left: `${clamp(o.x, q.x - q.w / 2 + 62, q.x + q.w / 2 - 62)}px`, top: `${up ? o.y - o.r - 43 : o.y + o.r + gap}px`, "--gap": `${up ? 5 : gap}px` }; };
+
   // ——— pointer on the field ———
   let drag: { x: number; y: number; far: boolean; v: [number, number]; t: number } | null = null; const fingers = new Map<number, [number, number]>();
   const zoom = (x: number, y: number, by: number) => { const q = room(), { lo, hi } = zooms(), z = clamp(cam.z * by, lo, hi); cam = { z, x: cam.x + (x - q.x) * (1 / cam.z - 1 / z), y: cam.y - (y - q.y) * (1 / cam.z - 1 / z) }; busy = performance.now(); };
@@ -321,7 +324,7 @@ function App() {
     <canvas ref={flurry} class="flurry" aria-hidden="true" />
     <Show when={fault()}><p class="fault">{fault()}</p></Show>
     <Show when={!focus()}><For each={names()}>{(n) => <span class="name" classList={{ dark: LIGHTS[light()].name === "Paper" }} style={{ transform: `translate(${n.x}px, ${n.y}px) translateX(-50%)` }}>{n.name}</span>}</For></Show>
-    <Show when={!focus() && over()}>{(o) => <div class="tag" style={{ left: `${o().x}px`, top: `${o().y + Math.min(o().r * .72, o().r - 18)}px` }} onPointerLeave={(e) => { if (e.relatedTarget !== canvas) setOver(null); }}>
+    <Show when={!focus() && over()}>{(o) => <div class="tag" style={below(o())} onPointerLeave={(e) => { if (e.relatedTarget !== canvas) setOver(null); }}>
       <Btn of="keep" tip={isKept(o().s.sky) ? "Let go" : "Keep"} lit={isKept(o().s.sky)} on={() => hold(o().s.sky)} /><Btn of="play" tip="Watch it grow" on={() => field.again(o().s.sky)} /><Show when={place() === "snow"}><Btn of="again" tip="Another one here" on={() => { const s = { ...o().s, sky: chance() }; swaps.set(s.key, s.sky); field.want(s.sky, { ms: 3600 }); setOver({ ...o(), s }); }} /></Show></div>}</Show>
     <Show when={!focus() && place() === "kept" && !kept().length}><p class="none"><Icon of="keep" />Nothing kept yet</p></Show>
     <Show when={!focus() && place() === "vary"}><div class="more"><Btn of="again" tip="Four more endings" on={() => from && vary4(from.sky, from.k)}>Four more</Btn></div></Show>
