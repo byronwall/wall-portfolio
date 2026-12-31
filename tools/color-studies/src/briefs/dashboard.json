@@ -1,0 +1,32 @@
+{
+  "image": "dashboard.jpg",
+  "theme": "modern",
+  "why": "A flat screen: hard edges, a strict grid and small loud marks on white. Plain shapes fit it, and a scene would be a costume.",
+  "goal": "loud",
+  "keep": [
+    {
+      "at": [
+        0.825,
+        0.201
+      ],
+      "what": "red status mark",
+      "all": true
+    },
+    {
+      "at": [
+        0.452,
+        0.6
+      ],
+      "what": "amber bars",
+      "all": true
+    }
+  ],
+  "horizon": "none",
+  "light": "flat",
+  "time": "day",
+  "studies": [
+    "contact",
+    "loud",
+    "job"
+  ]
+}
