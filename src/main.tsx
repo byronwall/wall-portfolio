@@ -9,7 +9,6 @@ import { cutFile, film, give } from "./save";
 import { Sim, fold } from "./sim";
 import { N, clamp, snap, weather, type Sky } from "./weather";
 
-const faces = Object.values(import.meta.glob("./airs/*.webp", { eager: true, query: "?url", import: "default" }) as Record<string, string>);
 const prints = import.meta.glob("./bentley/*.webp", { eager: true, query: "?url", import: "default" }) as Record<string, string>, print = (n: number, ours = "") => prints[`./bentley/${n}${ours}.webp`];
 const lightOf = (name: string) => LIGHTS.findIndex((l) => l.name === name);
 /** The parts of the field. `vary` holds one crystal and four other endings of it. */
@@ -157,14 +156,18 @@ function App() {
     const ends = endings(base, k), at = k / (N - 1) * SIZE, m = focus() ? sim.before(at) : undefined; from = { sky: base, k }; field.halt();
     ends.forEach((e) => { const g = field.want(e, { from: m, low: at, ms: 2600 }); g.born = performance.now() + (focus() ? FLY : 0); });
     const old = vary[0]; vary = [{ key: `v${base.branch.join()}`, sky: base, x: 0, y: 0, s: .8, rot: 0 }, ...ends.map((e, i) => ({ key: `v${pack(e)}`, sky: e, x: i & 1 ? 2.45 : -2.45, y: i & 2 ? -1.12 : 1.12, s: 1, rot: 0 }))];
-    if (focus()) { spot = vary[0]; const q = place(); if (q !== "vary") cams[q] ??= cam; setPlace("vary"); const c = whole(); if (history.state?.in) history.replaceState(null, ""); out("vary", c); } else { void old; ask(); }
+    if (focus()) { if (place() !== "vary") { swaps.set(spot.key, sky()); origin = { place: place(), spot: { ...spot, sky: sky() } }; } spot = vary[0]; setPlace("vary"); const c = whole(); if (history.state?.in) history.replaceState(null, ""); out("vary", c); } else { void old; ask(); }
   };
+
+  /** Where the first crystal of the four endings lies. To zoom out of them leads back to it. */
+  let origin: { place: Place; spot: Spot } = { place: "snow", spot };
+  const home = () => { const c = cams[origin.place]; setOver(null); setPlace(origin.place); field.halt(); spot = origin.spot; const b = c ?? { ...whole(), x: spot.x, y: spot.y }; cam = { x: spot.x, y: spot.y, z: b.z * 1.7 }; setSeen(spot.sky); busy = performance.now(); fly = { t0: performance.now(), a: cam, b, into: false }; ask(); };
 
   // ——— pointer on the field ———
   let drag: { x: number; y: number; far: boolean; v: [number, number]; t: number } | null = null; const fingers = new Map<number, [number, number]>();
   const zoom = (x: number, y: number, by: number) => { const q = room(), { lo, hi } = zooms(), z = clamp(cam.z * by, lo, hi); cam = { z, x: cam.x + (x - q.x) * (1 / cam.z - 1 / z), y: cam.y - (y - q.y) * (1 / cam.z - 1 / z) }; busy = performance.now(); };
   const see = (x: number, y: number) => { const s = under(x, y), p = s && onto(s); setOver(s && p ? { s, ...p } : null); };
-  const wheel = (e: WheelEvent) => { e.preventDefault(); if (filming() || fly) return; if (focus()) { if (e.deltaY > 30 && !offer()) leave(); return; } zoom(e.clientX, e.clientY, Math.exp(-clamp(e.deltaY, -80, 80) * (e.ctrlKey ? .012 : .0032))); see(e.clientX, e.clientY); };
+  const wheel = (e: WheelEvent) => { e.preventDefault(); if (filming() || fly) return; if (focus()) { if (e.deltaY > 30 && !offer()) leave(); return; } if (place() === "vary" && e.deltaY > 0 && cam.z < whole().z * .82) return home(); zoom(e.clientX, e.clientY, Math.exp(-clamp(e.deltaY, -80, 80) * (e.ctrlKey ? .012 : .0032))); see(e.clientX, e.clientY); };
   const down = (e: PointerEvent) => {
     if (e.button || filming() || fly) return; if (open()) return void setOpen(""); if (focus()) return grab(e);
     canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 1) drag = { x: e.clientX, y: e.clientY, far: false, v: [0, 0], t: performance.now() }; else if (drag) drag.far = true;
@@ -255,16 +258,17 @@ function App() {
     if (import.meta.env.DEV) (window as any).ice = () => { const a = sim.read(); let h = 0; for (let i = 0; i < a.length; i++) h = (Math.imul(h, 31) + Math.round(a[i] * 1e6)) | 0; return `${sim.steps}:${h}`; };
     cam = whole(); sim.seed(weather(sky(), SIZE)(2).rho); turned = performance.now() - MELT; low = 3; ask(); addEventListener("resize", () => { if (!focus() && place() !== "snow") cam = whole(); stir(); });
     canvas.addEventListener("wheel", wheel, { passive: false });
-    addEventListener("popstate", () => { const s = read(); if (s.light !== light()) setLight(s.light); if (!s.one) return out(); if (focus()) { if (pack(s.one.sky) !== pack(sky()) || s.one.photo !== state().photo) { keep(); put(s.one); } } else enter({ ...spot, sky: s.one.sky }, s.one.photo); });
+    addEventListener("popstate", () => { const s = read(); if (s.light !== light()) setLight(s.light); if (!s.one) return !focus() && place() === "vary" ? home() : out(); if (focus()) { if (pack(s.one.sky) !== pack(sky()) || s.one.photo !== state().photo) { keep(); put(s.one); } } else enter({ ...spot, sky: s.one.sky }, s.one.photo); });
     addEventListener("keydown", (e) => {
       if (filming()) return; const z = e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey);
-      if (z && focus()) { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (e.key === "Escape") { if (open()) setOpen(""); else if (offer()) shut(); else if (focus()) leave(); (document.activeElement as HTMLElement)?.blur(); }
+      if (z && focus()) { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (e.key === "Escape") { if (open()) setOpen(""); else if (offer()) shut(); else if (focus()) leave(); else if (place() === "vary") home(); (document.activeElement as HTMLElement)?.blur(); }
     });
     addEventListener("pointerdown", (e) => { if (open() === "save" && !(e.target as Element).closest(".saver")) setOpen(""); });
   });
 
   const NAV = [["snow", "snow", "Snowfall"], ["plate", "tray", "The 48"], ["kept", "keep", "Kept"]] as const;
-  const near = () => { const o = offer()!, w = 474, h = 366, q = room(), x = o.x >= q.x ? Math.max(o.x + 26, innerWidth - 24 - w - Math.max(0, (innerWidth - q.x - q.fit - w) / 2)) : Math.min(o.x - 26 - w, q.x - q.w / 2 + 24 + Math.max(0, (q.w / 2 - q.fit - w) / 2)); return small() ? {} : { left: `${clamp(x, q.x - q.w / 2 + 12, innerWidth - 12 - w)}px`, top: `${clamp(o.y - h / 2, 12, innerHeight - h - 12)}px` }; };
+  /** The offer opens away from the center of the crystal, so that the ice that stays is in view. */
+  const near = () => { const o = offer()!, w = 476, h = 186, q = room(), l = q.x - q.w / 2; return small() ? {} : { left: `${clamp(o.x - w / 2, l + 12, Math.max(l + 12, innerWidth - 12 - w))}px`, top: `${clamp(o.y < q.y ? o.y - 22 - h : o.y + 22, 12, innerHeight - 12 - h)}px` }; };
   return <main style={{ "--back": LIGHTS[light()].sky[1], "--sky0": LIGHTS[light()].sky[0] }} classList={{ filming: filming() }}>
     <canvas ref={canvas} class="ice" classList={{ on: focus() ? !!ring() : !!over(), pan: !focus() && !over() }} aria-label={focus() ? `A snow crystal: ${says(sky())}` : "A field of snow crystals"} onPointerMove={move} onPointerDown={down} onPointerUp={up} onPointerCancel={up} onPointerLeave={(e) => { if (offer() || (e.relatedTarget as Element)?.closest?.(".tag")) return; setRing(0); setOver(null); if (focus()) stir(); }} />
     <canvas ref={flurry} class="flurry" aria-hidden="true" />
@@ -275,16 +279,16 @@ function App() {
     <Show when={!focus() && place() === "kept" && !kept().length}><p class="none"><Icon of="keep" />Nothing kept yet</p></Show>
     <Show when={!focus() && place() === "vary"}><div class="more"><Btn of="again" tip="Four more endings" on={() => from && vary4(from.sky, from.k)}>Four more</Btn></div></Show>
     <Show when={state().photo && focus() && state().photo}>{(n) => <figure class="print"><img src={print(n())} alt={`Photo of a snow crystal, No. ${n()}`} /><figcaption>Wilson Bentley’s No. {n()}<Btn of="close" tip="Take it down" on={() => change({ photo: 0 })} /></figcaption></figure>}</Show>
-    <Show when={offer()}>{(o) => <section class="offer" aria-label="What grows from here" style={near()}>
+    <Show when={offer()}>{(o) => <section class="offer" aria-label="Ways it can end from here" style={near()}><h2>Ways it can end from here</h2>
       <For each={o().all}>{(a, i) => <button onPointerEnter={() => setDraft(a.sky)} onPointerLeave={() => setDraft(null)} onFocus={() => setDraft(a.sky)} onClick={() => take(a.sky)}><canvas ref={(c) => { boxes[i()] = c; }} width="256" height="256" />{a.name}</button>}</For>
-      <button class="four" onClick={() => vary4(sky(), o().k)}><span>{[0, 1, 2, 3].map((i) => <img src={faces[[3, 1, 4, 2][i]]} alt="" />)}</span>Four endings</button></section>}</Show>
+      <button class="four" onClick={() => vary4(sky(), o().k)}><Icon of="again" />Grow four other endings</button></section>}</Show>
     <aside class="side" ref={side} aria-label="Controls">
       <nav><For each={NAV}>{([p, icon, label]) => <button class="go" classList={{ lit: place() === p && !focus() && open() !== "photos" }} onClick={() => go(p)}><Icon of={icon} />{label}<Show when={p === "kept"}><i>{kept().length || ""}</i></Show></button>}</For>
         <button class="go" classList={{ lit: open() === "photos" }} onClick={() => setOpen(open() === "photos" ? "" : "photos")}><Icon of="photo" />Bentley’s photos</button></nav>
       <div class="label"><b>{focus() ? state().photo ? `After No. ${state().photo}` : nameOf(sky()) ?? "Snow study" : seen() ? nameOf(seen()!) ?? "Snowflake" : ""}</b><span>{shown() ? says(shown()!) : ""}</span></div>
       <div class="glass"><div class="heads"><For each={AIRS.slice(0, 4)}>{(a, i) => <span style={{ left: `${18 + a.b * (164 - 36)}px` }}><Glyph of={i()} /></span>}</For><span style={{ left: "190px" }}><Glyph of={4} /></span></div>
         <div class="lanes"><Lane of="branch" w={164} pad={18} tip="How much it branches, from the center to the tips" /><Lane of="web" w={44} pad={6} tip="How much thin ice fills the gaps" /><span class="tips">tips</span><span class="mid">center</span></div></div>
-      <div class="tools"><Btn of="back" tip="Back to the field (esc)" off={!focus()} on={leave} /><Btn of="undo" tip="Undo" off={!focus() || !past().length} on={undo} /><Btn of="redo" tip="Redo" off={!focus() || !next().length} on={redo} /><Btn of="play" tip="Watch it grow" off={!focus()} on={() => { shut(); if (done) void replay(); }} />
+      <div class="tools"><Btn of="back" tip="Back (esc)" off={!focus() && place() !== "vary"} on={() => focus() ? leave() : home()} /><Btn of="undo" tip="Undo" off={!focus() || !past().length} on={undo} /><Btn of="redo" tip="Redo" off={!focus() || !next().length} on={redo} /><Btn of="play" tip="Watch it grow" off={!focus()} on={() => { shut(); if (done) void replay(); }} />
         <Btn of="keep" tip={focus() && isKept(sky()) ? "Let go" : "Keep"} off={!focus()} lit={focus() && isKept(sky())} on={() => hold(sky())} />
         <div class="saver"><Btn of="save" tip="Save" off={!focus()} lit={open() === "save"} on={() => setOpen(open() === "save" ? "" : "save")} />
           <Show when={open() === "save" && focus()}><div class="menu">

@@ -41,9 +41,9 @@ nav { display: grid; gap: 1px; padding-bottom: 10px; } .go { display: flex; alig
 .shut { position: fixed; top: 12px; right: 16px; z-index: 2; } .shut::after { display: none; }
 
 /* What can grow from the ring: real crystals, not words. */
-.offer { position: absolute; z-index: 3; width: 474px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 8px; background: var(--glass); border-radius: 8px; box-shadow: 0 10px 40px #0b162850, 0 0 0 2px #ffb833; }
-.offer button { border-radius: 5px; padding: 5px 5px 7px; font-weight: 600; transition: background var(--quick); } .offer canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 4px; margin-bottom: 5px; background: linear-gradient(20deg, var(--sky0), var(--back)); transform: scaleY(-1); }
-.four span { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; aspect-ratio: 1; margin-bottom: 5px; } .four img { width: 100%; height: 100%; border-radius: 4px; }
+.offer { position: absolute; z-index: 3; width: 476px; height: 186px; display: grid; grid-template: auto auto auto / repeat(5, 1fr); gap: 2px; padding: 9px 8px 7px; background: var(--glass); border-radius: 7px; box-shadow: 0 8px 28px #0b162848, 0 0 0 2px #ffb833; } .offer h2 { grid-column: 1 / -1; font-size: 13px; font-weight: 600; padding: 0 4px 3px; }
+.offer button { border-radius: 5px; padding: 4px 4px 5px; font-size: 12px; transition: background var(--quick); } .offer canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 3px; margin-bottom: 3px; background: linear-gradient(20deg, var(--sky0), var(--back)); transform: scaleY(-1); }
+.offer .four { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 7px; height: 30px; padding: 0; font-size: 13px; } .four svg { width: 15px; height: 15px; }
 /* What a person can do with a crystal of the field. */
 .tag { position: absolute; z-index: 1; translate: -50% 0; display: flex; gap: 2px; padding: 3px; background: var(--glass); border-radius: 6px; box-shadow: 0 3px 12px #0b162840; } .tag .btn { position: relative; } .tag [data-tip]::after { bottom: auto; top: calc(100% + 7px); left: 50%; translate: -50% 0; }
 .name { position: absolute; left: 0; top: 0; pointer-events: none; color: #fff; text-shadow: 0 1px 3px #1d283870; font: italic 15px/1.2 "Iowan Old Style", Palatino, Georgia, serif; white-space: nowrap; } .name.dark { color: var(--ink); text-shadow: none; }
@@ -60,6 +60,6 @@ nav { display: grid; gap: 1px; padding-bottom: 10px; } .go { display: flex; alig
 @media (max-width: 820px) {
   .side { inset: auto 0 0; width: auto; padding: 8px 10px; } nav { grid-template-columns: repeat(4, auto); padding-bottom: 6px; } .go { padding: 0 6px; gap: 6px; font-size: 12px; } .go svg { width: 15px; height: 15px; } .label { margin: 0 -10px; padding: 7px 14px; height: 44px; flex-direction: row; align-items: baseline; gap: 10px; } .label b { flex-shrink: 0; font-size: 18px; } .label span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .glass { flex: none; height: 170px; align-items: center; padding-top: 8px; } .heads, .lanes { width: 212px; } .tools { padding: 6px 0; } .btn { min-width: 36px; height: 36px; } .menu { bottom: 100%; left: auto; right: 0; }
-  .print { right: 10px; top: 10px; width: 92px; } .print figcaption { font-size: 0; padding: 0; margin: -20px 0 0 64px; } .offer { left: 8px; right: 8px; bottom: 8px; width: auto; }
+  .print { right: 10px; top: 10px; width: 92px; } .print figcaption { font-size: 0; padding: 0; margin: -20px 0 0 64px; } .offer { left: 8px; right: 8px; bottom: 8px; width: auto; height: auto; }
   .tray { inset: 0; z-index: 3; padding: 52px 14px 30px; } .more { left: 50%; bottom: 350px; } .none { inset: 24% 0 auto; } [data-tip]::after { display: none; }
 }
