@@ -20,10 +20,15 @@ export const targets = async () => {
     const agree = (m: Float32Array) => { let s = 0; for (let a = 0; a < RS; a++) for (let b = 0; b < TS; b++) s += (m[a * TS + b] - .5) ** 2 * (a + .5); return s; };
     let best = { s: -1, x: S / 2, y: S / 2, r: R0 * k, t: 0 };
     for (const step of [4, 2, 1]) { const o = { ...best }; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (let t = -2; t <= 2; t++) for (const z of [-1, 0, 1]) { const q = { x: o.x + i * step, y: o.y + j * step, r: o.r + z * step, t: o.t + t * step * .006 }, s = agree(sample(q.x, q.y, q.r, q.t)); if (s > best.s) best = { ...q, s }; } }
-    const long = sample(best.x, best.y, best.r * 1.1, best.t); let tip = 0; for (let a = 0; a < RS; a++) if (long[a * TS] >= .5) tip = rad(a) * best.r * 1.1; // the tip sets the scale
+    const long = sample(best.x, best.y, best.r * 1.1, best.t); let tip = 0; for (let a = 0; a < RS; a++) if (long[a * TS] >= .5 && rad(a) * best.r * 1.1 < R0 * k * 1.04) tip = rad(a) * best.r * 1.1; // the tip sets the scale. The white frame lies further out
     out.push({ n, f, cx: X - half + best.x / k, cy: Y - half + best.y / k, r: tip / k, turn: best.t, m: [...sample(best.x, best.y, tip, best.t)].map((v) => +v.toFixed(2)) });
   }
   return out;
+};
+/** A photo cut round and turned, so that it has the scale and the arms of a drawn crystal. */
+export const print = async (t: { f: string; cx: number; cy: number; r: number; turn: number }, S: number) => {
+  const pic = await load(t.f), c = document.createElement("canvas"), g = c.getContext("2d")!, k = S / 2 / (t.r * 1.14); c.width = c.height = S; g.fillStyle = "#070707"; g.fillRect(0, 0, S, S);
+  g.beginPath(); g.arc(S / 2, S / 2, t.r * 1.035 * k, 0, 7); g.clip(); g.translate(S / 2, S / 2); g.rotate(Math.PI / 6 - t.turn); g.scale(k, k); g.imageSmoothingQuality = "high"; g.drawImage(pic.canvas, -t.cx, -t.cy); return c.toDataURL("image/webp", .86);
 };
 let sim: Sim;
 export const outline = (gl: WebGL2RenderingContext, k: Sky) => {

@@ -11,6 +11,6 @@ const run = async (jobs) => { await Promise.all(pages.map(async (p) => { while (
 const snap = (v) => Math.round(Math.min(1, Math.max(0, v)) * 35) / 35, R = Math.random;
 const near = (k) => { const t = R() * 23, w = 1.2 + R() * 4, d = (R() - .5) * .9, web = R() < .25, f = (c, on) => c.map((v, i) => on ? snap(v + d * Math.exp(-(((i - t) / w) ** 2))) : v), sh = R() < .3 ? Math.round((R() - .5) * 5) : 0, s = (c) => sh ? c.map((_, i) => c[Math.min(23, Math.max(0, i + sh))]) : c; return { branch: s(f(k.branch, !web)), web: s(f(k.web, web)) }; };
 const say = (w) => console.log(w, T.map((t) => `${t.n}:${t.best[0].s.toFixed(2)}`).join(" ")), save = () => writeFileSync("tmp/fit.json", JSON.stringify(T));
-await run(Array(many).fill(null)); say("random"); save();
+await run([...await pages[0].evaluate(() => window.CRYSTALS.map((c) => c.sky)), ...Array(many).fill(null)]); say("random"); save();
 for (let i = 0; i < rounds; i++) { await run(T.flatMap((t) => [near(t.best[0].k), near(t.best[0].k), near(t.best[i % 3].k)])); say(`round ${i + 1}`); save(); }
 await b.close();

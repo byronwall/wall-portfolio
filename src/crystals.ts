@@ -31,9 +31,11 @@ export const AIRS = [
   { name: "Fern", b: .98, w: 0, stray: -.45 }, { name: "Web", b: .66, w: .6, stray: .2 },
 ] as const;
 export type Ice = (typeof AIRS)[number];
-/** The same past up to moment `k`, then this ice. Short turns in the air make each click a new crystal. */
+/** Is it this ice from moment `k` on? */
+export const already = (base: Sky, ice: Ice, k: number) => base.branch.slice(k + 2).reduce((s, v) => s + Math.abs(v - ice.b), 0) / (N - k - 2) < .13 && base.web.slice(k + 2).every((v) => Math.abs(v - ice.w) < .2);
+/** The same past up to moment `k`, then this ice. Where it is this ice already, short turns in the air make another one. */
 export const brush = (base: Sky, ice: Ice, k: number): Sky => {
-  const r = Math.random, turns = Array.from({ length: 1 + Math.floor(r() * 2) }, () => ({ at: k + 2 + r() * (N - k - 3), wide: .7 + r() * 1.1, by: ice.stray * (.5 + r() * .5) }));
+  const r = Math.random, turns = Array.from({ length: already(base, ice, k) ? 1 + Math.floor(r() * 2) : 0 }, () => ({ at: k + 2 + r() * (N - k - 3), wide: .7 + r() * 1.1, by: ice.stray * (.5 + r() * .5) }));
   return { branch: base.branch.map((v, i) => i <= k ? v : snap(turns.reduce<number>((s, t) => s + t.by * Math.exp(-(((i - t.at) / t.wide) ** 2)), ice.b))), web: base.web.map((v, i) => i <= k ? v : snap(ice.w)) };
 };
 /** What the weather makes, in words: "plate, fern". */

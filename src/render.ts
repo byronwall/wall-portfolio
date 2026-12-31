@@ -87,7 +87,7 @@ void main(){
   float halo = wide(p, l + 2.);
   back = mix(back, back * .82, clamp(halo * .8, 0., 1.) * (1. - ice));
   float w = max(fwidth(t.b), .001), lost = max(t.a, ring > 0. ? smoothstep(-w, w, t.b - ring) : 0.);
-  vec3 col = mix(back, through, ice * (1. - .74 * lost));
+  vec3 col = mix(back, through, ice * (1. - .58 * lost));
   if (ring > 0.) col = mix(col, vec3(1., .72, .2), (1. - smoothstep(w * .8, w * 2., abs(t.b - ring))) * ice); // the crystal as it was at one moment
   col += (fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))) - .5) / 255.;
   o = vec4(col, ALPHA);

@@ -1,5 +1,5 @@
 import * as fit from "./fit";
-import { AIRS, brush, chance } from "./crystals";
+import { AIRS, brush, chance, pack } from "./crystals";
 import { snap } from "./weather";
 import { CRYSTALS, says } from "./crystals";
 import { LIGHTS, Painter } from "./render";
@@ -37,5 +37,5 @@ const grown = (k: Sky, light: string, S: number, size = 200) => {
 };
 (window as any).faces = (S: number) => AIRS.map((a) => grown(sky([0, a.b, a.w], [1, a.b, a.w]), "Dusk", S).url);
 (window as any).count = CRYSTALS.length;
-Object.assign(window, { AIRS, brush, grown, CRYSTALS, fit, chance, snap, gl });
+Object.assign(window, { pack, AIRS, brush, grown, CRYSTALS, fit, chance, snap, gl });
 document.title = "ready";

@@ -1,7 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal, onMount, type JSX } from "solid-js";
 import { render } from "solid-js/web";
 import "./style.css";
-import { AIRS, CRYSTALS, brush, chance, pack, says, unpack } from "./crystals";
+import { AIRS, CRYSTALS, already, brush, chance, pack, says, unpack } from "./crystals";
 import { LIGHTS, Painter, type Look } from "./render";
 import { cutFile, film, give } from "./save";
 import { Sim, fold } from "./sim";
@@ -15,7 +15,7 @@ const lightOf = (name: string) => LIGHTS.findIndex((l) => l.name === name);
 
 const ICON: Record<string, string> = {
   dice: "M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9 4l3 3 3-3M9 20l3-3 3 3M4 11l4-1-1-4M20 13l-4 1 1 4M7 18l1-4-4-1M17 6l-1 4 4 1",
-  undo: "M4 9h10a6 6 0 0 1 0 12h-3M4 9l5-5M4 9l5 5", redo: "M20 9H10a6 6 0 0 0 0 12h3M20 9l-5-5M20 9l-5 5", play: "M7 4l13 8-13 8z",
+  again: "M20 12a8 8 0 1 1-2.6-5.9M20 3v4.5h-4.5", undo: "M4 9h10a6 6 0 0 1 0 12h-3M4 9l5-5M4 9l5 5", redo: "M20 9H10a6 6 0 0 0 0 12h3M20 9l-5-5M20 9l-5 5", play: "M7 4l13 8-13 8z",
   tray: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z", save: "M12 3v12M7 10l5 5 5-5M4 20h16", link: "M9 15l6-6M10 6l2-2a5 5 0 0 1 7 7l-2 2M14 18l-2 2a5 5 0 0 1-7-7l2-2", done: "M4 12l6 6L20 6", close: "M5 5l14 14M19 5L5 19",
 };
 const Icon = (p: { of: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICON[p.of]} /></svg>;
@@ -46,9 +46,9 @@ function App() {
     asked = 0; if (!done && sim.grow(weather(sky(), SIZE), 11)) { done = true; sim.file(pack(sky())); }
     if (filming()) return; let rest = true;
     if (!playing) { const t = performance.now() - turned, f = clamp(t / MELT), g = clamp((t - MELT * .8) / GROW); melt = f < 1 ? low + (tall - low) * (1 - f * f) : 0; until = g < 1 ? low + (SIZE + 4 - low) * g : 1e9; rest = done && g >= 1; }
-    canvas.dataset.grown = rest && done ? "1" : ""; paint(); if (!rest || !done) ask(); else if (!shown) { shown = true; if (!ring()) show(); }
+    canvas.dataset.grown = rest && done ? "1" : ""; paint(); if (!rest || !done) ask();
   };
-  let low = 0, shown = false;
+  let low = 0;
   const ask = () => { asked ||= requestAnimationFrame(frame); };
   const regrow = (at: number) => {
     stop(); const rho = weather(sky(), SIZE)(2).rho, was = Math.min(sim.held > sim.radius ? SIZE : sim.radius, until);
@@ -90,7 +90,7 @@ function App() {
     if (!point(e.clientX, e.clientY)) sun = [clamp((e.clientX / innerWidth - .5) * 1.6, -.8, .8), .8 - e.clientY / innerHeight * .9];
   };
   const grab = (e: PointerEvent) => {
-    if (e.button || filming()) return; setOpen(""); stop(); let k = point(e.clientX, e.clientY); if (!k) return; quiet = null; canvas.setPointerCapture(e.pointerId);
+    if (e.button || filming()) return; if (open()) return void setOpen(""); stop(); let k = point(e.clientX, e.clientY); if (!k) return; quiet = null; canvas.setPointerCapture(e.pointerId);
     canvas.onpointermove = (f) => { k = point(f.clientX, f.clientY); };
     canvas.onpointerup = (f) => { let_(); quiet = [f.clientX, f.clientY]; if (k) change({ sky: brush(sky(), AIRS[ice()], k) }); };
     const let_ = canvas.onpointercancel = () => { canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = null; rest(); };
@@ -148,7 +148,7 @@ function App() {
     addEventListener("hashchange", () => { const s = read(); if (pack(s.sky) !== pack(sky()) || s.light !== state().light) { keep(); put(s); } });
     addEventListener("keydown", (e) => {
       if (filming()) return; const z = e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey);
-      if (z) { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (e.key === "Escape") setOpen(""); else if (e.key === " " && !(e.target as Element).closest("button")) { e.preventDefault(); change({ sky: chance() }); }
+      if (z) { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (e.key === "Escape") { setOpen(""); (document.activeElement as HTMLElement)?.blur(); } else if (e.key === " " && !(e.target as Element).closest("button")) { e.preventDefault(); change({ sky: chance() }); }
     });
     addEventListener("pointerdown", (e) => { if (open() === "save" && !(e.target as Element).closest(".saver")) setOpen(""); });
   });
@@ -156,14 +156,14 @@ function App() {
   return <main style={{ "--back": LIGHTS[state().light].sky[1] }} classList={{ filming: filming() }}>
     <canvas ref={canvas} class="ice" classList={{ on: !!aim() }} aria-label={`A snow crystal: ${says(sky())}`} onPointerMove={hover} onPointerDown={grab} onPointerLeave={() => { if (!showing) rest(); }} />
     <Show when={fault()}><p class="fault">{fault()}</p></Show>
-    <Show when={aim()}>{(a) => <div class="aim" classList={{ left: a()[0] > innerWidth - 150 }} style={{ transform: `translate(${a()[0]}px, ${a()[1]}px)` }} aria-hidden="true"><span><img src={faces[ice()]} alt="" />{AIRS[ice()].name}</span></div>}</Show>
+    <Show when={aim()}>{(a) => <div class="aim" classList={{ left: a()[0] > innerWidth - 150 }} style={{ transform: `translate(${a()[0]}px, ${a()[1]}px)` }} aria-hidden="true"><span><img src={faces[ice()]} alt="" />{AIRS[ice()].name}<Show when={already(sky(), AIRS[ice()], Math.round(ring() / SIZE * (N - 1)))}><Icon of="again" /></Show></span></div>}</Show>
     <section class="slide" ref={slide} aria-label="Weather">
       <div class="label"><b>{tray() < 0 ? "Snow study" : CRYSTALS[tray()].name}</b><span>{says(sky())}</span></div>
       <div class="airs" role="radiogroup" aria-label="Ice to start at a ring"><For each={AIRS}>{(a, i) => <button role="radio" aria-checked={ice() === i()} classList={{ lit: ice() === i() }} onClick={() => pick(i())}><img src={faces[i()]} alt="" width="56" height="56" />{a.name}</button>}</For></div>
       <div class="glass">
-        <div class="ends"><svg viewBox="0 0 24 24"><path d={ICON.dice} /></svg><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /></svg></div>
+        <div class="ends"><span>fern</span><span>plate</span></div>
         <Lane of="branch" h={62} tip="How much it branches, from the center to the tips" />
-        <div class="ends one" data-tip="Thin ice between the arms"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 8l4 2v4l-4 2-4-2v-4z" /></svg></div>
+        <div class="ends one"><span>web</span></div>
         <Lane of="web" h={24} tip="How much thin ice fills the gaps" />
         <span /><div class="axis"><span>center</span><span>tips</span></div>
       </div>
