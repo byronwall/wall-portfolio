@@ -32,7 +32,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: roun
 .menu button { display: flex; justify-content: space-between; width: 100%; padding: 8px 9px; border-radius: 3px; } .menu i { font-style: normal; color: var(--soft); }
 [data-tip]::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); right: 12px; background: var(--ink); color: #fff; padding: 4px 8px; border-radius: 3px; white-space: nowrap; font-size: 12px; opacity: 0; pointer-events: none; transition: opacity var(--quick); z-index: 2; }
 
-.tray { position: absolute; inset: 0 0 150px; overflow-y: auto; scrollbar-gutter: stable; background: var(--glass); padding: 22px 60px 40px; }
+.tray { z-index: 1; position: absolute; inset: 0 0 150px; overflow-y: auto; scrollbar-gutter: stable; background: var(--glass); padding: 22px 60px 40px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; max-width: 1560px; margin: auto; }
 .grid button { text-align: left; border-radius: 5px; padding: 5px 5px 7px; } .grid img { display: block; width: 100%; height: auto; border-radius: 3px; } .grid span { display: block; padding: 6px 3px 0; font: italic 16px/1.2 "Iowan Old Style", Palatino, Georgia, serif; } .grid .lit { background: var(--pick); }
 .pairs { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); } .pairs p { grid-column: 1 / -1; font-size: 15px; padding: 0 5px; } .pairs .credit { font-size: 13px; color: var(--soft); } .pairs button { display: grid; grid-template-columns: 1fr 1fr; background: #070707; color: #f4f7fa; overflow: hidden; padding: 0 0 8px; } .pairs img { border-radius: 0; } .pairs span { grid-column: 1 / -1; text-align: center; padding: 2px 0 0; }
