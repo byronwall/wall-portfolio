@@ -79,7 +79,7 @@ function App() {
   const flake = (now: number) => { // one frame of the field
     let e = 0; const quick = calmly();
     if (fly) { const f = quick ? 1 : clamp((now - fly.t0) / FLY), g = ease(f), { a, b } = fly; cam = { z: Math.exp(Math.log(a.z) + (Math.log(b.z) - Math.log(a.z)) * g), x: 0, y: 0 }; const h = Math.abs(a.z - b.z) < 1e-6 ? g : (1 / cam.z - 1 / a.z) / (1 / b.z - 1 / a.z); cam.x = a.x + (b.x - a.x) * h; cam.y = a.y + (b.y - a.y) * h; e = fly.into ? g : 1 - g; if (f >= 1) { const q = fly; fly = null; if (q.into) { setFocus(true); q.then?.(); return ask(); } q.then?.(); } }
-    else if (place() === "snow" && !quick && !drag && !over()) { const want = now - busy > 1600 ? 1 : 0; wind += (want - wind) * .02; cam.y += wind * .00085 * Math.min(40, now - last) ; }
+    else if (place() === "snow" && !quick && !drag && !over()) { const want = now - busy > 1600 ? 1 : 0; wind += (want - wind) * (want ? .02 : .2); cam.y += wind * .00085 * Math.min(40, now - last) ; }
     last = now; field.grow(fly ? 4 : 8);
     const d = fitCanvas(), w = canvas.width, h = canvas.height, q = room(), all = spots(box()).filter((s) => !fly || s.key !== spot.key), mine = fly ? [spot] : [], first = !cells++;
     const list = [...all, ...mine].map((s) => ({ s, g: field.want(s.sky, { wait: place() === "snow" ? Math.random() * (first ? 2600 : 900) : 0 }), p: onto(s) })).filter(({ s, p }) => fly && s.key === spot.key || (p.x + p.r > q.x - q.w / 2 && p.x - p.r < q.x + q.w / 2 && p.y + p.r > 0 && p.y - p.r < q.y + q.h / 2));
@@ -140,7 +140,7 @@ function App() {
   const enter = (s: Spot, photo = 0, more = false) => {
     const g = field.get(s.sky); setOver(null); setOpen(""); if (!more) { setPast([]); setNext([]); } else keep(); cams[place()] = cam; spot = s;
     setState({ sky: s.sky, photo }); const rho = weather(s.sky, SIZE)(2).rho; stop(); melt = 0;
-    if (g?.seed?.done) { sim.lend(pack(s.sky), g.seed.leaf); sim.recall(pack(s.sky), 0, rho); turned = -1e9; } else { sim.held = 0; sim.seed(rho); turned = performance.now() + FLY - MELT; low = 3; tall = 3; }
+    if (g?.seed?.done) { sim.lend(pack(s.sky), g.seed.leaf); sim.recall(pack(s.sky), 0, rho); turned = -1e9; } else if (g?.seed) { field.bed.show(g.seed); sim.take(g.seed); turned = -1e9; } else { sim.held = 0; sim.seed(rho); turned = performance.now() + FLY - MELT; low = 3; tall = 3; }
     done = false; canvas.dataset.grown = ""; history.pushState({ in: true }, "", `#${pack(s.sky)}.${light()}${photo ? `.${photo}` : ""}`); fly = { t0: performance.now(), a: cam, b: close(), into: true }; ask();
   };
   const leave = () => { if (history.state?.in) history.back(); else out(); };

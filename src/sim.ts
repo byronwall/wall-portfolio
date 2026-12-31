@@ -123,6 +123,8 @@ export class Sim {
   }
   /** Take a finished crystal that was grown somewhere else. */
   lend(name: string, l: Leaf) { if (this.album.has(name)) return; const held = this.held, at = this.leaf[this.at]; this.leaf[this.at] = l; this.file(name); this.leaf[this.at] = at; this.held = held; }
+  /** Go on with a crystal that another bed has grown this far. */
+  take(s: Seedling) { for (const l of this.leaf) this.copy(s.leaf, l); this.spare.push(...this.moments.splice(0)); this.at = 0; this.steps = 0; this.held = 0; this.radius = s.radius; this.rho = s.rho; }
   /** The last kept moment before the tip was at `radius`. */
   before(radius: number) { return this.moments.findLast((m) => m.radius <= radius); }
   /** When the ice at a texel froze, or 0. */
