@@ -25,6 +25,7 @@ Start `pnpm dev` (port 5207) first.
 
 - `pnpm check`: types.
 - `node tools/walk.mjs`: walks each view with a real mouse.
-- `node tools/perf.mjs`: frame times for each view.
+- `node tools/perf.mjs`: frame times for each view. Add `lab` for scientist mode.
 - `node tools/same.mjs`: the ice is the same on two servers.
+- `node tools/tiles.mjs`: the small pictures of scientist mode look like the crystals that they open, for each setting of the 48.
 - `pnpm one` builds `dist-one/index.html`, one file.

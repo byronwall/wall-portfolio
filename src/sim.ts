@@ -14,8 +14,8 @@ export const MOST = 48;
 const BATCH = 24;
 /** Vapor is followed this far out from the tip. Beyond it the air is as damp as the weather says. */
 const REACH = 1.3, ROOM = 16;
-/** Batches in each ms while a person watches. */
-const PACE = .36;
+/** Batches in each ms while a person watches, and the most in one go. */
+const PACE = .36, MOST_RUN = 14;
 /** Rows of a plot in the table of its air: two of numbers, seven of gains. */
 const ROWS = 9;
 // The GPU keeps the tip of each plot (R: radius, radius one batch before, batches, 1 when in use) and the air at each radius (A).
@@ -102,7 +102,7 @@ export type Seedling = { weather: Weather; leaf: Leaf; radius: number; steps: nu
 export class Bed {
   readonly W: number; readonly H: number; readonly sheet: Leaf[]; at = 0; readonly tip: Leaf[]; k = 0; ends: [number, number];
   private gl; private n; private across; private step; private tips; private air: Leaf; private seeds: (Seedling | null)[]; private blank = new Map<number, Leaf>(); private spare: Leaf[] = [];
-  private pbo; private back; private wait: WebGLSync | null = null; private sent: (Seedling | null)[] = []; private then = 0; private owed = 0;
+  private pbo; private back; private wait: WebGLSync | null = null; private sent: (Seedling | null)[] = []; private then = 0; private owed = 0; private cap = MOST_RUN; private askedAt = 0;
   constructor(gl: WebGL2RenderingContext, size: number, n = MOST, across = 8) {
     if (!gl.getExtension("EXT_color_buffer_float")) throw new Error("This browser cannot draw to float textures.");
     this.gl = gl; this.n = n; this.across = across; this.W = Math.ceil(size * REACH + ROOM) + 4; this.H = (this.W >> 1) + 1; this.ends = [size, Math.ceil(LONGEST / BATCH)]; this.seeds = Array(n).fill(null);
@@ -167,12 +167,12 @@ export class Bed {
     }
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
   }
-  /** How many batches the time since the last call is worth. */
-  due() { const t = performance.now(); this.owed += Math.min(40, t - this.then) * PACE; this.then = t; const n = Math.floor(this.owed); this.owed -= n; return n; }
+  /** How many batches the time since the last call is worth. None while the GPU still works on the last ones: a queue there makes every read wait. A slow GPU gets fewer at a time. */
+  due() { if (this.wait) return 0; const t = performance.now(); this.owed += Math.min(40, t - this.then) * PACE; this.then = t; const n = Math.min(this.cap, Math.floor(this.owed)); this.owed = Math.min(1, this.owed - n); return n; }
   /** Ask for the tips as they are now. They come in a later frame, so that nothing waits. */
   ask() {
     const { gl } = this; if (this.wait) return; gl.bindFramebuffer(gl.FRAMEBUFFER, this.tip[this.k].f); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo); gl.readPixels(0, 0, this.n, 1, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-    this.wait = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); this.sent = [...this.seeds];
+    this.wait = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); this.sent = [...this.seeds]; this.askedAt = performance.now();
   }
   /** Forget what was asked for: the tips have been set since. */
   drop() { if (this.wait) this.gl.deleteSync(this.wait); this.wait = null; }
@@ -180,7 +180,7 @@ export class Bed {
   read(now = false) {
     const { gl } = this;
     if (now) { this.drop(); this.sent = [...this.seeds]; gl.bindFramebuffer(gl.FRAMEBUFFER, this.tip[this.k].f); gl.readPixels(0, 0, this.n, 1, gl.RGBA, gl.FLOAT, this.back); }
-    else { if (!this.wait || gl.clientWaitSync(this.wait, 0, 0) === gl.TIMEOUT_EXPIRED) return null; this.drop(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, this.back); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); }
+    else { if (!this.wait || gl.clientWaitSync(this.wait, 0, 0) === gl.TIMEOUT_EXPIRED) return null; const lag = performance.now() - this.askedAt; this.cap = lag > 70 ? Math.max(3, Math.floor(this.cap * .7)) : lag < 50 ? Math.min(MOST_RUN, this.cap + 1) : this.cap; this.drop(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, this.back); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); }
     for (let i = 3; i < this.back.length; i += 4) if (this.back[i] > 1) console.error("A tip ran further in one batch than the table of gains goes.");
     return this.back;
   }
@@ -205,6 +205,8 @@ export class Sim {
   /** Finished crystals by name, so that an undo is there at once. */
   private album = new Map<string, Leaf>();
   private spare: Leaf[] = []; private bed: Bed; private air?: Float32Array; private draft: Leaf;
+  /** The finished ice, read once, so that a pointer over it does not wait for the GPU. */
+  private ice: Float32Array | null = null; private still = false;
   constructor(gl: WebGL2RenderingContext, size: number) {
     this.gl = gl; this.size = size; this.bed = new Bed(gl, size, 1, 1); this.W = this.bed.W; this.H = this.bed.H; this.ghost = this.make(); this.draft = this.make();
   }
@@ -214,7 +216,7 @@ export class Sim {
   get texture() { return this.leaf[this.at].t; }
   /** Where the GPU keeps the tip. */
   get tip() { return { t: this.bed.tip[this.bed.k].t, i: 0 }; }
-  private set(radius: number, was: number, steps: number) { this.radius = radius; this.was = was; this.steps = steps; this.bed.mark(0, radius, was, steps); this.bed.drop(); }
+  private set(radius: number, was: number, steps: number) { this.ice = null; this.still = false; this.radius = radius; this.was = was; this.steps = steps; this.bed.mark(0, radius, was, steps); this.bed.drop(); }
   seed(rho: number) {
     const { gl, W, H } = this, a = new Float32Array(W * H * 4);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (x <= 2) { a[i + 2] = 1; a[i + 3] = 1; } else a[i] = rho; }
@@ -250,13 +252,14 @@ export class Sim {
   lend(name: string, l: Leaf) { if (this.album.has(name)) return; const held = this.held; this.file(name, l); this.held = held; }
   /** Go on with a crystal that a bed has grown this far. Its tip comes over on the GPU. */
   take(s: Seedling) {
-    const { gl } = this; s.bed.show(s); for (const l of this.leaf) this.copy(s.leaf, l); this.spare.push(...this.moments.splice(0)); this.held = 0; this.radius = this.was = s.radius; this.steps = 0; this.bed.drop();
+    const { gl } = this; this.ice = null; this.still = false; s.bed.show(s); for (const l of this.leaf) this.copy(s.leaf, l); this.spare.push(...this.moments.splice(0)); this.held = 0; this.radius = this.was = s.radius; this.steps = 0; this.bed.drop();
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, s.bed.tip[s.bed.k].f); for (const l of this.bed.tip) { gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, l.f); gl.blitFramebuffer(s.i, 0, s.i + 1, 1, 0, 0, 1, 1, gl.COLOR_BUFFER_BIT, gl.NEAREST); }
   }
   /** The last kept moment before the tip was at `radius`. */
   before(radius: number) { return this.moments.findLast((m) => m.radius <= radius); }
   /** When the ice at a texel froze, or 0. */
   froze(x: number, y: number) {
+    if (this.still && !this.held) return (this.ice ??= this.read())[(y * this.W + x) * 4 + 3] || 0;
     const { gl } = this, hit = new Float32Array(4), get = (l: Leaf) => { gl.bindFramebuffer(gl.FRAMEBUFFER, l.f); gl.readPixels(x, y, 1, 1, gl.RGBA, gl.FLOAT, hit); return hit[3]; };
     return get(this.leaf[this.at]) || (this.held && get(this.ghost) <= this.held ? hit[3] : 0);
   }
@@ -276,7 +279,7 @@ export class Sim {
     };
     this.air = bed.tell(0, weather, this.air); bed.ends = [end, Math.ceil(most / BATCH)];
     if (ms === Infinity) { while (!done()) { bed.run(16, [0]); this.copy(this.leaf[this.at], this.draft); learn(bed.read(true)); } return true; }
-    learn(bed.read()); if (done()) return true;
+    learn(bed.read()); if (done()) return this.still = true; this.still = false; this.ice = null;
     bed.run(bed.due(), [0]); if (!bed.waits) { this.copy(this.leaf[this.at], this.draft); bed.ask(); } return false;
   }
   read() {

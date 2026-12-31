@@ -12,6 +12,7 @@ import { Search, closest, drawing, type Match, type Stroke } from "./match";
 import { SHOWN, STARTS, Sketch } from "./sketch";
 import { notes, type Note } from "./notes";
 import { Science } from "./science";
+import { chalk } from "./tile";
 import { Sim, fold } from "./sim";
 import { N, clamp, snap, weather, type Sky } from "./weather";
 
@@ -155,7 +156,7 @@ function App() {
     let e = 0; const quick = calmly();
     if (fly) { const f = quick ? 1 : clamp((now - fly.t0) / FLY), g = ease(f), { a, b } = fly; cam = { z: Math.exp(Math.log(a.z) + (Math.log(b.z) - Math.log(a.z)) * g), x: 0, y: 0 }; const h = Math.abs(a.z - b.z) < 1e-6 ? g : (1 / cam.z - 1 / a.z) / (1 / b.z - 1 / a.z); cam.x = a.x + (b.x - a.x) * h; cam.y = a.y + (b.y - a.y) * h; e = fly.into ? g : 1 - g; if (f >= 1) { const q = fly; fly = null; if (q.into) { setFocus(true); q.then?.(); return ask(); } q.then?.(); } }
     else if (place() === "snow" && !quick && !drag && !over()) { const want = now - busy > 1600 ? 1 : 0; wind += (want - wind) * (want ? .02 : .2); cam.y += wind * .0003 * Math.min(40, now - last) ; }
-    last = now; field.grow();
+    last = now; drawn = false; field.grow();
     if (hunt) { if (place() !== "draw") rest(); else { hunt.step(6); if (now - hunted > 8000 && !over()) { const b = best(hunt.best); rest(); setHits(b); b.forEach((m) => field.want(m.sky, { ms: 1800 })); } } }
     else if (now - drawnAt > 2600 && place() === "draw" && !fly) seek();
     const d = fitCanvas(), w = canvas.width, h = canvas.height, q = room(), one = room(true), pen = place() === "draw" && !fly && size() ? sketched(now, d) : [], all = spots(box()).filter((s) => !fly || s.key !== spot.key), mine = fly ? [spot] : [], first = !cells++;
@@ -175,10 +176,10 @@ function App() {
     if (rest && done && !playing && intro() && !leaving) leaving = window.setTimeout(() => { if (intro() && focus()) { out(); setIntro(false); } }, 900);
     if (rest && done && !playing && !intro() && !like().length) { const all = lab() ? ladder() : kin(sky()); all.forEach((k) => { field.want(k, { ms: 1800 }); }); setLike(all); }
     const busy1 = !offer() && like().some((k, i) => boxes[i]?.dataset.is !== `${pack(k)}.${light()}`); if (offer() || busy1 && !playing) preview();
-    canvas.dataset.grown = rest && done ? "1" : ""; if (rest && done && !playing) { if (!told().length) { setPage(0); setTold(explain()); } } else if (told().length) setTold([]); still = rest && done && !!offer(); if (!still || !drawn) { paint(); drawn = still; } clearTimeout(calm);
+    canvas.dataset.grown = rest && done ? "1" : ""; if (rest && done && !playing) { if (!told().length) { setPage(0); setTold(explain()); } } else if (told().length) setTold([]); still = rest && done && !!offer(); if (!rest || !done || !drawn) { paint(); drawn = rest && done; } clearTimeout(calm);
     if (!rest || !done || offer() || busy1) ask(); else calm = window.setTimeout(() => { if (asked || filming() || playing || !focus()) return; still = true; paint(); }, 160);
   };
-  createEffect(() => { if (open() !== "science" && field) stir(); });
+  createEffect(() => { intro(); light(); mode(); if (open() !== "science" && field) stir(); }); // what a still crystal is drawn with
   let low = 0, drawn = false, leaving = 0;
   /** Crystals like the one on the screen, offered when it is done. */
   const [like, setLike] = createSignal<Sky[]>([]);
@@ -317,24 +318,16 @@ function App() {
     const at = ringAt(k), m = sim.before(at); field.halt(); const all = AIRS.map((a) => ({ name: a.name, sky: brush(sky(), a, k) }));
     all.forEach((o) => { const g = field.want(o.sky, { from: m, low: at, ms: 1500 }); if (!g.seed?.done) g.born = performance.now(); }); setOffer({ k, x, y, all }); stir();
   };
-  const boxes: HTMLCanvasElement[] = [], posts: (Post & { is: string; done: boolean })[] = []; let pixels: Uint8ClampedArray<ArrayBuffer> | null = null, beat = 0;
-  /** A very small picture loses thin ice. Here each line is made two pixels wider, and the ice is nearly white, for a dark tile. */
-  const bold = (a: Uint8ClampedArray, n: number) => {
-    const from = new Uint8ClampedArray(a); const R = 2;
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      const o = (y * n + x) * 4; let k = o, most = from[o + 3];
-      if (most < 250) for (let j = Math.max(0, y - R); j <= Math.min(n - 1, y + R); j++) for (let i = Math.max(0, x - R); i <= Math.min(n - 1, x + R); i++) { const q = (j * n + i) * 4, v = from[q + 3] * (Math.hypot(i - x, j - y) > R ? .5 : 1); if (v > most) { most = v; k = q; } }
-      const own = from[k + 3] || 1, t = most > from[o + 3] + 40 ? 1 : clamp(((from[k] + from[k + 1] + from[k + 2]) / 3 / own - .5) / .4); a[o] = 128 + 127 * t; a[o + 1] = 168 + 87 * t; a[o + 2] = 212 + 43 * t; a[o + 3] = most > 90 ? 255 : most * 2.8;
-    }
-  };
-  const preview = () => { // each small picture is drawn, then asked for, and put in its box when the GPU has it
-    const all = offer()?.all.map((q) => q.sky) ?? like(); field.grow(); if (beat++ % 2) return; const n = 256; pixels ??= new Uint8ClampedArray(n * n * 4);
+  const boxes: HTMLCanvasElement[] = [], posts: (Post & { is: string; done: boolean; at: number })[] = []; let pixels: Uint8ClampedArray<ArrayBuffer> | null = null, beat = 0;
+  /** Each small picture is drawn, then asked for, and put in its box when the GPU has it. At most four are asked for at a time, the oldest first. */
+  const preview = () => {
+    const all = offer()?.all.map((q) => q.sky) ?? like(), n = 256; field.grow(); if (beat++ % 2) return; pixels ??= new Uint8ClampedArray(n * n * 4); const todo: { i: number; at: number; ask: () => void }[] = [];
     all.forEach((s, i) => {
       const c = boxes[i], g = field.want(s), key = `${pack(s)}.${light()}`, p = posts[i]; g.seen = performance.now(); if (!c || !g.seed) return;
-      if (p?.s) { if (painter.got(p, pixels!) && p.is === key) { if (!offer()) bold(pixels!, n); c.getContext("2d")!.putImageData(new ImageData(pixels!, n, n), 0, 0); c.dataset.is = p.done ? key : ""; } return; }
-      if (c.dataset.is === key) return;
-      const on = field.moving(g); field.draw([{ g, px: 230 }], light(), 0, true); if (g.card?.n === n) posts[i] = { ...painter.post(g.card, p), is: key, done: !on };
+      if (p?.s) { if (painter.got(p, pixels!) && p.is === key) { if (!offer()) chalk(pixels!); c.getContext("2d")!.putImageData(new ImageData(pixels!, n, n), 0, 0); c.dataset.is = p.done ? key : ""; } return; }
+      if (c.dataset.is !== key) todo.push({ i, at: p?.is === key ? p.at : 0, ask: () => { const on = field.moving(g); field.draw([{ g, px: 230 }], light(), 0, true); if (g.card?.n === n) posts[i] = { ...painter.post(g.card, p), is: key, done: !on, at: performance.now() }; } });
     });
+    todo.sort((a, b) => a.at - b.at).slice(0, Math.max(0, 4 - all.filter((_, i) => posts[i]?.s).length)).forEach((q) => q.ask());
   };
   const take = (s: Sky) => { const g = field.get(s); if (g?.seed?.done) sim.lend(pack(s), g.seed.leaf); change({ sky: s }, true); };
 

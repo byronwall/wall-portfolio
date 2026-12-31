@@ -5,9 +5,9 @@ const { chromium } = createRequire(process.env.PW ?? new URL("../../plan-viewer/
 const [, , a = "http://localhost:5207/", z = "http://localhost:5217/", n = "50"] = process.argv;
 const b = await chromium.launch({ channel: "chrome", args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--use-mock-keychain", "--password-store=basic"] });
 const grow = async (url) => {
-  const p = await b.newPage(); p.on("pageerror", (e) => console.log("ERR", e.message)); p.on("console", (m) => m.type() === "error" && console.log("ERR", m.text())); await p.routeWebSocket(/./, () => {}); await p.goto(url + "lab.html"); await p.waitForFunction(() => document.title === "ready");
+  const p = await b.newPage(); p.on("pageerror", (e) => console.log("ERR", e.message)); p.on("console", (m) => m.type() === "error" && console.log("ERR", m.text())); await p.routeWebSocket(/./, () => {}); await p.goto(url + "lab.html");
   const r = await p.evaluate(async (n) => {
-    const { Sim, Bed } = await import("/src/sim.ts"), { weather, N } = await import("/src/weather.ts"), { CRYSTALS, chance } = await import("/src/crystals.ts"), gl = window.gl;
+    const { Sim, Bed } = await import("/src/sim.ts"), { weather, N } = await import("/src/weather.ts"), { CRYSTALS, chance } = await import("/src/crystals.ts"), gl = document.createElement("canvas").getContext("webgl2");
     let s = 2026; const rand = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     const skies = [...CRYSTALS.map((c) => c.sky), ...Array.from({ length: n }, () => chance(rand))], frame = () => new Promise((ok) => requestAnimationFrame(ok));
     const hash = (a) => { const u = new Uint32Array(a.buffer); let h = 0, ice = 0; for (let i = 3; i < u.length; i += 4) if (a[i] > 0) { ice++; h = (Math.imul(h, 31) + u[i]) | 0; h = (Math.imul(h, 31) + u[i - 1]) | 0; } return `${ice}:${h}`; };

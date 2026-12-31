@@ -1,4 +1,4 @@
-// Times what a person feels, frame by frame. node tools/perf.mjs [url] [2560x1300@2] [storm|one|tray] [fence]
+// Times what a person feels, frame by frame. node tools/perf.mjs [url] [2560x1300@2] [storm|one|tray|lab] [fence]
 // Each frame: gap = time since the last frame, cpu = time in the frame's script, gpu = GPU time of its WebGL calls (timer query).
 // With "fence" each frame ends with a readPixels, so `cost` is script + GPU, and the gaps are not what a person sees.
 import { createRequire } from "node:module";
@@ -29,6 +29,7 @@ await p.addInitScript((fence) => {
   });
   new PerformanceObserver((l) => { for (const e of l.getEntries()) (F.long ??= []).push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ entryTypes: ["longtask"] });
 }, fence);
+const sums = {}; // for perf-lab: totals of each part, by its letter
 const now = () => p.evaluate(() => performance.now());
 /** The frames between two times, as numbers. */
 const cut = async (name, t0, t1, extra = {}) => {
@@ -36,7 +37,7 @@ const cut = async (name, t0, t1, extra = {}) => {
     const f = window.__f.frames.filter((f) => f.at >= t0 && f.at <= t1), s = (k) => { const v = f.map((x) => x[k]).filter((x) => x >= 0).sort((a, b) => a - b), at = (q) => +(v[Math.min(v.length - 1, Math.floor(v.length * q))] ?? 0).toFixed(1); return v.length ? `${at(.5)} / ${at(.95)} / ${at(1)}` : "none"; };
     return { frames: f.length, fps: +(f.length / Math.max(1, t1 - t0) * 1000).toFixed(1), "gap ms (med / p95 / max)": s("gap"), "over 25 ms": f.filter((x) => x.gap > 25).length, "over 50 ms": f.filter((x) => x.gap > 50).length, "cpu ms": s("cpu"), "gpu ms": s("gpu"), "cost ms (fenced)": s("cost"), parts: Object.fromEntries(Object.entries(f.reduce((a, x) => { for (const k in x.parts) a[k] = (a[k] ?? 0) + x.parts[k]; return a; }, {})).map(([k, v]) => [k, +(v / Math.max(1, f.length)).toFixed(2)])), "long tasks (count, longest ms)": ((l) => `${l.length}, ${Math.max(0, ...l)}`)((window.__f.long ?? []).filter(([a]) => a >= t0 && a <= t1).map(([, d]) => d)) };
   }, [t0, t1]);
-  console.log(JSON.stringify({ what: name, ms: Math.round(t1 - t0), ...extra, ...r }));
+  console.log(JSON.stringify({ what: name, ms: Math.round(t1 - t0), ...extra, ...r })); const k = name.split(/[: ]/)[0]; sums[`${k}_ms`] = (sums[`${k}_ms`] ?? 0) + t1 - t0; sums[`${k}_worst_gap`] = Math.max(sums[`${k}_worst_gap`] ?? 0, +r["gap ms (med / p95 / max)"].split(" / ")[2]); sums[`${k}_slow_frames`] = (sums[`${k}_slow_frames`] ?? 0) + r["over 25 ms"];
 };
 const field = () => p.waitForFunction(() => { const [a, b] = (document.querySelector("canvas.ice").dataset.field ?? "0/1").split("/"); return a === b && +b > 0; }, null, { timeout: +(process.env.T ?? 30) * 1000, polling: 50 }).catch(() => console.log("  not all grown in time"));
 const grown = () => p.waitForFunction(() => document.querySelector("canvas.ice").dataset.grown === "1", null, { timeout: 90000, polling: 16 });
@@ -52,8 +53,16 @@ const one = async () => { // into one crystal, a ring, the five previews, four e
   t = await now(); await p.waitForTimeout(1500); await cut("e2: offer open, at rest", t, await now());
   t = await now(); await p.click(".four"); await p.waitForTimeout(900); await field(); await cut("f: four endings, grown", t, await now());
 };
-await p.goto(base + (what === "tray" ? "#plate.0" : ""));
-if (what === "tray") { await field(); await cut("g: The 48, load to all grown", 0, await now(), { "first crystal ms": await first() }); const t = await now(); await p.waitForTimeout(2000); await cut("g2: The 48 at rest", t, await now()); }
+/** Scientist mode: "Six oars" with the settings of the model, and its 19 small pictures. */
+const lab = async () => {
+  const tiles = () => p.waitForFunction(() => { const c = [...document.querySelectorAll(".rungs button:not(:disabled) canvas")]; return c.length > 5 && c.every((c) => c.dataset.is) && document.querySelector("canvas.ice").dataset.grown === "1"; }, null, { timeout: 60000, polling: 50 });
+  await tiles(); await cut("h: scientist mode, load to all small pictures", 0, await now());
+  for (const [r, i] of [[2, 1], [2, 4]]) { const t = await now(); await p.click(`.rung:nth-child(${r}) button:nth-of-type(${i})`); await p.evaluate(() => document.querySelectorAll(".rungs canvas").forEach((c) => { c.dataset.is = ""; })); /* the old pictures do not count */ await tiles(); await cut(`h2: click small picture ${r}, ${i} to all new ones`, t, await now()); }
+  const l = await (await p.$(".lane.dial")).boundingBox(), t = await now(); await p.mouse.move(l.x + 20, l.y + 40); for (let i = 0; i < 60; i++) { await p.mouse.move(l.x + 20, l.y + 40 + i * 4); await p.waitForTimeout(16); } await cut("h3: pointer along a curve", t, await now());
+};
+await p.goto(base + (what === "tray" ? "#plate.0" : what === "lab" ? "#m7777777777777777777777777mq4q4q4q4q4q4q4q4q4q4q49i9i9i9i9i9i9i9i9i9i9i9icwrrrrrrrrrrrrrrrrrrrrrrngngngngngngngngngngngngtmzzzzzzzzzzzzzzzzzzzzzz000000000000000000000000000000000000000000000000at.0" : ""));
+if (what === "lab") await lab();
+else if (what === "tray") { await field(); await cut("g: The 48, load to all grown", 0, await now(), { "first crystal ms": await first() }); const t = await now(); await p.waitForTimeout(2000); await cut("g2: The 48 at rest", t, await now()); }
 else {
   await p.waitForFunction(() => window.flakes?.().length); const on = (await flakes())[0]; await p.mouse.move(on.x, on.y); // the pointer on a crystal holds the storm still, so that the first crystals can all finish
   await field(); let t = await now(); await cut("a: first view, load to all grown (no drift)", 0, t, { "first crystal ms": await first(), crystals: await p.evaluate(() => document.querySelector("canvas.ice").dataset.field) });
@@ -66,4 +75,4 @@ else {
   } else { const f = (await flakes())[0]; await p.mouse.move(f.x, f.y); await p.waitForTimeout(300); const g = (await flakes()).find((q) => q.key === f.key); await p.mouse.click(g.x, g.y); await one(); }
 }
 if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
-await b.close();
+console.log(`PERF ${JSON.stringify(sums)}`); await b.close();
