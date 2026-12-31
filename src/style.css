@@ -15,8 +15,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: roun
 /* The controls stand at the left, so that the ice has the whole height. */
 .side { z-index: 2; position: absolute; left: 0; top: 0; bottom: 0; width: 248px; display: flex; flex-direction: column; background: var(--glass); box-shadow: 0 0 24px #0b16282e; padding: 12px 12px 14px; }
 nav { display: grid; gap: 1px; padding-bottom: 10px; } .go { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 9px; border-radius: 4px; text-align: left; transition: background var(--quick); } .go svg { width: 17px; height: 17px; } .go i { font-style: normal; margin-left: auto; color: var(--soft); font-variant-numeric: tabular-nums; } .go.lit { background: var(--pick); }
-.label { background: var(--frost); padding: 9px 11px; margin: 0 -12px; padding-inline: 21px; display: flex; flex-direction: column; gap: 3px; height: 74px; overflow: hidden; }
+.label { background: var(--frost); padding: 9px 11px; margin: 0 -12px; padding-inline: 21px; display: flex; flex-direction: column; gap: 3px; height: 74px; }
 .label b { font: italic 20px/1.1 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; } .label span { color: var(--soft); text-wrap: pretty; }
+.label { position: relative; } .label .btn { position: absolute; right: 12px; top: 5px; } .label [data-tip]::after { left: auto; right: 0; bottom: auto; top: 100%; }
 .glass { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-top: 12px; }
 .heads { position: relative; height: 32px; } .heads span { position: absolute; translate: -50% 0; } .glyph { display: block; width: 24px; height: 24px; stroke-width: 1.3; color: #31537d; }
 .lanes { position: relative; flex: 1; min-height: 0; display: flex; gap: 4px; } .lanes > span { position: absolute; left: 6px; color: var(--soft); font-size: 12px; line-height: 14px; pointer-events: none; } .tips { top: 5px; } .mid { bottom: 5px; } 
@@ -44,6 +45,11 @@ nav { display: grid; gap: 1px; padding-bottom: 10px; } .go { display: flex; alig
 .offer { position: absolute; z-index: 3; width: 476px; height: 186px; display: grid; grid-template: auto auto auto / repeat(5, 1fr); gap: 2px; padding: 9px 8px 7px; background: var(--glass); border-radius: 7px; box-shadow: 0 8px 28px #0b162848, 0 0 0 2px #ffb833; } .offer h2 { grid-column: 1 / -1; font-size: 13px; font-weight: 600; padding: 0 4px 3px; }
 .offer button { border-radius: 5px; padding: 4px 4px 5px; font-size: 12px; transition: background var(--quick); } .offer canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 3px; margin-bottom: 3px; background: linear-gradient(20deg, var(--sky0), var(--back)); transform: scaleY(-1); }
 .offer .four { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 7px; height: 30px; padding: 0; font-size: 13px; } .four svg { width: 15px; height: 15px; }
+/* What happened to the crystal. It comes when the ice is done, and never takes the pointer from it. */
+.notes { position: absolute; inset: 0; pointer-events: none; color: #0d1624; animation: come 700ms 150ms ease-out both; } @keyframes come { from { opacity: 0; } }
+.notes svg { position: absolute; width: 100%; height: 100%; stroke-width: 1.2; } .notes .halo { stroke: #fff; stroke-width: 3; opacity: .45; } .notes circle { fill: #fff; }
+.notes p { position: absolute; pointer-events: auto; padding: 6px 10px 7px; border-radius: 5px; line-height: 1.36; text-wrap: pretty; background: #f4f7fa73; transition: background var(--quick); } .notes b { display: block; font: italic 17px/1.25 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+.notes.night { color: #f4f7fa; } .night p { background: #0008; } .night .halo { stroke: #000; } .night circle { fill: #000; }
 /* What a person can do with a crystal of the field. */
 .tag { position: absolute; z-index: 1; translate: -50% 0; display: flex; gap: 2px; padding: 3px; background: var(--glass); border-radius: 6px; box-shadow: 0 3px 12px #0b162840; } .tag .btn { position: relative; } .tag [data-tip]::after { bottom: auto; top: calc(100% + 7px); left: 50%; translate: -50% 0; }
 .name { position: absolute; left: 0; top: 0; pointer-events: none; color: #fff; text-shadow: 0 1px 3px #1d283870; font: italic 15px/1.2 "Iowan Old Style", Palatino, Georgia, serif; white-space: nowrap; } .name.dark { color: var(--ink); text-shadow: none; }
@@ -51,7 +57,7 @@ nav { display: grid; gap: 1px; padding-bottom: 10px; } .go { display: flex; alig
 .more { position: absolute; z-index: 1; bottom: 20px; left: calc(50% + 124px); translate: -50% 0; } .more .btn { height: 36px; padding: 0 16px 0 12px; background: var(--glass); border-radius: 18px; box-shadow: 0 3px 12px #0b162840; font-weight: 600; }
 
 @media (hover: hover) {
-  .grid button:hover { background: #26303e; } .btn:not(:disabled, .lit):hover, .menu button:hover, .offer button:hover, .go:not(.lit):hover { background: var(--hover); } .lane:not(:active, .off):hover { background: #dbe5ee; } .light:not(.lit):hover { box-shadow: 0 0 0 2px var(--soft); } [data-tip]:hover::after { opacity: 1; }
+  .grid button:hover { background: #26303e; } .btn:not(:disabled, .lit):hover, .menu button:hover, .offer button:hover, .go:not(.lit):hover { background: var(--hover); } .lane:not(:active, .off):hover { background: #dbe5ee; } .notes p:hover { background: #f4f7fad9; } .night p:hover { background: #26303e; } .light:not(.lit):hover { box-shadow: 0 0 0 2px var(--soft); } [data-tip]:hover::after { opacity: 1; }
 }
 .btn:not(:disabled, .lit):focus-visible, .menu button:focus-visible, .offer button:focus-visible, .go:not(.lit):focus-visible { background: var(--hover); } .lane:not(.off):focus-visible { background: #dbe5ee; } [data-tip]:focus-visible::after { opacity: 1; } .light:not(.lit):focus-visible { box-shadow: 0 0 0 2px var(--soft); }
 .grid button:focus-visible { background: #26303e; } .grid button:active { background: #3a4759; }

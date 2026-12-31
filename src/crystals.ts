@@ -40,12 +40,14 @@ export const brush = (base: Sky, ice: Ice, k: number): Sky => {
   const next = { branch: base.branch.map((v, i) => i <= k ? v : snap(ice.b + (turns.get(i) ?? 0))), web: base.web.map((v, i) => i <= k ? v : snap(ice.w)) };
   return turns.size && pack(next) === pack(base) ? brush(base, ice, k) : next; // a click always changes something
 };
-/** What the weather makes, in words: "plate, fern". */
-export const says = (k: Sky) => {
-  const word = (b: number, w: number) => w > .45 ? "web" : b < .2 ? "plate" : b < .55 ? "broad arms" : b < .86 ? "branches" : "fern", out: string[] = []; let run = 0, was = "";
-  k.branch.forEach((b, i) => { const x = word(b, k.web[i]); run = x === was ? run + 1 : 1; was = x; if (run === 2 && out.at(-1) !== x) out.push(x); });
-  const t = out.slice(0, 4).join(", then "); return t[0].toUpperCase() + t.slice(1);
+/** The kinds of ice in the order in which they grew, each with the moment when it started. One odd moment is not a part. */
+export const parts = (k: Sky) => {
+  const word = (b: number, w: number) => w > .45 ? "web" : b < .2 ? "plate" : b < .55 ? "broad arms" : b < .86 ? "branches" : "fern", out: { word: string; k: number }[] = []; let run = 0, was = "";
+  k.branch.forEach((b, i) => { const x = word(b, k.web[i]); run = x === was ? run + 1 : 1; was = x; if (run === 2 && out.at(-1)?.word !== x) out.push({ word: x, k: i - 1 }); });
+  return out;
 };
+/** What the weather makes, in words: "plate, then fern". */
+export const says = (k: Sky) => { const t = parts(k).slice(0, 4).map((p) => p.word).join(", then ") || "mixed"; return t[0].toUpperCase() + t.slice(1); };
 const DIG = "0123456789abcdefghijklmnopqrstuvwxyz";
 export const pack = (k: Sky) => [...k.branch, ...k.web].map((v) => DIG[Math.round(v * 35)]).join("");
 export const unpack = (t: string): Sky | null => { if (!/^[0-9a-z]{48}$/.test(t)) return null; const v = [...t].map((x) => DIG.indexOf(x) / 35); return { branch: v.slice(0, 24), web: v.slice(24) }; };

@@ -6,6 +6,7 @@ import PAIRS from "./bentley/pairs.json";
 import { Field, SIZE, VIEW, plate, rows, storm, type Box, type Cam, type Spot } from "./field";
 import { LIGHTS, Painter, type Look } from "./render";
 import { cutFile, film, give } from "./save";
+import { notes, type Note } from "./notes";
 import { Sim, fold } from "./sim";
 import { N, clamp, snap, weather, type Sky } from "./weather";
 
@@ -18,6 +19,7 @@ type State = { sky: Sky; photo: number };
 const read = () => { const [k, l, n] = location.hash.slice(1).split("."), sky = unpack(k ?? ""), light = clamp(+l || 0, 0, LIGHTS.length - 1) | 0; return { light, place: PLACES.slice(0, 3).find((p) => p === k), one: sky && { sky, photo: PAIRS.some((q) => q.n === +n) ? +n : 0 } }; };
 
 const ICON: Record<string, string> = {
+  note: "M4 5h16v11h-9l-5 4v-4H4zM8 9h8M8 12h5",
   snow: "M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17", back: "M19 12H5M11 6l-6 6 6 6", keep: "M6 3h12v18l-6-5-6 5z", dice: "M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9 4l3 3 3-3M9 20l3-3 3 3M4 11l4-1-1-4M20 13l-4 1 1 4M7 18l1-4-4-1M17 6l-1 4 4 1",
   photo: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v10M7.7 9.5l8.6 5M16.3 9.5l-8.6 5", again: "M20 12a8 8 0 1 1-2.6-5.9M20 3v4.5h-4.5", undo: "M4 9h10a6 6 0 0 1 0 12h-3M4 9l5-5M4 9l5 5", redo: "M20 9H10a6 6 0 0 0 0 12h3M20 9l-5-5M20 9l-5 5", play: "M7 4l13 8-13 8z",
   tray: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z", save: "M12 3v12M7 10l5 5 5-5M4 20h16", link: "M9 15l6-6M10 6l2-2a5 5 0 0 1 7 7l-2 2M14 18l-2 2a5 5 0 0 1-7-7l2-2", done: "M4 12l6 6L20 6", close: "M5 5l14 14M19 5L5 19",
@@ -38,6 +40,8 @@ function App() {
   /** What can grow from the ring that was clicked. */
   const [offer, setOffer] = createSignal<{ k: number; x: number; y: number; all: { name: string; sky: Sky }[] } | null>(null);
   const [seen, setSeen] = createSignal<Sky | null>(null); createEffect(() => { const o = over(); if (o) setSeen(o.s.sky); }); // the last crystal that a person pointed at
+  /** The notes on a finished crystal, and whether a person wants them. */
+  const [told, setTold] = createSignal<Told[]>([]), [tell, setTell] = createSignal(localStorage.getItem("snow-notes") !== "off"); createEffect(() => localStorage.setItem("snow-notes", tell() ? "on" : "off"));
   const sky = () => state().sky, shown = () => draft() ?? (focus() ? sky() : seen()), nameOf = (k: Sky) => { const p = pack(k); return CRYSTALS.find((c) => pack(c.sky) === p)?.name; };
   let canvas!: HTMLCanvasElement, flurry!: HTMLCanvasElement, side!: HTMLElement, gl: WebGL2RenderingContext, sim: Sim, painter: Painter, field: Field, asked = 0, done = false, until = 1e9, sun: [number, number] = [-.6, .8], playing = 0, melt = 0, tall = 0, turned = -1e9;
 
@@ -54,10 +58,10 @@ function App() {
     const all = p === "snow" ? storm(b).map((s) => ({ ...s, key: `s${s.key}` })) : p === "plate" ? plate(across) : p === "kept" ? rows(kept().map((k) => ({ sky: unpack(k)! })), Math.min(across, Math.max(1, kept().length)), "k") : vary;
     return all.map((s) => swaps.has(s.key) ? { ...s, sky: swaps.get(s.key)!, name: undefined } : s);
   };
-  /** Closest and widest view. The storm never shows more than about 70 crystals. */
-  const zooms = () => { const q = room(); return { lo: place() === "snow" ? Math.sqrt(q.w * q.h / 380) : Math.min(q.w, q.h) / 24, hi: q.fit * .9 }; };
+  /** Closest and widest view. The storm never shows more than about 40 crystals. */
+  const zooms = () => { const q = room(); return { lo: place() === "snow" ? Math.sqrt(q.w * q.h / 190) : Math.min(q.w, q.h) / 24, hi: q.fit * .9 }; };
   const whole = (): Cam => { // a view that holds all of a place
-    const q = room(); if (place() === "snow") return { x: 0, y: 0, z: Math.sqrt(q.w * q.h / 150) };
+    const q = room(); if (place() === "snow") return { x: 0, y: 0, z: Math.sqrt(q.w * q.h / 80) };
     const all = spots({ x0: 0, y0: 0, x1: 0, y1: 0 }); if (!all.length) return { x: 0, y: 0, z: 100 }; const xs = all.map((s) => s.x), ys = all.map((s) => s.y), x0 = Math.min(...xs) - 1.1, x1 = Math.max(...xs) + 1.1, y0 = Math.min(...ys) - 1.6, y1 = Math.max(...ys) + 1.3;
     return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: Math.min(q.w / (x1 - x0), q.h / (y1 - y0), q.fit * .8) };
   };
@@ -96,7 +100,7 @@ function App() {
     if (filming()) return; let rest = true;
     if (!playing) { const t = now - turned, f = clamp(t / MELT), g = clamp((t - MELT * .8) / GROW); melt = f < 1 ? low + (tall - low) * (1 - f * f) : 0; until = g < 1 ? low + (SIZE + 4 - low) * g : 1e9; rest = done && g >= 1; }
     if (offer()) preview();
-    canvas.dataset.grown = rest && done ? "1" : ""; still = rest && done && !!offer(); if (!still || !drawn) { paint(); drawn = still; } clearTimeout(calm);
+    canvas.dataset.grown = rest && done ? "1" : ""; if (rest && done && !playing) { if (!told().length) setTold(explain()); } else if (told().length) setTold([]); still = rest && done && !!offer(); if (!still || !drawn) { paint(); drawn = still; } clearTimeout(calm);
     if (!rest || !done || offer()) ask(); else calm = window.setTimeout(() => { if (asked || filming() || playing || !focus()) return; still = true; paint(); }, 160);
   };
   let low = 0, drawn = false;
@@ -110,8 +114,8 @@ function App() {
   const stop = () => { if (playing) cancelAnimationFrame(playing); playing = 0; until = 1e9; };
   const replay = (ms = 4200, each?: () => void) => new Promise<void>((ok) => {
     stop(); const t0 = performance.now();
-    const go = (t: number) => { const f = (t - t0) / ms; until = f >= 1 ? 1e9 : 3 + Math.max(0, f) ** .8 * SIZE; each ? each() : paint(); if (f < 1) playing = requestAnimationFrame(go); else { playing = 0; ok(); } };
-    playing = requestAnimationFrame(go);
+    const go = (t: number) => { const f = (t - t0) / ms; until = f >= 1 ? 1e9 : 3 + Math.max(0, f) ** .8 * SIZE; each ? each() : paint(); if (f < 1) playing = requestAnimationFrame(go); else { playing = 0; ok(); stir(); } };
+    setTold([]); playing = requestAnimationFrame(go);
   });
   /** Small snow falls in front of everything. It is one layer of dots and changes nothing below it. */
   const DOTS = Array.from({ length: 110 }, () => ({ x: Math.random(), y: Math.random(), d: .25 + Math.random() ** 2 * .75, p: Math.random() * 7 }));
@@ -196,6 +200,7 @@ function App() {
     canvas.onpointerup = (f) => { free(); if (k) ask4(k, f.clientX, f.clientY); else setRing(0); };
     const free = canvas.onpointercancel = () => { canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = null; };
   };
+  createEffect(() => { state(); focus(); setTold([]); });
   const shut = (all = true) => { if (offer()) { setOffer(null); setDraft(null); field.halt(); } if (all) { setRing(0); stir(); } };
   /** Offer each ice from here on. All of them start to grow at once, so that each picture is what a person gets. */
   const ask4 = (k: number, x: number, y: number) => {
@@ -238,6 +243,21 @@ function App() {
     </svg>;
   };
 
+  // ——— what happened, written beside the ice when it is done ———
+  type Told = Note & { left: boolean; top: boolean; css: JSX.CSSProperties; line: string; dot: [number, number] };
+  const explain = () => {
+    const q = room(), f = q.fit, x0 = f * .54 + 10, w = Math.min(224, q.w / 2 - x0 - 14), one = w < 150, seats = [[1, 1], [0, 1], [1, 0], [0, 0]].filter(([l, t]) => !(state().photo && !l && t)).map(([l, t]) => ({ left: !!l, top: !!t }));
+    if (one) { const n = notes(sky(), 4), big = n[1] ?? n[0]; return state().photo ? [] : [{ ...big, left: true, top: true, css: { left: "12px", top: "8px", width: `${q.w - 24}px`, "text-align": "left" }, line: "", dot: [-99, -99] } as Told]; }
+    return notes(sky(), seats.length).map((n, i): Told => {
+      const { left, top } = seats[i], sx = left ? -1 : 1, sy = top ? -1 : 1; let r = Math.min(n.mid / (N - 1), .97) * SIZE, u = r, v = 0;
+      if (n.web) for (let g = .42; g > .1; g -= .04) { const i = Math.round(r * 1.06), t = sim.froze(i, Math.round(i * g)); if (t >= ringAt(n.k)) { u = i; v = Math.round(i * g); break; } } // web lies beside the arm
+      const X = u - v / 2, Y = v * Math.sqrt(3) / 2, c = Math.cos(Math.PI / 6), px = q.x + sx * (X * c - Y * .5) * f / SIZE, py = q.y + sy * (X * .5 + Y * c) * f / SIZE, lx = q.x + sx * (x0 + 10), ly = q.y + sy * (f * .7 - 5);
+      return { ...n, left, top, css: { width: `${w}px`, left: `${left ? q.x - x0 - w : q.x + x0}px`, [top ? "bottom" : "top"]: `${top ? innerHeight - q.y + f * .7 : q.y + f * .7}px`, "text-align": left ? "right" : "left" }, line: `M${lx} ${ly}L${px} ${py}`, dot: [px, py] };
+    });
+  };
+  /** The notes come when the growth is over, and go as soon as something else happens. */
+  const quiet = () => focus() && tell() && !filming() && !offer() && !draft() && open() !== "photos";
+
   // ——— files ———
   const name = () => (state().photo ? `after-bentley-${state().photo}` : (nameOf(sky()) ?? "snowflake").toLowerCase().replaceAll(" ", "-"));
   const square = (n: number, k: Partial<Look>) => { canvas.width = canvas.height = n; painter.draw(sim, n, n, { light: LIGHTS[light()], q: sky().branch, view: SIZE * 1.14, ...k }); };
@@ -256,7 +276,7 @@ function App() {
     catch (e) { setFault((e as Error).message); return; }
     if (import.meta.env.DEV) (window as any).flakes = () => spots(box()).map((s) => ({ ...onto(s), says: says(s.sky), key: s.key }));
     if (import.meta.env.DEV) (window as any).ice = () => { const a = sim.read(); let h = 0; for (let i = 0; i < a.length; i++) h = (Math.imul(h, 31) + Math.round(a[i] * 1e6)) | 0; return `${sim.steps}:${h}`; };
-    cam = whole(); sim.seed(weather(sky(), SIZE)(2).rho); turned = performance.now() - MELT; low = 3; ask(); addEventListener("resize", () => { if (!focus() && place() !== "snow") cam = whole(); stir(); });
+    cam = whole(); sim.seed(weather(sky(), SIZE)(2).rho); turned = performance.now() - MELT; low = 3; ask(); addEventListener("resize", () => { if (!focus() && place() !== "snow") cam = whole(); setTold([]); stir(); });
     canvas.addEventListener("wheel", wheel, { passive: false });
     addEventListener("popstate", () => { const s = read(); if (s.light !== light()) setLight(s.light); if (!s.one) return !focus() && place() === "vary" ? home() : out(); if (focus()) { if (pack(s.one.sky) !== pack(sky()) || s.one.photo !== state().photo) { keep(); put(s.one); } } else enter({ ...spot, sky: s.one.sky }, s.one.photo); });
     addEventListener("keydown", (e) => {
@@ -279,13 +299,15 @@ function App() {
     <Show when={!focus() && place() === "kept" && !kept().length}><p class="none"><Icon of="keep" />Nothing kept yet</p></Show>
     <Show when={!focus() && place() === "vary"}><div class="more"><Btn of="again" tip="Four more endings" on={() => from && vary4(from.sky, from.k)}>Four more</Btn></div></Show>
     <Show when={state().photo && focus() && state().photo}>{(n) => <figure class="print"><img src={print(n())} alt={`Photo of a snow crystal, No. ${n()}`} /><figcaption>Wilson Bentley’s No. {n()}<Btn of="close" tip="Take it down" on={() => change({ photo: 0 })} /></figcaption></figure>}</Show>
+    <Show when={quiet() && told().length}><div class="notes" classList={{ night: LIGHTS[light()].name === "Bentley" }}><svg aria-hidden="true"><For each={told()}>{(n) => <><path class="halo" d={n.line} /><path d={n.line} /><circle cx={n.dot[0]} cy={n.dot[1]} r="3.5" /></>}</For></svg>
+      <For each={told()}>{(n) => <p style={n.css} onPointerEnter={() => { setRing(Math.max(4, ringAt(n.k))); stir(); }} onPointerLeave={() => { setRing(0); stir(); }}><b>{n.title}</b>{n.text}</p>}</For></div></Show>
     <Show when={offer()}>{(o) => <section class="offer" aria-label="Ways it can end from here" style={near()}><h2>Ways it can end from here</h2>
       <For each={o().all}>{(a, i) => <button onPointerEnter={() => setDraft(a.sky)} onPointerLeave={() => setDraft(null)} onFocus={() => setDraft(a.sky)} onClick={() => take(a.sky)}><canvas ref={(c) => { boxes[i()] = c; }} width="256" height="256" />{a.name}</button>}</For>
       <button class="four" onClick={() => vary4(sky(), o().k)}><Icon of="again" />Grow four other endings</button></section>}</Show>
     <aside class="side" ref={side} aria-label="Controls">
       <nav><For each={NAV}>{([p, icon, label]) => <button class="go" classList={{ lit: place() === p && !focus() && open() !== "photos" }} onClick={() => go(p)}><Icon of={icon} />{label}<Show when={p === "kept"}><i>{kept().length || ""}</i></Show></button>}</For>
         <button class="go" classList={{ lit: open() === "photos" }} onClick={() => setOpen(open() === "photos" ? "" : "photos")}><Icon of="photo" />Bentley’s photos</button></nav>
-      <div class="label"><b>{focus() ? state().photo ? `After No. ${state().photo}` : nameOf(sky()) ?? "Snow study" : seen() ? nameOf(seen()!) ?? "Snowflake" : ""}</b><span>{shown() ? says(shown()!) : ""}</span></div>
+      <div class="label"><b>{focus() ? state().photo ? `After No. ${state().photo}` : nameOf(sky()) ?? "Snow study" : seen() ? nameOf(seen()!) ?? "Snowflake" : ""}</b><span>{shown() ? says(shown()!) : ""}</span><Show when={focus()}><Btn of="note" tip={tell() ? "Hide the notes" : "Show what happened"} lit={tell()} on={() => setTell(!tell())} /></Show></div>
       <div class="glass"><div class="heads"><For each={AIRS.slice(0, 4)}>{(a, i) => <span style={{ left: `${18 + a.b * (164 - 36)}px` }}><Glyph of={i()} /></span>}</For><span style={{ left: "190px" }}><Glyph of={4} /></span></div>
         <div class="lanes"><Lane of="branch" w={164} pad={18} tip="How much it branches, from the center to the tips" /><Lane of="web" w={44} pad={6} tip="How much thin ice fills the gaps" /><span class="tips">tips</span><span class="mid">center</span></div></div>
       <div class="tools"><Btn of="back" tip="Back (esc)" off={!focus() && place() !== "vary"} on={() => focus() ? leave() : home()} /><Btn of="undo" tip="Undo" off={!focus() || !past().length} on={undo} /><Btn of="redo" tip="Redo" off={!focus() || !next().length} on={redo} /><Btn of="play" tip="Watch it grow" off={!focus()} on={() => { shut(); if (done) void replay(); }} />
