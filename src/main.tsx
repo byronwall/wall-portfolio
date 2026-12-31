@@ -21,6 +21,8 @@ const lightOf = (name: string) => LIGHTS.findIndex((l) => l.name === name);
 const PLACES = ["snow", "plate", "kept", "draw", "vary"] as const; type Place = (typeof PLACES)[number];
 /** The crystal that fills the screen. `photo` is the number of the Bentley photo that hangs beside it, or 0. */
 type State = { sky: Sky; photo: number };
+/** The pairs, the closest match first. */
+const BEST = [900, 893, 891, 892, 889, 898, 890, 895, 899, 872, 894, 897, 896].map((n) => PAIRS.find((q) => q.n === n)!);
 const photoOf = (t: string) => PAIRS.some((q) => q.n === +t) ? +t : 0;
 
 const ICON: Record<string, string> = {
@@ -70,9 +72,12 @@ function App() {
   const tiles = () => {
     const w = innerWidth - side.offsetWidth, n = DIALS.length, t = Math.floor(clamp(Math.min(w * .28 / n - 10, (innerHeight - 130) / 4), 76, 170)); return { t, w: (t + 10) * n + 14 };
   };
+  /** On a phone the panel is short until a crystal is open. This is its height then, so that a crystal can fly to the right place before it opens. `brief` is for the way out of the first crystal, which never opened it. */
+  let brief = false, tallest = { key: "", h: 0 };
+  const high = () => { if (side.classList.contains("open")) return side.offsetHeight; const key = `${innerWidth}.${!!kept().length}`; if (tallest.key !== key) { side.classList.add("open"); tallest = { key, h: side.offsetHeight }; side.classList.remove("open"); } return tallest.h; };
   /** The free part of the window, and the size of one crystal in it. `one` is for one crystal, which leaves a place for the grid of settings. */
   const room = (one = focus()) => {
-    const l = small() ? 0 : side.offsetWidth, b = small() ? side.offsetHeight : 0, grid = one && !intro() && !!lab(), h = innerHeight - b, low = grid && small() ? 126 : 0, all = innerWidth - l, card = grid && !small() ? tiles().w + 14 : 0, y = (h - low) / 2;
+    const l = small() ? 0 : side.offsetWidth, b = !small() ? 0 : one && !intro() && !brief ? high() : side.offsetHeight, grid = one && !intro() && !!lab(), h = innerHeight - b, low = grid && small() ? 126 : 0, all = innerWidth - l, card = grid && !small() ? tiles().w + 14 : 0, y = (h - low) / 2;
     const w = all - card; return { x: l + w / 2, y, w, h, fit: small() ? Math.min(w * .465, (h - (low ? 144 : 134)) / 2) : Math.min(w, h) * .465 };
   };
   /** How far a person has moved one crystal from its place (in px), and how much closer it is. */
@@ -254,14 +259,14 @@ function App() {
 
   // ——— between the field and one crystal ———
   const enter = (s: Spot, photo = 0, more = false) => {
-    cancelAnimationFrame(gliding); setEye(HOME);    history.pushState({ in: true }, "", location.hash); const g = field.get(s.sky); setOver(null); setOpen(""); if (!more) { setPast([]); setNext([]); } else keep(); cams[place()] = cam; spot = s;
+    brief = false; cancelAnimationFrame(gliding); setEye(HOME); history.pushState({ in: true }, "", location.hash); const g = field.get(s.sky); setOver(null); setOpen(""); if (!more) { setPast([]); setNext([]); } else keep(); cams[place()] = cam; spot = s;
     setState({ sky: s.sky, photo }); const rho = weather(s.sky, SIZE)(2).rho; stop(); melt = 0; bare = 1e9;
     if (g?.seed?.done) { sim.lend(pack(s.sky), g.seed.leaf); sim.recall(pack(s.sky), 0, rho); turned = -1e9; } else if (g?.seed) { field.bed.show(g.seed); sim.take(g.seed); turned = -1e9; } else { sim.held = 0; sim.seed(rho); turned = performance.now() + FLY - MELT; low = 3; tall = 3; }
     done = false; canvas.dataset.grown = ""; history.replaceState({ in: true }, "", `#${pack(s.sky)}.${light()}${photo ? `.${photo}` : ""}`); fly = { t0: performance.now(), a: cam, b: close(), into: true }; ask();
   };
   const leave = () => { if (history.state?.in) history.back(); else out(); };
   const out = (to: Place = place(), cam1?: Cam) => {
-    if (!focus() || filming()) return; stop(); shut(); setRing(0); const was = focus(); if (to !== place()) setPlace(to);
+    if (!focus() || filming()) return; brief = intro(); stop(); shut(); setRing(0); const was = focus(); if (to !== place()) setPlace(to);
     if (done) field.adopt(sky(), sim.leaf[sim.at]); if (!cam1) swaps.set(spot.key, sky()); spot = { ...spot, sky: sky() }; relight(); setFocus(false); cam = close(); busy = performance.now(); fly = was ? { t0: performance.now(), a: cam, b: cam1 ?? cams[place()] ?? whole(), into: false } : null; ask();
   };
   /** Bentley's photos light the ice as he did, until a person leaves the crystal or picks a light. */
@@ -404,11 +409,12 @@ function App() {
     catch (e) { setFault((e as Error).message); return; }
     if (import.meta.env.DEV) (window as any).flakes = () => spots(box()).map((s) => ({ ...onto(s), says: says(s.sky), key: s.key }));
     if (import.meta.env.DEV) (window as any).ice = () => { const a = sim.read(); let h = 0; for (let i = 0; i < a.length; i++) h = (Math.imul(h, 31) + Math.round(a[i] * 1e6)) | 0; return `${sim.steps}:${h}`; };
-    open1(); setSize(1); sim.seed(weather(sky(), SIZE)(2).rho); turned = performance.now() - MELT; low = 3; ask(); addEventListener("resize", () => { setSize((n) => n + 1); if (!focus() && place() !== "snow") cam = whole(); stir(); });
+    open1(); setSize(1); sim.seed(weather(sky(), SIZE)(2).rho); turned = performance.now() - MELT; low = 3; ask(); const fit = () => { setSize((n) => n + 1); if (!focus() && place() !== "snow") cam = whole(); stir(); }; addEventListener("resize", fit); new ResizeObserver(() => { if (small()) fit(); }).observe(side);
     canvas.addEventListener("wheel", wheel, { passive: false });
     addEventListener("popstate", () => { const s = Link.read(location.hash); setOpen(""); if (!s.one) { const p = s.what as Place | "photos" | "science"; if (p === "photos" || p === "science") { if (focus()) out(); if (p === "science") setScene(+s.detail || 0); setOpen(p); } else if (!focus() && place() === "vary") home(); else if (focus() && place() === p || place() === "vary") out(); else if (PLACES.includes(p) && p !== place()) go(p, false); return mark(); } const photo = photoOf(s.detail); if (focus()) { if (pack(s.one) !== pack(sky()) || photo !== state().photo) { keep(); put({ sky: s.one, photo }); } } else enter({ ...spot, sky: s.one }, photo); });
     addEventListener("hashchange", () => { if (location.hash !== link()) location.reload(); }); // a link that was pasted into this tab
-    for (const e of ["pointerdown", "keydown", "wheel"]) addEventListener(e, () => setIntro(false), { capture: true, passive: true });
+    for (const e of ["pointerdown", "keydown", "wheel"]) addEventListener(e, () => { if (small() && e === "pointerdown") clearTimeout(leaving); else setIntro(false); }, { capture: true, passive: true });
+    addEventListener("pointerup", () => { if (!intro()) return; const a = seat1(); setIntro(false); if (!focus()) return; const b = room(true); setEye({ z: a.fit / b.fit, x: a.x - b.x, y: a.y - b.y }); glide(); }); // the panel of a phone opens under the crystal
     addEventListener("keydown", (e) => {
       if (filming()) return; const z = e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey);
       if (z && !focus() && place() === "draw" && !open()) { e.preventDefault(); if (strokes().length) drawn1(strokes().slice(0, -1)); } else if (z && alone()) { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (e.key === "Escape") { if (paged()) shutPage(); else if (open()) setOpen(""); else if (offer()) shut(); else if (focus()) leave(); else if (place() === "vary") home(); (document.activeElement as HTMLElement)?.blur(); }
@@ -419,8 +425,9 @@ function App() {
   /** Says what a click does, until a person has done it once. */
   const [knows, setKnows] = createSignal<string[]>(JSON.parse(localStorage.getItem("snow-knows") ?? "[]")), learn = (t: string) => { if (!knows().includes(t)) { setKnows((a) => [...a, t]); localStorage.setItem("snow-knows", JSON.stringify(knows())); } };
   createEffect(() => { if (focus() && !intro()) learn("open"); }); createEffect(() => { if (offer()) learn("ice"); });
-  const hint = () => { const tap = small() ? "Tap" : "Click"; return paged() || filming() || open() || intro() ? "" : focus() ? !lab() && !offer() && !knows().includes("ice") ? `${tap} the ice to regrow it from there` : "" : place() === "snow" && !knows().includes("open") ? `${tap} a snowflake to open it` : ""; };
-  const NAV = [["snow", "snow", "Snowfall"], ["plate", "tray", "48 snowflakes"], ["kept", "keep", "Kept"], ["draw", "pen", "Draw one"]] as const;
+  const hint = () => { const tap = small() ? "Tap" : "Click"; return paged() || filming() || open() ? "" : intro() ? knows().includes("ice") ? "" : `${tap} the ice to change it` : focus() ? !lab() && !offer() && !knows().includes("ice") ? `${tap} the ice to regrow it from there` : "" : place() === "snow" && !knows().includes("open") ? `${tap} a snowflake to open it` : ""; };
+  const lift1 = () => small() ? { bottom: `${size() && side.offsetHeight + 12}px` } : {}, making = () => alone() && !intro();
+  const NAV = [["snow", "snow", "Snowfall"], ["draw", "pen", "Draw your own"], ["plate", "tray", "Gallery"], ["kept", "keep", "Saved"]] as const;
   /** The offer opens away from the center of the crystal, so that the ice that stays is in view. */
   const near = () => { const q = seat1(), at = offer()!, o = { k: at.k, x: q.x + at.x * q.fit / SIZE, y: q.y + at.y * q.fit / SIZE }, w = 476, h = 156, l = small() ? 0 : side.offsetWidth, r = ringAt(o.k) * q.fit / SIZE + 42; const x = clamp(o.x - w / 2, l + 12, Math.max(l + 12, innerWidth - 12 - w)); return small() ? {} : { "--tip": `${clamp(o.x - x, 16, w - 16)}px`, left: `${x}px`, top: `${clamp(o.y < q.y ? Math.min(o.y - 22, q.y - r) - h : Math.max(o.y + 22, q.y + r), 12, innerHeight - 12 - h)}px` }; };
   return <main data-place={focus() ? "one" : place()} data-light={LIGHTS[light()].name} style={{ "--back": LIGHTS[light()].sky[1], "--sky0": LIGHTS[light()].sky[0] }} classList={{ filming: filming() }}>
@@ -429,49 +436,50 @@ function App() {
     <Show when={fault()}><p class="fault">{fault()}</p></Show>
     <Show when={!focus()}><For each={names()}>{(n) => <span class="name" classList={{ dark: LIGHTS[light()].name === "Paper" }} style={{ transform: `translate(${n.x}px, ${n.y}px) translateX(-50%)` }}>{n.name}</span>}</For></Show>
     <Show when={!focus() && over()}>{(o) => <div class="tag" style={below(o())} onPointerLeave={(e) => { if (e.relatedTarget !== canvas) setOver(null); }}>
-      <Btn of="keep" tip={isKept(o().s.sky) ? "Remove from Kept" : "Keep"} lit={isKept(o().s.sky)} on={() => hold(o().s.sky)} /><Btn of="play" tip="Watch it grow" on={() => field.again(o().s.sky)} /><Show when={place() === "snow"}><Btn of="again" tip="Another one here" on={() => { const s = { ...o().s, sky: chance() }; swaps.set(s.key, s.sky); field.want(s.sky, { ms: 3600 }); setOver({ ...o(), s }); }} /></Show></div>}</Show>
-    <Show when={!focus() && place() === "kept" && !held().length}><p class="none"><Icon of="keep" /><b>Nothing kept yet</b><span>Open a crystal, then press this bookmark in the sidebar.</span></p></Show>
-    <Show when={!focus() && place() === "vary"}><div class="more"><Btn of="again" tip="Four more endings" on={() => from && vary4(from.sky, from.k)}>Four more</Btn></div></Show>
+      <Btn of="keep" tip={isKept(o().s.sky) ? "Remove from Saved" : "Save"} lit={isKept(o().s.sky)} on={() => hold(o().s.sky)} /><Btn of="play" tip="Watch it grow" on={() => field.again(o().s.sky)} /><Show when={place() === "snow"}><Btn of="again" tip="Another one here" on={() => { const s = { ...o().s, sky: chance() }; swaps.set(s.key, s.sky); field.want(s.sky, { ms: 3600 }); setOver({ ...o(), s }); }} /></Show></div>}</Show>
+    <Show when={!focus() && place() === "kept" && !held().length}><p class="none"><Icon of="keep" /><b>Nothing saved yet</b><span>Open a crystal, then press this bookmark in the sidebar.</span></p></Show>
+    <Show when={!focus() && place() === "vary"}><div class="more" style={lift1()}><Btn of="back" tip="Back to the crystal" on={home}>Back</Btn><Btn of="again" tip="Four more endings" on={() => from && vary4(from.sky, from.k)}>Four more</Btn></div></Show>
     <Show when={size() && !focus() && place() === "draw" && !open()}><Pad /><Show when={over()}>{(o) => <svg class="traced" viewBox="-1 -1 2 2" style={{ left: `${o().x}px`, top: `${o().y}px`, width: `${o().r * 2}px` }}><path class="ink" d={inked(strokes().map((s) => s.map(([x, y]) => { const k = drawing(strokes()).scale; return [x * k, y * k] as [number, number]; })))} /></svg>}</Show></Show>
     <Show when={!lab() && focus() && state().photo}>{(n) => <figure class="print"><img src={print(n())} alt={`Photo of a snow crystal, No. ${n()}`} /><figcaption>Wilson Bentley’s No. {n()}<Btn of="close" tip="Take it down" on={() => change({ photo: 0 })} /></figcaption></figure>}</Show>
     <Show when={focus() && !intro() && !filming() && !offer() && !draft() && !open() && !lab() && like().length}><section class="like" classList={{ slim: !roomy(), away: moved() }} style={roomy() ? { right: `${innerWidth - room().x + room().fit * .866 + 18}px` } : small() ? { bottom: `${side.offsetHeight + 8}px` } : {}} aria-label="More like this"><h2>More like this</h2><div><For each={like()}>{(k, i) => <button aria-label={`Like this one, ${i() + 1}`} onClick={() => take(k)}><canvas ref={(c) => { boxes[i()] = c; }} width="256" height="256" /></button>}</For></div></section></Show>
     <Show when={focus() && !intro() && !filming() && !open() && size() && lab()}><section class="rungs" classList={{ busy: !!draft() || !!offer(), tall: !small() }} style={small() ? { bottom: `${side.offsetHeight + 6}px` } : { "--tile-size": `${tiles().t}px` }} aria-label="This crystal with one setting changed">
       <For each={rowsOf()}>{(d, r) => <div class="rung"><p><b>{DIALS[d].name}</b> <em>{DIALS[d].what}</em></p><span>{small() ? "←" : "↑"} {DIALS[d].less}</span><i class="now">now</i><span>{DIALS[d].more} {small() ? "→" : "↓"}</span><For each={STEPS}>{(_, i) => <Rung r={r()} i={i()} d={d} />}</For></div>}</For></section></Show>
-    <Show when={!focus() && place() === "kept" && guest()}><div class="more"><Btn of="keep" tip="Keep these too" on={() => { setKept((a) => [...new Set([...a, ...guest()!])]); setGuest(null); }}>Keep these too</Btn></div></Show>
+    <Show when={!focus() && place() === "kept" && guest()}><div class="more" style={lift1()}><Btn of="keep" tip="Save these too" on={() => { setKept((a) => [...new Set([...a, ...guest()!])]); setGuest(null); }}>Save these too</Btn></div></Show>
     <Show when={size() ? offer() : null}>{(o) => <svg class="out" aria-hidden="true" style={{ left: `${seat1().x}px`, top: `${seat1().y}px` }}><For each={[30, 90, 150, 210, 270, 330]}>{(a) => <g transform={`rotate(${a}) translate(${ringAt(o().k) * seat1().fit / SIZE + 12} 0)`}><path d="M0-7l7 7-7 7M9-7l7 7-7 7" /></g>}</For></svg>}</Show>
     <Show when={offer()}>{(o) => <section class="offer" classList={{ below: o().y >= 0 }} aria-label="Choose how it regrows" style={near()}><h2>Choose how it regrows</h2>
       <For each={o().all}>{(a, i) => <button onPointerEnter={() => setDraft(a.sky)} onPointerLeave={() => setDraft(null)} onFocus={() => setDraft(a.sky)} onClick={() => take(a.sky)}><canvas ref={(c) => { boxes[i()] = c; }} width="256" height="256" />{a.name}</button>}</For>
       <button class="four" onClick={() => vary4(sky(), o().k)}><Icon of="again" /><span>Grow four random endings<i> side by side</i></span></button></section>}</Show>
-    <Show when={size() && !(small() && focus()) && hint()}>{(t) => <p class="hint" classList={{ night: night() }} style={small() ? { bottom: `${side.offsetHeight + 12}px` } : {}}>{t()}</p>}</Show>
-    <aside class="side" ref={side} aria-label="Controls">
-      <nav><For each={NAV}>{([p, icon, label]) => <button class="go" classList={{ lit: place() === p && !focus() && open() !== "photos" && open() !== "science" }} onClick={() => go(p)}><Icon of={icon} />{label}<Show when={p === "kept"}><i>{kept().length || ""}</i></Show></button>}</For>
-        <button class="go" classList={{ lit: open() === "photos" }} onClick={() => turnPage("photos")}><Icon of="photo" />Bentley’s photos</button>
-        <button class="go" classList={{ lit: open() === "science" }} onClick={() => turnPage("science")}><Icon of="book" />How snow grows</button></nav>
+    <Show when={size() && !(small() && focus() && !intro()) && hint()}>{(t) => <p class="hint" classList={{ night: night() }} style={small() ? { bottom: `${size() && side.offsetHeight + 12}px` } : {}}>{t()}</p>}</Show>
+    <aside class="side" classList={{ open: focus() && !intro() }} ref={side} aria-label="Controls">
+      <header class="title"><b>Snow Studies</b><span>Open one. Make it yours.</span></header>
+      <nav><For each={NAV}>{([p, icon, label]) => <Show when={p !== "kept" || kept().length || place() === p}><button class="go" classList={{ lit: place() === p && !focus() && !paged() }} onClick={() => go(p)}><Icon of={icon} />{label}<Show when={p === "kept"}><i>{kept().length || ""}</i></Show></button></Show>}</For>
+        <button class="go real" classList={{ lit: paged() }} onClick={() => paged() ? shutPage() : turnPage("photos")}><Icon of="photo" />Real snowflakes</button></nav>
       <div class="label" classList={{ bare: !shown() }}><b>{paged() ? "" : focus() ? state().photo ? `After No. ${state().photo}` : nameOf(sky()) ?? "Snowflake" : seen() ? nameOf(seen()!) ?? "Snowflake" : ""}</b><span>{alone() && dry() ? "The air is too dry for it to grow further" : small() && focus() && hint() ? hint() : shown() ? says(shown()!) : ""}</span></div>
-      <div class="glass"><Show when={alone()} fallback={<p class="rest">Open a crystal to see how it grew, and to change it.</p>}><div class="modes"><button classList={{ lit: !lab() }} onClick={() => turn1("artist")}>Artist</button><button classList={{ lit: !!lab() }} onClick={() => turn1("cloud")}>Scientist</button></div>
+      <div class="glass"><Show when={making()}><div class="modes"><button classList={{ lit: !lab() }} onClick={() => turn1("artist")}>Artist</button><button classList={{ lit: !!lab() }} onClick={() => turn1("cloud")}>Scientist</button></div>
         <Show when={lab()} fallback={<><div class="over"><span>Branches</span><span>Fill</span></div><div class="heads"><For each={AIRS.slice(0, 4)}>{(a, i) => <span style={{ left: `${18 + a.b * (164 - 36)}px` }}><Glyph of={i()} /></span>}</For><span style={{ left: "190px" }}><Glyph of={4} /></span></div>
           <div class="lanes"><Lane of="branch" w={164} pad={18} tip="How much it branches, from the center to the tips" /><Lane of="web" w={44} pad={6} tip="How much thin ice fills the gaps" /><span class="tips">tips</span><span class="mid">center</span></div>
           <Show when={focus() && sky().lab}><p class="aside">These curves are only close to this crystal. If you change one, all of it changes.</p></Show></>}><>
           <div class="names"><For each={DIALS}>{(d, i) => <button classList={{ lit: small() && dial() === i() }} disabled={!small()} data-tip={d.what} style={{ width: `68px` }} onClick={() => setDial(i())}>{d.name}<i>{valueOf(i())}</i></button>}</For></div>
           <div class="lanes"><For each={DIALS}>{(d, i) => <Lane of={i()} w={68} pad={8} tip={`${d.what}, from the center to the tips`} />}</For><span class="tips">tips</span><span class="mid">center</span></div>
           <p class="aside">{focus() && sky().lab?.kind !== "cloud" ? "This is the closest match in temperature, moisture and gaps. If you change it, all of the crystal changes." : "Temperatures are matched to laboratory crystals. The model itself has none."}</p></></Show></Show></div>
-      <div class="tools"><Btn of="back" tip="Back (esc)" off={!alone() && place() !== "vary" || paged()} on={() => focus() ? leave() : home()} /><Btn of="undo" tip="Undo" off={!alone() || !past().length} on={undo} /><Btn of="redo" tip="Redo" off={!alone() || !next().length} on={redo} /><Btn of="play" tip="Watch it grow" off={!alone()} on={() => { shut(); if (done) void replay(); }} />
-        <Btn of="keep" tip={focus() && isKept(sky()) ? "Remove from Kept" : "Keep"} off={!alone()} lit={alone() && isKept(sky())} on={() => hold(sky())} />
-        <div class="saver"><Btn of="save" tip="Save" off={!alone()} lit={open() === "save"} on={() => setOpen(open() === "save" ? "" : "save")} />
+      <div class="tools" classList={{ off: !making() }}><Btn of="back" tip="Back (esc)" off={!making()} on={leave} /><Btn of="undo" tip="Undo" off={!alone() || !past().length} on={undo} /><Btn of="redo" tip="Redo" off={!alone() || !next().length} on={redo} /><Btn of="play" tip="Watch it grow" off={!alone()} on={() => { shut(); if (done) void replay(); }} />
+        <Btn of="keep" tip={focus() && isKept(sky()) ? "Remove from Saved" : "Save"} off={!alone()} lit={alone() && isKept(sky())} on={() => hold(sky())} />
+        <div class="saver"><Btn of="save" tip="Download" off={!alone()} lit={open() === "save"} on={() => setOpen(open() === "save" ? "" : "save")} />
           <Show when={open() === "save" && focus()}><div class="menu">
             <button onClick={() => picture(false)}>Picture <i>PNG</i></button><button onClick={() => picture(true)}>No background <i>PNG</i></button><button onClick={cut}>Cut file <i>SVG</i></button><button onClick={() => void movie()}>Film of it growing <i>video</i></button>
           </div></Show></div>
         <Btn of={copied() ? "done" : "link"} tip="Copy link" on={() => void copy()} /></div>
-      <div class="lights"><For each={LIGHTS}>{(l, i) => <button class="light" classList={{ lit: light() === i() }} aria-label={`${l.name} light`} data-tip={l.name} style={{ background: `linear-gradient(135deg, ${l.ice[2]} 0 32%, ${l.sky[1]} 32% 60%, ${l.sky[0]} 60%)` }} onClick={() => { lamp = null; setLight(i()); stir(); }} />}</For></div>
-      <div class="modes look" role="group" aria-label="How the ice is drawn"><button classList={{ lit: !pure() }} aria-pressed={!pure()} onClick={() => setPure(0)}>Realistic</button><button classList={{ lit: !!pure() }} aria-pressed={!!pure()} onClick={() => setPure(1)}>Illustration</button></div>
+      <div class="paint"><div class="lights"><For each={LIGHTS}>{(l, i) => <button class="light" classList={{ lit: light() === i() }} aria-label={`${l.name} light`} data-tip={l.name} style={{ background: `linear-gradient(135deg, ${l.ice[2]} 0 32%, ${l.sky[1]} 32% 60%, ${l.sky[0]} 60%)` }} onClick={() => { lamp = null; setLight(i()); stir(); }} />}</For></div>
+      <div class="modes look" role="group" aria-label="How the ice is drawn"><button classList={{ lit: !pure() }} aria-pressed={!pure()} onClick={() => setPure(0)}>Realistic</button><button classList={{ lit: !!pure() }} aria-pressed={!!pure()} onClick={() => setPure(1)}>Illustration</button></div></div>
     </aside>
-    <Show when={open() === "science"}><Science at={scene()} on={setScene} enter={(k) => { setOpen(""); if (focus()) change({ sky: k, photo: 0 }); else enter({ ...(under(room().x, room().y) ?? spot), sky: k }); }} close={<Btn class="shut" of="close" tip="Close" on={shutPage} />} /></Show>
-    <Show when={open() === "photos"}><section class="tray" aria-label="Bentley's photos"><Btn class="shut" of="close" tip="Close" on={shutPage} />
-      <div class="grid"><div class="bio"><h1>Photos by Wilson Bentley, February 1902</h1>
+    <Show when={paged()}><header class="tabs"><div class="modes" role="group" aria-label="Real snowflakes"><button classList={{ lit: open() === "photos" }} aria-pressed={open() === "photos"} onClick={() => setOpen("photos")}>Photos from 1902</button><button classList={{ lit: open() === "science" }} aria-pressed={open() === "science"} onClick={() => setOpen("science")}>How they grow</button></div><Btn of="close" tip="Close" on={shutPage} /></header></Show>
+    <Show when={open() === "science"}><Science at={scene()} on={setScene} enter={(k) => { setOpen(""); if (focus()) change({ sky: k, photo: 0 }); else enter({ ...(under(room().x, room().y) ?? spot), sky: k }); }} /></Show>
+    <Show when={open() === "photos"}><section class="tray" aria-label="Bentley's photos">
+      <div class="grid"><h1>Photos by Wilson Bentley, February 1902</h1><p>His photo is on the left of each pair. On the right is the closest match that this tool grew. Open any pair to change it.</p><For each={BEST}>{(q) => <button classList={{ lit: focus() && state().photo === q.n }} onClick={() => { const s = unpack(q.sky)!; lamp ??= light(); if (focus()) { history.pushState({ in: true }, "", location.hash); setOpen(""); setLight(lightOf("Bentley")); change({ sky: s, photo: q.n }); } else setLight(lightOf("Bentley")); if (!focus()) enter({ ...(under(room().x, room().y) ?? spot), sky: s }, q.n); }}><img src={print(q.n)} alt="His photo" width="320" height="320" /><img src={print(q.n, "-ours")} alt="Grown here" width="320" height="320" /><span>No. {q.n}</span></button>}</For>
+        <div class="bio">
         <p>Bentley was a farmer in Jericho, Vermont. He photographed his first snow crystal through a microscope on 15 January 1885, when he was 19, and took more than 5,000 photos before he died in 1931. These 13 crystals fell in three storms in February 1902.</p>
         <p>He caught snow on a black tray, moved one crystal to a cold glass slide and photographed it with daylight shining through it. The background came out bright. To make it black, he copied the negative and scraped the background away with a blade, so the sharp outlines are partly his handwork.</p>
         <p>Critics objected to those edited outlines. Bentley also wrote that he tended to pick the beautiful crystals, so his photos show few of the uneven and broken ones that fall in most storms. In the 1902 paper that printed these photos, he said that no two of his 1,000 or so crystals were alike.</p></div>
-        <p>Bentley’s photo is on the left of each pair. On the right is the closest match that this tool grew. Click a pair to open it.</p><For each={PAIRS}>{(q) => <button classList={{ lit: focus() && state().photo === q.n }} onClick={() => { const s = unpack(q.sky)!; lamp ??= light(); if (focus()) { history.pushState({ in: true }, "", location.hash); setOpen(""); setLight(lightOf("Bentley")); change({ sky: s, photo: q.n }); } else setLight(lightOf("Bentley")); if (!focus()) enter({ ...(under(room().x, room().y) ?? spot), sky: s }, q.n); }}><img src={print(q.n)} alt="His photo" width="320" height="320" /><img src={print(q.n, "-ours")} alt="Grown here" width="320" height="320" /><span>No. {q.n}</span></button>}</For>
         <p class="credit">From “Studies among the snow crystals during the winter of 1901-2”, Monthly Weather Review, 1902: No. 872 from Plate XVII, Nos. 889 to 900 from Plate XIX. Copies from Wikimedia Commons, cut round and turned to match.</p></div></section></Show>
   </main>;
 }
