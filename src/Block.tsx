@@ -12,6 +12,8 @@ type Tool = "brush" | "shape" | "move";
 const TOOLS: [Tool, string][] = [["brush", "brush"], ["shape", "shape"], ["move", "move"]], ROUND: [number, string][] = [[1, "once"], [-1, "and mirrored"], [3, "three around"], [4, "four around"], [5, "five around"], [6, "six around"], [8, "eight around"], [12, "twelve around"]], WIDE = log(0.008, 0.3);
 export const [tool, setTool] = createSignal<Tool>("brush");
 const [ink, setInk] = createSignal(1), [round, setRound] = createSignal(1), [wide, setWide] = createSignal(0.05), [held, setHeld] = createSignal<number>();
+/** The piece under the pointer. `copy` leads from the block in the middle to the copy that you took hold of, so the frame stays under your hand. */
+export const [over, setOver] = createSignal<{ i: number; copy: M }>(); const [copy, setCopy] = createSignal<M>([1, 0, 0, 1, 0, 0]);
 const theInk = () => Math.min(ink(), look.inks.length - 1);
 
 /** Where the block lies on the screen: its scale, how far the sheet moves to show it, and the matrix from the block to the window. */
@@ -21,11 +23,16 @@ export function bench(p: Plate, W: number, H: number): Bench {
   const k = Math.min((area.h * 0.6) / p.h, (area.w * 0.6) / p.w), m = grid(p, look).subs[0], c = at(m, p.w / 2, p.h / 2), pan: [number, number] = [area.x + area.w / 2 - W / 2 - k * c[0], area.y + area.h / 2 - H / 2 - k * c[1]];
   return { k, pan, to: mul([k, 0, 0, k, W / 2 + pan[0], H / 2 + pan[1]], m), card };
 }
-/** The copy of the block under a place in the window. */
+/** The copy of the block under a place in the window. New pieces and strokes land in it. */
 function under(p: Plate, b: Bench, W: number, H: number, x: number, y: number): M {
   const s: M = [b.k, 0, 0, b.k, W / 2 + b.pan[0], H / 2 + b.pan[1]], [qx, qy] = at(inv(s), x, y); let best = b.to, d = Infinity;
   for (const m of copies(p, grid(p, look), { x: qx, y: qy, w: 0, h: 0 })) { const [u, v] = at(inv(m), qx, qy), e = Math.max(Math.abs(u / p.w - 0.5), Math.abs(v / p.h - 0.5)); if (e < d - 1e-6) { d = e; best = mul(s, m); } }
   return best;
+}
+/** The piece under a place in the window, or the nearest within a finger's width, and the copy of the block that it lies in. A piece can hang over the edge of its block. */
+function find(p: Plate, b: Bench, W: number, H: number, x: number, y: number): { i: number; to: M } | undefined {
+  const s: M = [b.k, 0, 0, b.k, W / 2 + b.pan[0], H / 2 + b.pan[1]], [qx, qy] = at(inv(s), x, y), r = 14 / b.k, all = copies(p, grid(p, look), { x: qx - r, y: qy - r, w: 2 * r, h: 2 * r }).map((m) => ({ to: mul(s, m), back: inv(m) }));
+  for (const d of [0, 5, 9, 14]) for (let i = p.marks.length - 1; i >= 0; i--) for (const { to, back } of all) for (let a = 0; a < (d ? 8 : 1); a++) if (hit(p.marks[i], ...at(back, qx + (d / b.k) * Math.cos((a * Math.PI) / 4), qy + (d / b.k) * Math.sin((a * Math.PI) / 4)))) return { i, to };
 }
 const test = document.createElement("canvas").getContext("2d")!;
 const hit = (k: Mark, x: number, y: number) => { const [u, v] = k.m ? at(inv(k.m), x, y) : [x, y]; if (!k.w) return test.isPointInPath(pathOf(k.d), u, v); test.lineWidth = k.w; test.lineCap = "round"; return test.isPointInStroke(pathOf(k.d), u, v); };
@@ -44,20 +51,22 @@ export const moved = createMemo(() => { const t = bent(), i = held(), p = plate(
 const settle = () => { clearTimeout(later); later = 0; const t = bent(), i = held(); if (t && i !== undefined) batch(() => { setBent(undefined); recut(bend(cutOf(source()).marks, i, t)); }); };
 const now = (t: M) => { settle(); setBent(t); settle(); };
 /** Takes a piece in hand, and shows how often it goes around. */
-function grab(i: number | undefined) { batch(() => { setHeld(i); if (i === undefined) return; const ms = cutOf(source()).marks, all = ms.filter(mates(ms, i)), s = [...new Set(all.map((k) => String(k.s)))]; setRound(s.length === 2 ? -1 : s.length); setInk(ms[i].i); }); }
-/** The frame of the piece in its own upright box, so the frame turns with it. */
-const frame = createMemo(() => { const i = held(), ms = cutOf(source()).marks; if (i === undefined || !ms[i]) return; const l = piece(ms, i), base = l[0].m ?? I, b = extent(l.map((k) => ({ ...k, m: mul(inv(base), k.m ?? I) }))); return { base, b }; });
+function grab(i: number | undefined, c: M = I) { batch(() => { setOver(undefined); setCopy(c); setHeld(i); if (i === undefined) return; const ms = cutOf(source()).marks, all = ms.filter(mates(ms, i)), s = [...new Set(all.map((k) => String(k.s)))]; setRound(s.length === 2 ? -1 : s.length); setInk(ms[i].i); }); }
+/** A piece in its own upright box, so the frame turns with it. */
+const boxOf = (i: number | undefined) => { const ms = cutOf(source()).marks; if (i === undefined || !ms[i]) return; const l = piece(ms, i), base = l[0].m ?? I, b = extent(l.map((k) => ({ ...k, m: mul(inv(base), k.m ?? I) }))); return { base, b, name: ms[i].part }; }, frame = createMemo(() => boxOf(held())), near = createMemo(() => boxOf(over()?.i));
 const middle = (): [number, number] => { const f = frame()!; return at(f.base, f.b.x + f.b.w / 2, f.b.y + f.b.h / 2); };
 
 let hand: { m: M; pts: number[]; from: [number, number]; how: "cut" | "move" | "size" | "turn" } | undefined, later = 0;
 export const cutting = () => !!hand;
 export function down(x: number, y: number, W: number, H: number) {
-  settle(); halt(); const p = cutOf(source()), m = inv(under(p, bench(p, W, H), W, H, x, y)), q = at(m, x, y);
-  if (tool() !== "move") { grab(undefined); hand = { m, pts: [...q], from: q, how: "cut" }; return move(x, y, W, H); }
-  let i = p.marks.length - 1; while (i >= 0 && !hit(p.marks[i], ...q)) i--; grab(i < 0 ? undefined : i); hand = { m, pts: [], from: q, how: "move" };
+  settle(); halt(); const p = cutOf(source()), b = bench(p, W, H);
+  if (tool() !== "move") { const m = inv(under(p, b, W, H, x, y)), q = at(m, x, y); grab(undefined); hand = { m, pts: [...q], from: q, how: "cut" }; return move(x, y, W, H); }
+  const f = find(p, b, W, H, x, y); if (!f) return grab(undefined); const m = inv(f.to); grab(f.i, mul(inv(b.to), f.to)); hand = { m, pts: [], from: at(m, x, y), how: "move" };
 }
+/** Shows which piece the pointer is on. */
+export function point(x: number, y: number, W: number, H: number) { if (hand) return; const p = cutOf(source()), b = bench(p, W, H), f = tool() === "move" && upTo() === undefined ? find(p, b, W, H, x, y) : undefined, was = over(); if (f?.i !== was?.i || (f && was)) setOver(f && { i: f.i, copy: mul(inv(b.to), f.to) }); }
 /** Takes a corner or the knob of the frame. */
-function pull(e: PointerEvent, how: "size" | "turn", b: Bench) { e.stopPropagation(); settle(); (e.currentTarget as Element).setPointerCapture(e.pointerId); const m = inv(b.to); hand = { m, pts: [], from: at(m, e.clientX, e.clientY), how }; }
+function pull(e: PointerEvent, how: "size" | "turn", b: Bench) { e.stopPropagation(); settle(); (e.currentTarget as Element).setPointerCapture(e.pointerId); const m = inv(mul(b.to, copy())); hand = { m, pts: [], from: at(m, e.clientX, e.clientY), how }; }
 export function move(x: number, y: number, W: number, H: number) {
   if (!hand) return; const p = source(), q = at(hand.m, x, y), n = hand.pts.length, f = hand.from;
   if (hand.how !== "cut") {
@@ -77,7 +86,7 @@ export function wheel(d: number, turn: boolean) { if (held() === undefined || ha
 /** The inks of a ready piece: the one you hold, then the next ones. */
 const inksOf = (ms: Mark[]) => { const a = theInk(), rest = look.inks.map((_, i) => i).filter((i) => i && i !== a), to = [0, a, rest[0] ?? 0, rest[1] ?? rest[0] ?? 0]; return ms.map((k) => ({ ...k, i: to[k.i] })); };
 const large = (p: Plate) => (0.38 * Math.min(p.w, p.h)) / 100;
-function lay(ms: Mark[], x: number, y: number) { const p = source(), k = large(p), on = cutOf(p).marks; settle(); halt(); batch(() => { recut([...on, ...around(ms.map((q) => ({ ...q, m: mul([k, 0, 0, k, x, y], q.m ?? I) })), p, nextG(on))]); setTool("move"); setHeld(on.length); }); }
+function lay(ms: Mark[], x: number, y: number) { const p = source(), k = large(p), on = cutOf(p).marks; settle(); halt(); batch(() => { recut([...on, ...around(ms.map((q) => ({ ...q, m: mul([k, 0, 0, k, x, y], q.m ?? I) })), p, nextG(on))]); setTool("move"); setCopy(I); setHeld(on.length); }); }
 const drop = () => { const i = held(); if (i === undefined) return; settle(); const ms = cutOf(source()).marks, mine = mates(ms, i); batch(() => { setHeld(undefined); recut(ms.filter((k, j) => !mine(k, j))); }); };
 const twin = () => { const i = held(); if (i === undefined) return; settle(); const p = source(), ms = cutOf(p).marks, d = 0.09 * Math.min(p.w, p.h); batch(() => { recut([...ms, ...around(put(piece(ms, i), d, d), p, nextG(ms))]); setHeld(ms.length); }); };
 /** Sets how often marks go around. A piece in your hand is laid again that many times. */
@@ -104,26 +113,32 @@ export function Block(q: { W: number; H: number }) {
     };
     addEventListener("keydown", key, true); onCleanup(() => { removeEventListener("keydown", key, true); settle(); halt(); setHeld(undefined); hand = undefined; setLive([]); });
   });
-  createEffect(on(source, () => { setBent(undefined); setHeld(undefined); setWell(undefined); }, { defer: true }));
+  let chose = false; // a tool that you picked stays, but a bare block has nothing to move
+  createEffect(on(source, () => batch(() => { setBent(undefined); setHeld(undefined); setOver(undefined); setWell(undefined); if (!count()) setTool("brush"); else if (!chose) setTool("move"); })));
   const rim = () => { const m = b().to; return `M${[[0, 0], [p().w, 0], [p().w, p().h], [0, p().h]].map(([x, y]) => at(m, x, y).map((v) => v.toFixed(1)).join(" ")).join("L")}z`; };
-  const box = () => { const f = frame(); if (!f || upTo() !== undefined) return; const m = mul(b().to, mul(bent() ?? I, f.base)), k = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])), pad = (v: number) => 7 / k + Math.max(0, 22 / k - v) / 2, px = pad(f.b.w), py = pad(f.b.h), c = [[-px, -py], [f.b.w + px, -py], [f.b.w + px, f.b.h + py], [-px, f.b.h + py]].map(([x, y]) => at(m, f.b.x + x, f.b.y + y)), top = [(c[0][0] + c[1][0]) / 2, (c[0][1] + c[1][1]) / 2], mid = [(c[0][0] + c[2][0]) / 2, (c[0][1] + c[2][1]) / 2], d = Math.hypot(top[0] - mid[0], top[1] - mid[1]) || 1; return { c, top, knob: [top[0] + ((top[0] - mid[0]) / d) * 26, top[1] + ((top[1] - mid[1]) / d) * 26] }; };
+  const box = (f = frame(), on = mul(copy(), bent() ?? I)) => { if (!f || upTo() !== undefined) return; const m = mul(b().to, mul(on, f.base)), k = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])), pad = (v: number) => 7 / k + Math.max(0, 22 / k - v) / 2, px = pad(f.b.w), py = pad(f.b.h), c = [[-px, -py], [f.b.w + px, -py], [f.b.w + px, f.b.h + py], [-px, f.b.h + py]].map(([x, y]) => at(m, f.b.x + x, f.b.y + y)), top = [(c[0][0] + c[1][0]) / 2, (c[0][1] + c[1][1]) / 2], mid = [(c[0][0] + c[2][0]) / 2, (c[0][1] + c[2][1]) / 2], d = Math.hypot(top[0] - mid[0], top[1] - mid[1]) || 1; const low = c.reduce((a, q) => (q[1] > a[1] ? q : a))[1]; return { c, top, name: f.name, low: [mid[0], low], knob: [top[0] + ((top[0] - mid[0]) / d) * 26, top[1] + ((top[1] - mid[1]) / d) * 26] }; };
+  /** The name of the piece under the pointer, or of the one in your hand. */
+  const tag = () => { const f = (over() && box(near(), over()!.copy)) || box(); return f?.name ? f : undefined; };
   const grip = { onPointerMove: (e: PointerEvent) => move(e.clientX, e.clientY, q.W, q.H), onPointerUp: up, onPointerCancel: up };
   const inCard = (x: number, y: number) => { const c = b().card; return x > c.x && x < c.x + c.w && y > c.y && y < c.y + c.h; };
+  const named = (t: { name: string; marks: Mark[] }) => t.marks.map((k) => ({ ...k, part: t.name[0].toUpperCase() + t.name.slice(1) }));
   const centre = (ms: Mark[]) => lay(ms, p().w / 2, p().h / 2);
   return <>
     <svg class="rim" width={q.W} height={q.H}><path class="veil" fill-rule="evenodd" d={`M0 0H${q.W}V${q.H}H0z${rim()}M${b().card.x} ${b().card.y}h${b().card.w}v${b().card.h}h${-b().card.w}z`} /><path class="edge" d={rim()} /><Show when={round() !== 1}><path class="axis" d={(() => { const m = b().to, n = round(), [x, y] = [p().w / 2, p().h / 2], r = Math.min(x, y); return n === -1 ? `M${at(m, x, 0)}L${at(m, x, p().h)}` : Array.from({ length: n }, (_, i) => { const a = ((i + 0.5) / n) * 2 * Math.PI; return `M${at(m, x, y)}L${at(m, x + r * Math.sin(a), y - r * Math.cos(a))}`; }).join(""); })()} /></Show>
+      <Show when={over() && !(over()!.i === held() || (held() !== undefined && mates(cutOf(p()).marks, held()!)(cutOf(p()).marks[over()!.i], over()!.i) && String(over()!.copy) === String(copy()))) && box(near(), over()!.copy)}>{(f) => <path class="frame near" d={`M${f().c.map((c) => c.join(" ")).join("L")}z`} />}</Show>
       <Show when={box()}>{(f) => <><path class="frame" d={`M${f().c.map((c) => c.join(" ")).join("L")}zM${f().top.join(" ")}L${f().knob.join(" ")}`} /><For each={[0, 1, 2, 3]}>{(i) => <g class={`grip size${i % 2}`} onPointerDown={(e) => pull(e, "size", b())} {...grip}><circle cx={f().c[i][0]} cy={f().c[i][1]} r="14" /><circle cx={f().c[i][0]} cy={f().c[i][1]} r="5" /></g>}</For><g class="grip spin" onPointerDown={(e) => pull(e, "turn", b())} {...grip}><circle cx={f().knob[0]} cy={f().knob[1]} r="15" /><circle cx={f().knob[0]} cy={f().knob[1]} r="6" /></g></>}</Show></svg>
+    <Show when={tag()}>{(f) => <i class="tag" style={{ left: `${f().low[0]}px`, top: `${f().low[1] + 6}px` }}>{f().name}</i>}</Show>
     <div class="label" style={{ left: `${b().card.x}px`, top: `${b().card.y}px`, width: `${b().card.w}px`, height: `${b().card.h}px` }}><div class="type bench">
-      <h1 classList={{ long: true }}>{p().name}</h1><p class="by">{held() === undefined ? "Drag a piece onto the block, or cut your own" : "Pull a corner to size it, the knob to turn it"}</p>
+      <h1 classList={{ long: true }}>{p().name}</h1><p class="by">{count() ? p().by : "Drag a piece onto the block, or cut your own"}</p>
       <div class="work">
         <div class="lines">
-          <Line name="tool" {...pick(TOOLS, tool())} to={(v) => { settle(); setHeld(undefined); setTool(of(TOOLS, v)); }} />
+          <Line name="tool" {...pick(TOOLS, tool())} to={(v) => { settle(); setHeld(undefined); setOver(undefined); chose = true; setTool(of(TOOLS, v)); }} />
           <Line name="width" at={WIDE.at(wide())} says={wide() < 0.02 ? "a hair" : wide() < 0.05 ? "a stem" : wide() < 0.11 ? "a leaf" : "a thumb"} to={(v) => setWide(WIDE.of(v))} />
           <Line name="repeated" {...pick(ROUND, round())} to={(v) => { const n = of(ROUND, v); if (n !== round()) turnInto(n); }} />
           <Line name="so far" at={count() ? (upTo() ?? count()) / count() : 1} says={`${upTo() ?? count()} of ${count()} cuts`} to={(v) => { cancelAnimationFrame(playing); const n = Math.round(v * count()); setHeld(undefined); setUpTo(n >= count() ? undefined : n); }} />
         </div>
-        <div class="parts"><For each={PARTS}>{(t) => <button aria-label={`Put a ${t.name} on the block`} onClick={() => { if (!carried) centre(inksOf(t.marks)); carried = false; }}
-          onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); picked = { x: e.clientX, y: e.clientY }; carried = false; }} onPointerMove={(e) => { if (!picked || (!carried && Math.hypot(e.clientX - picked.x, e.clientY - picked.y) < 5)) return; carried = true; setCarry({ marks: t.marks, x: e.clientX, y: e.clientY }); }}
+        <div class="parts"><For each={PARTS}>{(t) => <button aria-label={`Put a ${t.name} on the block`} onClick={() => { if (!carried) centre(inksOf(named(t))); carried = false; }}
+          onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); picked = { x: e.clientX, y: e.clientY }; carried = false; }} onPointerMove={(e) => { if (!picked || (!carried && Math.hypot(e.clientX - picked.x, e.clientY - picked.y) < 5)) return; carried = true; setCarry({ marks: named(t), x: e.clientX, y: e.clientY }); }}
           onPointerUp={(e) => { const c = carry(); picked = undefined; setCarry(undefined); if (c && !inCard(e.clientX, e.clientY)) { const pl = cutOf(p()); lay(inksOf(c.marks), ...at(inv(under(pl, b(), q.W, q.H, e.clientX, e.clientY)), e.clientX, e.clientY)); } }} onPointerCancel={() => { picked = undefined; setCarry(undefined); }}><svg viewBox="-54 -54 108 108"><Picture marks={t.marks} tray /></svg></button>}</For></div>
         <Show when={well() !== undefined}><Shelf now={well() === "new" ? undefined : look.inks[well() as number]} to={(c) => { if (well() === "new") { addInk(c); const n = look.inks.length - 1; setWell(n); dip(n); } else paint(well() as number, c); }} out={well() !== "new" && spare(well() as number) ? () => { dropInk(well() as number); setWell(undefined); } : undefined} /></Show>
       </div>

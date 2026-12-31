@@ -1,7 +1,7 @@
 import { createEffect, createSignal, For, on, onCleanup, onMount, Show, untrack } from "solid-js";
 import { Label } from "./Label.tsx";
 import { pulled as pullOf, rest, slid, take, type Slide } from "./slide.ts";
-import { bench, Block, cutting, down as cutDown, move as cutMove, moved, tool, up as cutUp, wheel as cutWheel } from "./Block.tsx";
+import { bench, Block, cutting, down as cutDown, move as cutMove, moved, over, point, setOver, tool, up as cutUp, wheel as cutWheel } from "./Block.tsx";
 import { Press, scaleOf, type Box } from "./press.ts";
 import { away, go, keep, kept, look, plate, reink, run, setAway, setLook, setting, setView, source, upTo, view, type View } from "./state.ts";
 
@@ -65,7 +65,7 @@ export function Sheet() {
   // Pull the sheet: the row under your hand goes with it and the middle row stays, so the rows slide out of step. Up and down does the same to the columns.
   const down = (e: PointerEvent) => { if (e.button) return; cv.setPointerCapture(e.pointerId); if (view() === "block") return cutDown(e.clientX, e.clientY, win().W, win().H); hold = { x: e.clientX, y: e.clientY, t: 0, moved: false }; settle = undefined; };
   const move = (e: PointerEvent) => {
-    if (view() === "block") { if (cutting()) for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) cutMove(q.clientX, q.clientY, win().W, win().H); return; } at = [e.clientX, e.clientY]; if (look.lay === "dome") wake(); if (!hold) return; const dx = e.clientX - hold.x, dy = e.clientY - hold.y; if (!hold.by && Math.hypot(dx, dy) < 5) return;
+    if (view() === "block") { if (cutting()) for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) cutMove(q.clientX, q.clientY, win().W, win().H); else if (e.pointerType === "mouse") point(e.clientX, e.clientY, win().W, win().H); return; } at = [e.clientX, e.clientY]; if (look.lay === "dome") wake(); if (!hold) return; const dx = e.clientX - hold.x, dy = e.clientY - hold.y; if (!hold.by && Math.hypot(dx, dy) < 5) return;
     const { W, H } = win(), k = scaleOf(plate(), look, W, H); if (!hold.by) { hold.by = take(plate(), look, look.lay === "wheel" || Math.abs(dx) >= Math.abs(dy) ? "x" : "y", [(hold.x - W / 2) / k, (hold.y - H / 2) / k]); hold.moved = true; setPulling(true); }
     hold.t = slid(hold.by, (hold.by.axis === "x" ? dx : dy) / k); setLook("pull", pullOf(plate(), look, hold.by, hold.t));
   };
@@ -76,8 +76,8 @@ export function Sheet() {
     const to = rest(h.by!, h.t); if (to !== h.t) settle = { by: h.by!, from: h.t, to, t: performance.now() }; wake();
   };
   return <div class="page">
-    <canvas ref={cv} class="sheet" classList={{ pulling: pulling(), cutting: view() === "block", moving: view() === "block" && tool() === "move" }} aria-label={`${plate().name}, printed over the whole page. Drag to pull the rows, scroll to change the size, click to turn the block.`}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { cutUp(); hold = undefined; setPulling(false); }} onWheel={(e) => { e.preventDefault(); if (view() === "block") return cutWheel(e.deltaY, e.shiftKey || e.altKey); setLook("across", Math.max(0.6, Math.min(30, look.across * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0016))))); }} />
+    <canvas ref={cv} class="sheet" classList={{ pulling: pulling(), cutting: view() === "block", moving: view() === "block" && tool() === "move", on: !!over() }} aria-label={`${plate().name}, printed over the whole page. Drag to pull the rows, scroll to change the size, click to turn the block.`}
+      onPointerDown={down} onPointerMove={move} onPointerLeave={() => setOver(undefined)} onPointerUp={up} onPointerCancel={() => { cutUp(); hold = undefined; setPulling(false); }} onWheel={(e) => { e.preventDefault(); if (view() === "block") return cutWheel(e.deltaY, e.shiftKey || e.altKey); setLook("across", Math.max(0.6, Math.min(30, look.across * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0016))))); }} />
     <Show when={!bad()} fallback={<p class="bad">{bad()}</p>}><Show when={view() !== "block"} fallback={<Block W={win().W} H={win().H} />}><Show when={set().label}>{(b) => <Label box={b()} />}</Show><Show when={away()}><button class="tab" onClick={() => setAway(false)}><For each={look.inks.slice(1)}>{(c) => <i style={{ background: c }} />}</For>show the controls</button></Show></Show></Show>
   </div>;
 }
