@@ -20,8 +20,8 @@ export const CRYSTALS: Crystal[] = [
   s("Oak", D, [.3, .5, 0], [.55, .9, 0], [1, .46, 0]), s("Clock", B, [.62, .3, .62], [1, .78, 0]), s("Sprig", A, [.1, .3, 0], [1, .78, 0]), s("Moth", R, [.45, .62, 0], [.7, .62, .6], [1, .2, 0]),
   c("First snow", D, [0, .1, 0], [.5, .5, 0], [1, .8, 0]), s("Rib cage", B, [.24, .74, 0], [1, .74, .58]), s("Ice garden", R, [.2, .95, .6], [.42, .15, 0], [.7, .92, 0], [1, .15, 0]), s("Last flake", A, [.85, .92, 0], [1, .1, 0]),
 ];
-export const chance = (): Sky => {
-  const r = Math.random, h: P[] = [], n = 2 + Math.floor(r() * 3), cuts = Array.from({ length: n - 1 }, () => .14 + r() * .7).sort((a, b) => a - b); let last = -1;
+export const chance = (r = Math.random): Sky => {
+  const h: P[] = [], n = 2 + Math.floor(r() * 3), cuts = Array.from({ length: n - 1 }, () => .14 + r() * .7).sort((a, b) => a - b); let last = -1;
   for (const until of [...cuts, 1]) { let b = r(); while (Math.abs(b - last) < .25) b = r(); last = b; h.push([until, clamp(b * 1.1 - .05), r() < .28 && until < 1 ? .58 + r() * .12 : 0]); }
   return s("", D, ...h).sky;
 };
@@ -49,3 +49,9 @@ export const says = (k: Sky) => {
 const DIG = "0123456789abcdefghijklmnopqrstuvwxyz";
 export const pack = (k: Sky) => [...k.branch, ...k.web].map((v) => DIG[Math.round(v * 35)]).join("");
 export const unpack = (t: string): Sky | null => { if (!/^[0-9a-z]{48}$/.test(t)) return null; const v = [...t].map((x) => DIG.indexOf(x) / 35); return { branch: v.slice(0, 24), web: v.slice(24) }; };
+
+/** Four endings from moment `k` on, as unlike each other as the ices are. */
+export const endings = (base: Sky, k: number): Sky[] => {
+  const r = Math.random, ices = [...AIRS].sort(() => r() - .5).slice(0, 4), left = N - 1 - k;
+  return ices.map((a) => { const turn = k + Math.max(2, Math.round(left * (.35 + r() * .4))), b = AIRS[Math.floor(r() * AIRS.length)], one = clamp(a.b + (r() - .5) * .12), two = r() < .7 ? b : a, last = clamp(two.b + (r() - .5) * .12); return { branch: base.branch.map((v, i) => i <= k ? v : snap(i < turn ? one : last)), web: base.web.map((v, i) => i <= k ? v : snap(i < turn ? a.w : two.w)) }; });
+};

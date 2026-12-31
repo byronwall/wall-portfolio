@@ -4,7 +4,7 @@ import { snap } from "./weather";
 import { CRYSTALS, says } from "./crystals";
 import { LIGHTS, Painter } from "./render";
 import { sky, weather, type Sky } from "./weather";
-import { Sim, fold, type Air } from "./sim";
+import { Bed, Sim, fold, type Air } from "./sim";
 const c = document.createElement("canvas"), gl = c.getContext("webgl2")!;
 const sims = new Map<number, Sim>();
 // Quick view of the ice mass, for sweeps. size = tip radius in sites.
@@ -38,4 +38,12 @@ const grown = (k: Sky, light: string, S: number, size = 200) => {
 (window as any).faces = (S: number) => AIRS.map((a) => grown(sky([0, a.b, a.w], [1, a.b, a.w]), "Dusk", S).url);
 (window as any).count = CRYSTALS.length;
 Object.assign(window, { pack, AIRS, brush, grown, CRYSTALS, fit, chance, snap, gl });
+let bed: Bed;
+/** Grows `n` crystals of the tray at once, and says how many of them are not the same, site for site, as one grown alone. */
+(window as any).bed = (n: number, check: boolean) => {
+  bed ??= new Bed(gl, 200); const t0 = performance.now(), all = CRYSTALS.slice(0, n).map((q) => bed.plant(weather(q.sky, 200))!); bed.grow(); const ms = Math.round(performance.now() - t0); let odd = 0;
+  if (check) { const sim = sims.get(200) ?? new Sim(gl, 200); sims.set(200, sim); all.forEach((s, i) => { const w = weather(CRYSTALS[i].sky, 200); sim.seed(w(2).rho); sim.grow(w); const a = sim.read(), b = new Float32Array(a.length); gl.bindFramebuffer(gl.FRAMEBUFFER, s.leaf.f); gl.readPixels(0, 0, sim.W, sim.H, gl.RGBA, gl.FLOAT, b);
+    for (let k = 3; k < a.length; k += 4) if (a[k] !== b[k] || (a[k] && a[k - 1] !== b[k - 1])) { odd++; break; } }); }
+  all.forEach((s) => bed.free(s)); return { n, ms, odd };
+};
 document.title = "ready";

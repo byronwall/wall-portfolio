@@ -1,4 +1,4 @@
-import { program, type Sim } from "./sim";
+import { program } from "./sim";
 // Draws a grown crystal as lit ice. First the sites become smooth fields on the picture, then light is added.
 
 const FIELDS = `#version 300 es
@@ -30,7 +30,7 @@ void main(){
 
 const LIT = `#version 300 es
 precision highp float; precision highp sampler2D;
-uniform sampler2D F; uniform vec2 px, sun; uniform float view, ring, clear, depth; uniform bool glass;
+uniform sampler2D F; uniform vec2 px, sun; uniform vec3 spot_; uniform float view, ring, clear, depth; uniform bool glass;
 uniform float size, q[24]; uniform vec3 sky0, sky1, ice0, ice1, ice2, edge; out vec4 o;
 float site;
 float wide(vec2 p, float l){ // a soft read of a small copy, without squares
@@ -68,7 +68,7 @@ vec3 lantern(vec2 p, vec4 t, float l){
   return mix(vec3(.9, .94, 1.04), vec3(.985, .99, 1.), smoothstep(.4, .95, v)) * v;
 }
 void main(){
-  vec2 p = gl_FragCoord.xy, c = (p - .5 * px) / max(px.x, px.y) * 2.;
+  vec2 p = gl_FragCoord.xy, c = spot_.xy + (p - .5 * px) / max(px.x, px.y) * 2. * spot_.z;
   site = min(px.x, px.y) * .5 / view;
   vec4 t = textureLod(F, p / px, 0.);
   float soft = max(fwidth(t.r), .02), ice = smoothstep(.5 - soft, .5 + soft, t.r), l = log2(site * 2.2), e = max(1., site * .55);
@@ -90,15 +90,16 @@ void main(){
   body = mix(body, mix(ice0, ice2, .5 + .5 * side), .25 * smoothstep(.1, .8, abs(side)));
   float thick = smoothstep(.1, 1.3, t.g);
   float line = height(p, l) - .25 * (height(p + vec2(e, e) * 1.6, l) + height(p + vec2(-e, e) * 1.6, l) + height(p + vec2(e, -e) * 1.6, l) + height(p + vec2(-e, -e) * 1.6, l));
-  body = mix(body, ice2, clamp(line * 2.2, 0., .8)); body = mix(body, edge, clamp(-line * 2., 0., .6));
+  body = mix(body, ice2, clamp(line * 2.2, 0., .8)); body = mix(body, edge, clamp(-line * 2., 0., .6) * smoothstep(.5, 1.6, site));
   // Clear ice shows the lamp, moved by the slope of its face. The steepest faces send the light past the eye, and go dark.
   float tilt = length(n.xy), deep = wide(p, l + 1.);
   vec3 seen = lamp(c - n.xy * (.7 + 1.3 * thick)) * 1.08, through = mix(seen, body, min(1., clear * 1.05 + .22 * thick + .5 * smoothstep(.08, .45, tilt)));
-  through = mix(through, edge, .4 * smoothstep(.6, .95, tilt)); through = mix(through, ice2, .5 * rib);
+  float near = smoothstep(.5, 1.6, site); // from far away the dark edges would cover all of a thin arm
+  through = mix(through, ice2, .6 * (1. - near) * (1. - smoothstep(.55, .95, wide(p, l + 2.)))); through = mix(through, edge, near * .4 * smoothstep(.6, .95, tilt)); through = mix(through, ice2, .5 * rib);
   float spec = pow(max(dot(n, normalize(vec3(sun * .75, 1.))), 0.), 42.);
   through += spec * 1.1 * max(vec3(0.), 1. - through) * smoothstep(.05, .35, length(n.xy));
   float rim = 1. - smoothstep(.5, .92, t.r);
-  through += ice2 * rim * max(d + .25, 0.) * .3; through = mix(through, edge, rim * (.3 + .3 * smoothstep(.1, -.4, d)));
+  through += ice2 * rim * max(d + .25, 0.) * .3; through = mix(through, edge, near * rim * (.3 + .3 * smoothstep(.1, -.4, d)));
   through = mix(through, edge, .34 * smoothstep(.6, .8, deep) * hair(deep, .84, max(1., site * .7)));
   if (glass) through = lantern(p, t, l);
   float halo = wide(p, l + 2.);
@@ -117,26 +118,60 @@ export const LIGHTS: Light[] = [
   { name: "Paper", sky: ["#e6e3dc", "#f3f1ec"], ice: ["#3f6d9c", "#cfdfea", "#ffffff"], edge: "#23415f", clear: .4, depth: .85 },
   { name: "Bentley", sky: ["#070707", "#0b0b0b"], ice: ["#55585c", "#a9adb1", "#fbfbf8"], edge: "#0a0a0a", clear: .5, depth: 1.1, glass: true },
 ];
+// The field: sky first, then each crystal as a small picture with its soft shadow.
+const SKY = `#version 300 es
+precision highp float; uniform vec2 px; uniform vec3 sky0, sky1; out vec4 o;
+void main(){
+  vec2 p = gl_FragCoord.xy, c = (p - .5 * px) / max(px.x, px.y) * 2., u = c - vec2(-.12, .16);
+  vec3 s = mix(sky0, sky1, min(1., smoothstep(-1.2, 1.2, dot(c, normalize(vec2(.35, 1.)))) + .16 * exp(-dot(u, u) * 2.))) * (1. - .064 * dot(c, c));
+  o = vec4(s + (fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))) - .5) / 255., 1.);
+}`;
+const CARD = `#version 300 es
+uniform vec2 px; uniform vec4 at; uniform float rot; out vec2 v;
+void main(){ vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; v = q * .5 + .5; q = mat2(cos(rot), sin(rot), -sin(rot), cos(rot)) * q; gl_Position = vec4((at.xy + q * at.z) / px * 2. - 1., 0., 1.); }`;
+const PASTE = `#version 300 es
+precision highp float; uniform sampler2D F; uniform float fade; in vec2 v; out vec4 o;
+void main(){ vec4 t = texture(F, v); float a = textureLod(F, v, log2(float(textureSize(F, 0).x)) - 4.5).a; o = vec4(t.rgb, t.a + .1 * min(1., a) * (1. - t.a)) * fade; }`;
+/** Ice that can be drawn. `Sim` is one, and so is a crystal in a bed. */
+export type Body = { texture: WebGLTexture; ghost: { t: WebGLTexture }; held: number; radius: number; size: number };
+export type Card = { t: WebGLTexture; f: WebGLFramebuffer; n: number };
+
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
 
-export type Look = { light: Light; q: number[]; view: number; until?: number; ring?: number; turn?: number; pan?: [number, number]; alpha?: boolean; melt?: number; sun?: [number, number] };
+export type Look = { light: Light; q: number[]; view: number; until?: number; ring?: number; turn?: number; pan?: [number, number]; alpha?: boolean; melt?: number; sun?: [number, number]; spot?: [number, number, number] };
 
 export class Painter {
   /** The smooth fields of the last picture: how much ice, and when it froze. */
   fields() { const gl = this.gl, a = new Float32Array(this.w * this.h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, this.f); gl.readPixels(0, 0, this.w, this.h, gl.RGBA, gl.FLOAT, a); return a; }
-  private gl; private a; private b; private cut; private tex: WebGLTexture | null = null; private f: WebGLFramebuffer; private w = 0; private h = 0;
+  private gl; private a; private b; private cut; private sky; private paste; private tex!: WebGLTexture; private f!: WebGLFramebuffer; private w = 0; private h = 0; private rooms = new Map<string, { tex: WebGLTexture; f: WebGLFramebuffer }>();
   constructor(gl: WebGL2RenderingContext) {
-    this.gl = gl; this.a = program(gl, FIELDS); this.b = program(gl, LIT.replace("ALPHA", "1.").replace("CUT", "false")); this.cut = program(gl, LIT.replace("vec4(col, ALPHA)", "vec4(through * ice, ice)").replace("CUT", "true")); this.f = gl.createFramebuffer()!;
-    gl.getExtension("OES_texture_float_linear");
+    this.gl = gl; this.a = program(gl, FIELDS); this.b = program(gl, LIT.replace("ALPHA", "1.").replace("CUT", "false")); this.cut = program(gl, LIT.replace("vec4(col, ALPHA)", "vec4(through * ice, ice)").replace("CUT", "true"));
+    this.sky = program(gl, SKY); this.paste = program(gl, PASTE, CARD); gl.getExtension("OES_texture_float_linear");
   }
-  draw(sim: Sim, w: number, h: number, k: Look, to: WebGLFramebuffer | null = null) {
+  private smooth(w: number, h: number, kind: number) {
+    const gl = this.gl, t = gl.createTexture()!, f = gl.createFramebuffer()!; gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(w, h))) + 1, kind, w, h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    for (const e of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, e, gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { tex: t, f };
+  }
+  card(n: number): Card { const { tex, f } = this.smooth(n, n, this.gl.RGBA8); return { t: tex, f, n }; }
+  drop(c: Card) { this.gl.deleteTexture(c.t); this.gl.deleteFramebuffer(c.f); }
+  /** Draw one crystal, cut out, on its card. */
+  fill(c: Card, body: Body, k: Look) { const gl = this.gl; this.draw(body, c.n, c.n, { ...k, alpha: true }, c.f); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.t); gl.generateMipmap(gl.TEXTURE_2D); }
+  /** The field: each card at x, y (from the bottom left) with half its width, turned by `rot`. */
+  field(w: number, h: number, L: Light, cards: { c: Card; x: number; y: number; half: number; rot: number; fade: number }[]) {
+    const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.useProgram(this.sky.p); gl.uniform2f(this.sky.u.px, w, h); gl.uniform3f(this.sky.u.sky0, ...rgb(L.sky[0])); gl.uniform3f(this.sky.u.sky1, ...rgb(L.sky[1])); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const u = this.paste.u; gl.useProgram(this.paste.p); gl.uniform2f(u.px, w, h); gl.activeTexture(gl.TEXTURE0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    for (const q of cards) { gl.bindTexture(gl.TEXTURE_2D, q.c.t); gl.uniform4f(u.at, q.x, q.y, q.half, 0); gl.uniform1f(u.rot, q.rot); gl.uniform1f(u.fade, q.fade); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    gl.disable(gl.BLEND);
+  }
+  draw(sim: Body, w: number, h: number, k: Look, to: WebGLFramebuffer | null = null) {
     const gl = this.gl;
-    if (w !== this.w || h !== this.h) {
-      gl.deleteTexture(this.tex); this.tex = gl.createTexture(); this.w = w; this.h = h; gl.bindTexture(gl.TEXTURE_2D, this.tex);
-      gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(w, h))) + 1, gl.RGBA16F, w, h);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      for (const e of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, e, gl.CLAMP_TO_EDGE);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tex, 0);
+    if (w !== this.w || h !== this.h) { // small square pictures keep their room, any other size has one
+      const small = w === h && w <= 512, key = small ? `${w}` : "big"; let r = this.rooms.get(key);
+      if (!r || !small) { if (r) { gl.deleteTexture(r.tex); gl.deleteFramebuffer(r.f); } this.rooms.set(key, r = this.smooth(w, h, gl.RGBA16F)); }
+      this.tex = r.tex; this.f = r.f; this.w = w; this.h = h;
     }
     gl.viewport(0, 0, w, h); gl.activeTexture(gl.TEXTURE0);
     let u = this.a.u; gl.useProgram(this.a.p); gl.bindFramebuffer(gl.FRAMEBUFFER, this.f); gl.bindTexture(gl.TEXTURE_2D, sim.texture);
@@ -145,7 +180,7 @@ export class Painter {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.generateMipmap(gl.TEXTURE_2D);
     const q = k.alpha ? this.cut : this.b; u = q.u; gl.useProgram(q.p); gl.bindFramebuffer(gl.FRAMEBUFFER, to);
-    const L = k.light; gl.uniform2f(u.px, w, h); gl.uniform1f(u.view, k.view); gl.uniform2f(u.sun, ...(k.sun ?? [-.6, .8] as [number, number]));
+    const L = k.light; gl.uniform2f(u.px, w, h); gl.uniform1f(u.view, k.view); gl.uniform3f(u.spot_, ...(k.spot ?? [0, 0, 1] as [number, number, number])); gl.uniform2f(u.sun, ...(k.sun ?? [-.6, .8] as [number, number]));
     gl.uniform1f(u.ring, k.ring ?? 0); gl.uniform1f(u.clear, L.clear); gl.uniform1f(u.depth, L.depth); gl.uniform1i(u.glass, L.glass ? 1 : 0); gl.uniform1f(u.size, sim.size); gl.uniform1fv(u["q[0]"], k.q);
     gl.uniform3f(u.sky0, ...rgb(L.sky[0])); gl.uniform3f(u.sky1, ...rgb(L.sky[1])); gl.uniform3f(u.edge, ...rgb(L.edge));
     gl.uniform3f(u.ice0, ...rgb(L.ice[0])); gl.uniform3f(u.ice1, ...rgb(L.ice[1])); gl.uniform3f(u.ice2, ...rgb(L.ice[2]));
