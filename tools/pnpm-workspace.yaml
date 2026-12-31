@@ -1,0 +1,5 @@
+# The tools have their own workspace, so installing or deploying the site never touches them.
+packages:
+  - "*"
+# Each tool keeps its own lockfile and can move to new versions alone.
+sharedWorkspaceLockfile: false

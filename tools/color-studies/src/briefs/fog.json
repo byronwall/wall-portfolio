@@ -1,0 +1,31 @@
+{
+  "image": "fog.jpg",
+  "theme": "minimal",
+  "why": "Five grays, one behind the other. Two of them already hold the whole picture.",
+  "goal": "place",
+  "keep": [
+    {
+      "at": [
+        0.3,
+        0.85
+      ],
+      "what": "front ridge"
+    }
+  ],
+  "horizon": 0.4,
+  "light": "flat",
+  "time": "day",
+  "air": "haze",
+  "studies": [
+    "pair",
+    "across",
+    "one"
+  ],
+  "texture": [
+    "granulate",
+    "pencil",
+    "riso",
+    "grain",
+    "stipple"
+  ]
+}
