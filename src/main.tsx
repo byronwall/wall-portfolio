@@ -85,7 +85,7 @@ function App() {
   const zoom1 = (x: number, y: number, by: number) => { const q = room(true), e = eye(), z = clamp(e.z * by, 1, CLOSEST), k = z / e.z, X = x - q.x, Y = y - q.y, back = z < e.z ? e.z > 1 ? (z - 1) / (e.z - 1) : 0 : 1; if (z === 1 && e.z === 1) return; aimAt(z, (X - (X - e.x) * k) * back, (Y - (Y - e.y) * k) * back); };
   const place1 = () => { const q = seat1(), m = Math.min(innerWidth, innerHeight); return { view: SIZE * m / 2 / q.fit, x: q.x, y: q.y, px: q.fit / SIZE, pan: [(q.x - innerWidth / 2) / (m / 2), (innerHeight / 2 - q.y) / (m / 2)] as [number, number] }; };
   /** How one crystal is drawn: 0 is real ice, 1 is an illustration. The crystal and its link stay the same. */
-  const [pure, setPure] = createSignal(clamp(+(localStorage.getItem("snow-pure") ?? 0) || 0)); createEffect(() => localStorage.setItem("snow-pure", `${pure()}`));
+  const [pure, setPure] = createSignal(+localStorage.getItem("snow-pure")! >= .5 ? 1 : 0); createEffect(() => localStorage.setItem("snow-pure", `${pure()}`));
   const look = (): Look => { const p = place1(); return { light: LIGHTS[light()], pure: pure(), q: sky().branch, view: p.view, pan: p.pan, until, melt, ring: ring(), sun, ice: iced }; };
   const cams: Partial<Record<Place, Cam>> = {}, swaps = new Map<string, Sky>(); let cam: Cam = { x: 0, y: 0, z: 100 }, spot: Spot = { key: "s0,0", sky: start.one ?? CRYSTALS[3].sky, x: 0, y: 0, s: 1, rot: 0 }, wind = 0, busy = -1e9, vary: Spot[] = [], from: { sky: Sky; k: number } | null = null;
   /** The crystals of a place that are in the box, with a person's own changes in them. */
@@ -173,7 +173,7 @@ function App() {
     const d = fitCanvas(), w = canvas.width, h = canvas.height, q = room(), one = room(true), pen = place() === "draw" && !fly && size() ? sketched(now, d) : [], all = spots(box()).filter((s) => !fly || s.key !== spot.key), mine = fly ? [spot] : [], first = !cells++;
     const list = [...all, ...mine].map((s) => ({ s, g: field.want(s.sky, { wait: place() === "snow" ? first && !start.detail ? 200 + Math.hypot(onto(s).x - q.x, onto(s).y - q.y) * 3.2 : Math.random() * 900 : 0 }), p: onto(s) })).filter(({ s, p }) => fly && s.key === spot.key || (p.x + p.r > q.x - q.w / 2 && p.x - p.r < q.x + q.w / 2 && p.y + p.r > 0 && p.y - p.r < q.y + q.h / 2));
     const near = (s: Spot) => fly && s.key === spot.key, m = Math.max(innerWidth, innerHeight) / 2;
-    field.draw(list.map(({ s, g, p }) => ({ g, px: (near(s) ? one.fit : p.r) * 2 * VIEW * d, spot: near(s) ? [(one.x - innerWidth / 2) / m, (innerHeight / 2 - one.y) / m, one.fit * VIEW / m] as [number, number, number] : undefined, pure: near(s) ? pure() : 0 })), light(), 2.6e6);
+    field.draw(list.map(({ s, g, p }) => ({ g, px: (near(s) ? one.fit : p.r) * 2 * VIEW * d, spot: near(s) ? [(one.x - innerWidth / 2) / m, (innerHeight / 2 - one.y) / m, one.fit * VIEW / m] as [number, number, number] : undefined, pure: pure() })), light(), 2.6e6);
     painter.field(w, h, LIGHTS[light()], [...pen.map((k) => ({ c: k.s.card!, x: k.x * d, y: h - k.y * d, half: k.r * VIEW * d, rot: 0, fade: k.fade })), ...list.filter(({ g }) => g.card && g.seed).map(({ s, g, p }) => ({ c: g.card!, x: p.x * d, y: h - p.y * d, half: p.r * VIEW * d, rot: s.rot * (near(s) ? 1 - e : 1), fade: near(s) ? 1 : 1 - e }))]);
     setNames(fly || cam.z < 42 ? [] : list.filter(({ s }) => s.name).map(({ s, p }) => ({ name: s.name!, x: p.x, y: p.y + p.r * 1.04 })));
     canvas.dataset.field = `${list.filter(({ g }) => !field.moving(g)).length}/${list.length}`; canvas.dataset.grown = ""; ask();
@@ -187,7 +187,7 @@ function App() {
       const o = offer(); if (o) { const f = calmly() ? 1 : clamp((now - o.t0) / 520); bare = o.from + (ringAt(o.k) - o.from) * ease(f); if (f < 1) rest = drawn = false; } until = Math.min(until, bare); }
     if (rest && done && !playing && intro() && !leaving) leaving = window.setTimeout(() => { if (intro() && focus()) { out(); setIntro(false); } }, 900);
     if ((lab() || rest && done) && !playing && !intro() && !like().length) { const all = lab() ? ladder() : kin(sky()); field.quit(asked1.filter((k) => !all.some((q) => pack(q) === pack(k)))); asked1 = all; all.forEach((k) => { field.want(k, { ms: 1800 }); }); setLike(all); }
-    const busy1 = !offer() && like().some((k, i) => boxes[i]?.dataset.is !== `${pack(k)}.${light()}`); if (offer() || busy1 && !playing) preview();
+    const busy1 = !offer() && like().some((k, i) => boxes[i]?.dataset.is !== `${pack(k)}.${light()}.0`); if (offer() || busy1 && !playing) preview();
     canvas.dataset.grown = rest && done ? "1" : ""; iced = rest && done && !playing ? `${pack(sky())}.${bare}.${sim.held}` : ""; still = rest && done && !!offer(); if (!rest || !done || !drawn) { paint(); drawn = rest && done; } clearTimeout(calm);
     if (!rest || !done || offer() || busy1) ask(); else calm = window.setTimeout(() => { if (asked || filming() || playing || !focus()) return; still = true; paint(); }, 160);
   };
@@ -342,9 +342,9 @@ function App() {
   const preview = () => {
     const all = offer()?.all.map((q) => q.sky) ?? like(), n = 256; field.grow(); if (beat++ % 2) return; pixels ??= new Uint8ClampedArray(n * n * 4); const todo: { i: number; at: number; ask: () => void }[] = [];
     all.forEach((s, i) => {
-      const c = boxes[i], g = field.want(s), key = `${pack(s)}.${light()}`, p = posts[i]; g.seen = performance.now(); if (!c || !g.seed) return;
+      const c = boxes[i], g = field.want(s), drawn = offer() ? pure() : 0, key = `${pack(s)}.${light()}.${drawn}`, p = posts[i]; g.seen = performance.now(); if (!c || !g.seed) return;
       if (p?.s) { if (painter.got(p, pixels!) && p.is === key) { if (!offer()) chalk(pixels!); c.getContext("2d")!.putImageData(new ImageData(pixels!, n, n), 0, 0); c.dataset.is = p.done ? key : ""; if (p.done || g.seed.radius > 12) c.dataset.on = "1"; } return; }
-      if (c.dataset.is !== key) todo.push({ i, at: p?.is === key ? p.at : 0, ask: () => { const on = field.moving(g); field.draw([{ g, px: 230 }], light(), 0, true); if (g.card?.n === n) posts[i] = { ...painter.post(g.card, p), is: key, done: !on, at: performance.now() }; } });
+      if (c.dataset.is !== key) todo.push({ i, at: p?.is === key ? p.at : 0, ask: () => { const on = field.moving(g); field.draw([{ g, px: 230, pure: drawn }], light(), 0, true); if (g.card?.n === n) posts[i] = { ...painter.post(g.card, p), is: key, done: !on, at: performance.now() }; } });
     });
     todo.sort((a, b) => a.at - b.at).slice(0, Math.max(0, 4 - all.filter((_, i) => posts[i]?.s).length)).forEach((q) => q.ask());
   };
@@ -442,8 +442,7 @@ function App() {
     <Show when={offer()}>{(o) => <section class="offer" classList={{ below: o().y >= 0 }} aria-label="Choose how it regrows" style={near()}><h2>Choose how it regrows</h2>
       <For each={o().all}>{(a, i) => <button onPointerEnter={() => setDraft(a.sky)} onPointerLeave={() => setDraft(null)} onFocus={() => setDraft(a.sky)} onClick={() => take(a.sky)}><canvas ref={(c) => { boxes[i()] = c; }} width="256" height="256" />{a.name}</button>}</For>
       <button class="four" onClick={() => vary4(sky(), o().k)}><Icon of="again" /><span>Grow four random endings<i> side by side</i></span></button></section>}</Show>
-    <Show when={size() && !(small() && focus()) && hint()}>{(t) => <p class="hint" classList={{ night: night() }} style={small() ? { bottom: `${side.offsetHeight + 12}px` } : focus() ? { bottom: "62px" } : {}}>{t()}</p>}</Show>
-    <Show when={focus() && !intro() && !filming() && !open()}><label class="look"><span onClick={() => setPure(1)}>Illustration</span><input type="range" min="0" max="1" step="0.01" value={1 - pure()} aria-label="How the ice looks, from an illustration to realistic" onInput={(e) => setPure(+(1 - +e.currentTarget.value).toFixed(2))} /><span onClick={() => setPure(0)}>Realistic</span></label></Show>
+    <Show when={size() && !(small() && focus()) && hint()}>{(t) => <p class="hint" classList={{ night: night() }} style={small() ? { bottom: `${side.offsetHeight + 12}px` } : {}}>{t()}</p>}</Show>
     <aside class="side" ref={side} aria-label="Controls">
       <nav><For each={NAV}>{([p, icon, label]) => <button class="go" classList={{ lit: place() === p && !focus() && open() !== "photos" && open() !== "science" }} onClick={() => go(p)}><Icon of={icon} />{label}<Show when={p === "kept"}><i>{kept().length || ""}</i></Show></button>}</For>
         <button class="go" classList={{ lit: open() === "photos" }} onClick={() => turnPage("photos")}><Icon of="photo" />Bentley’s photos</button>
@@ -464,6 +463,7 @@ function App() {
           </div></Show></div>
         <Btn of={copied() ? "done" : "link"} tip="Copy link" on={() => void copy()} /></div>
       <div class="lights"><For each={LIGHTS}>{(l, i) => <button class="light" classList={{ lit: light() === i() }} aria-label={`${l.name} light`} data-tip={l.name} style={{ background: `linear-gradient(135deg, ${l.ice[2]} 0 32%, ${l.sky[1]} 32% 60%, ${l.sky[0]} 60%)` }} onClick={() => { lamp = null; setLight(i()); stir(); }} />}</For></div>
+      <div class="modes look" role="group" aria-label="How the ice is drawn"><button classList={{ lit: !pure() }} aria-pressed={!pure()} onClick={() => setPure(0)}>Realistic</button><button classList={{ lit: !!pure() }} aria-pressed={!!pure()} onClick={() => setPure(1)}>Illustration</button></div>
     </aside>
     <Show when={open() === "science"}><Science at={scene()} on={setScene} enter={(k) => { setOpen(""); if (focus()) change({ sky: k, photo: 0 }); else enter({ ...(under(room().x, room().y) ?? spot), sky: k }); }} close={<Btn class="shut" of="close" tip="Close" on={shutPage} />} /></Show>
     <Show when={open() === "photos"}><section class="tray" aria-label="Bentley's photos"><Btn class="shut" of="close" tip="Close" on={shutPage} />
