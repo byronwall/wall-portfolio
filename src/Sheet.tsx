@@ -3,7 +3,7 @@ import { Label } from "./Label.tsx";
 import { pulled as pullOf, rest, slid, take, type Slide } from "./slide.ts";
 import { bench, Block, cutting, down as cutDown, move as cutMove, moved, over, point, setOver, tool, up as cutUp, wheel as cutWheel } from "./Block.tsx";
 import { Press, scaleOf, type Box } from "./press.ts";
-import { away, go, keep, kept, look, plate, reink, run, setAway, setLook, setting, setView, source, upTo, view, type View } from "./state.ts";
+import { away, go, keep, kept, look, plate, reink, run, setAway, setLook, setting, setView, source, onHand, undoKey, upTo, view, type View } from "./state.ts";
 
 /** How far the label lies from the middle. It starts to the left, so most of the sheet is clear. */
 export const [spot, setSpot] = createSignal<[number, number]>(kept("spot", [innerWidth > 1000 ? -innerWidth * 0.24 : 0, 0]));
@@ -55,11 +55,12 @@ export function Sheet() {
     createEffect(() => keep("spot", spot()));
     const size = () => { setWin({ W: innerWidth, H: innerHeight }); wake(); };
     const key = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest?.("[role=slider],input")) return; const k = e.key;
+      if (undoKey(e)) return; if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest?.("[role=slider],input")) return; const k = e.key;
       const v = ({ b: "book", i: "inks", c: "block", l: "layers", k: "keep" } as Record<string, View>)[k]; if (v) return void setView(view() === v ? "sheet" : v);
       if (k === "Escape" && view() !== "sheet") return void setView("sheet"); if (view() !== "sheet" && view() !== "block") return;
       if (k === "ArrowRight") go(1); else if (k === "ArrowLeft") go(-1); else if (k === " ") { if ((e.target as HTMLElement).closest?.("button,a")) return; e.preventDefault(); reink(); } else if (k === "h") setAway(!away());
     };
+    onHand(() => { if (spin) setLook("turn", spin.to % 360); if (settle) setLook("pull", pullOf(plate(), look, settle.by, settle.to)); spin = settle = undefined; });
     addEventListener("resize", size); addEventListener("keydown", key); onCleanup(() => { removeEventListener("resize", size); removeEventListener("keydown", key); cancelAnimationFrame(frame); });
   });
   // Pull the sheet: the row under your hand goes with it and the middle row stays, so the rows slide out of step. Up and down does the same to the columns.

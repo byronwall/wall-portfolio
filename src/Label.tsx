@@ -5,7 +5,7 @@ import { CARD, reads, type Box } from "./press.ts";
 import { ICONS } from "./Icons.tsx";
 import { DABS, Line, of, pick } from "./Line.tsx";
 import { bord, LABEL, lifted, setLifted, setSpot, soft } from "./Sheet.tsx";
-import { all, away, blank, go, look, number, paint, plate, reink, reset, setAway, setLook, setSetting, setSide, setting, setView, side, type Setting, type Side, type View } from "./state.ts";
+import { all, away, blank, go, look, number, paint, plate, reink, reset, setAway, setLook, setSetting, setSide, setting, setView, side, undo, undos, type Setting, type Side, type View } from "./state.ts";
 
 const DOORS: [Exclude<View, "sheet"> | "new", string][] = [["book", "patterns"], ["new", "new"], ["block", "edit"], ["layers", "layers"], ["keep", "export"]];
 const SIDES: Side[] = ["layout", "print"];
@@ -48,7 +48,7 @@ export function Label(p: { box: Box }) {
       <div class="inks"><div class="dabs"><For each={look.inks.map((_, i) => i)}>{(i) => <button aria-label={i ? `Ink ${i}, ${look.inks[i]}` : `Paper, ${look.inks[0]}`} aria-expanded={well() === i} classList={{ bare: !i || reads(look.inks[i], CARD) < 1.6 }} style={{ color: look.inks[i] }} onClick={() => setWell(well() === i ? undefined : i)}><svg viewBox="0 0 37 37"><path d={DABS[i % 3]} /></svg></button>}</For></div>
         <button class="door" onClick={() => { setWell(undefined); reink(); }}>{ICONS.mix()}<i>shuffle</i></button><button class="door" onClick={() => setView("inks")}>{ICONS.inks()}<i>palettes</i></button></div>
       <div class="doors"><For each={DOORS}>{([v, n]) => <button class="door" onClick={() => (v === "new" ? blank() : setView(v))}>{ICONS[v]()}<i>{n}</i></button>}</For></div>
-      <div class="foot ends"><div><button class="word turn" aria-label="Plate before" onClick={() => go(-1)}>‹</button><span class="num">No. {number()} of {all().length}</span><button class="word turn" aria-label="Next plate" onClick={() => go(1)}>›</button></div><div><button class="word" onClick={reset}>as it was</button><button class="word" onClick={() => setAway(true)}>hide</button></div></div>
+      <div class="foot ends"><div><button class="word turn" aria-label="Plate before" onClick={() => go(-1)}>‹</button><span class="num">No. {number()} of {all().length}</span><button class="word turn" aria-label="Next plate" onClick={() => go(1)}>›</button></div><div><button class="word" disabled={!undos()} onClick={undo}>undo</button><button class="word" onClick={reset}>as it was</button><button class="word" onClick={() => setAway(true)}>hide</button></div></div>
     </div>
   </div>;
 }

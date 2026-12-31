@@ -5,7 +5,7 @@ import { PARTS } from "./parts.ts";
 import { Shelf } from "./Shelf.tsx";
 import { at, copies, extent, grid, inv, CARD, legible, pathOf, reads, type Box } from "./press.ts";
 import { blob, brush, ell, fill, mul, put, type M, type Mark } from "./shapes.ts";
-import { addInk, blank, changed, cutOf, dropInk, FULL, go, live, look, paint, plate, recut, setLive, setUpTo, setView, source, spare, undo, undos, upTo } from "./state.ts";
+import { addInk, blank, changed, cutOf, dropInk, FULL, go, live, look, paint, plate, recut, setLive, setUpTo, setView, source, spare, undo, undoKey, undos, upTo } from "./state.ts";
 
 // The block on the bench. You cut in any copy of it, and every copy changes, because there is only one block.
 type Tool = "brush" | "shape" | "move";
@@ -106,7 +106,7 @@ export function Block(q: { W: number; H: number }) {
     // This hears a key before the sheet does, because the arrows turn the page there.
     const key = (e: KeyboardEvent) => {
       const own = () => { e.preventDefault(); e.stopImmediatePropagation(); }, i = held(), line = (e.target as HTMLElement).closest?.(".line");
-      if ((e.metaKey || e.ctrlKey) && e.key === "z") { own(); settle(); setHeld(undefined); return undo(); } if (e.metaKey || e.ctrlKey) return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { settle(); setHeld(undefined); setOver(undefined); e.stopImmediatePropagation(); return void undoKey(e); } if (e.metaKey || e.ctrlKey) return;
       if (e.key === "Escape" && (well() !== undefined || i !== undefined)) { own(); return well() !== undefined ? void setWell(undefined) : grab(undefined); }
       if (i === undefined) return; const [cx, cy] = middle(), n = (e.shiftKey ? 0.05 : 0.01) * p().w, to: Record<string, M> = { "[": about(cx, cy, -15), "]": about(cx, cy, 15), "-": about(cx, cy, 0, 1 / 1.1), "=": about(cx, cy, 0, 1.1), "+": about(cx, cy, 0, 1.1), ...(line ? {} : { ArrowLeft: shiftBy(-n, 0), ArrowRight: shiftBy(n, 0), ArrowUp: shiftBy(0, -n), ArrowDown: shiftBy(0, n) }) };
       if (to[e.key]) { own(); now(to[e.key]); } else if (e.key === "Backspace" || e.key === "Delete") { own(); drop(); } else if (e.key === "d") { own(); twin(); }
@@ -144,7 +144,7 @@ export function Block(q: { W: number; H: number }) {
       </div>
       <div class="dabs"><For each={look.inks.map((_, i) => i)}>{(i) => <button aria-label={`${i ? `Ink ${i}` : "Bare paper"}. Press again to change it`} aria-pressed={theInk() === i} classList={{ bare: !i || reads(look.inks[i], CARD) < 1.6 }} style={{ color: look.inks[i] }} onClick={() => { if (well() !== undefined) setWell(well() === i ? undefined : i); else if (theInk() === i) setWell(i); else dip(i); }}><svg viewBox="0 0 37 37"><path d={DABS[i % 3]} /></svg></button>}</For><button class="more" aria-label="Add an ink" aria-expanded={well() === "new"} disabled={look.inks.length >= FULL} onClick={() => setWell(well() === "new" ? undefined : "new")}><svg viewBox="0 0 37 37"><path stroke-dasharray="3 3" d={DABS[0]} /><path d="M18.5 11V26M11 18.500H26" /></svg></button></div>
       <div class="foot"><button class="word" onClick={replay}>watch it being cut</button><button class="word" onClick={() => { halt(); blank(); }}>a bare block</button></div>
-      <div class="foot"><button class="word" disabled={!undos()} onClick={() => { setHeld(undefined); undo(); }}>take back</button><button class="word" disabled={held() === undefined} onClick={twin}>copy</button><button class="word" disabled={held() === undefined} onClick={drop}>remove</button><button class="word" disabled={!changed()} onClick={() => { setHeld(undefined); recut(undefined); }}>as it was</button></div>
+      <div class="foot"><button class="word" disabled={!undos()} onClick={() => { setHeld(undefined); undo(); }}>undo</button><button class="word" disabled={held() === undefined} onClick={twin}>copy</button><button class="word" disabled={held() === undefined} onClick={drop}>remove</button><button class="word" disabled={!changed()} onClick={() => { setHeld(undefined); recut(undefined); }}>as it was</button></div>
       <div class="foot"><button class="word turn" aria-label="Plate before" onClick={() => go(-1)}>‹</button><button class="word num" onClick={() => setView("sheet")}>back to the sheet</button><button class="word turn" aria-label="Next plate" onClick={() => go(1)}>›</button></div>
     </div></div>
     <Show when={carry()}>{(c) => <svg class="carry" viewBox="-54 -54 108 108" style={{ left: `${c().x}px`, top: `${c().y}px`, width: `${108 * large(p()) * b().k}px` }}><Picture marks={c().marks} /></svg>}</Show>
