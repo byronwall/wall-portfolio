@@ -17,19 +17,19 @@ const joined = (s: Stroke): Stroke => {
 export type Shape = { a: Float32Array; W: number; tip: number; share: number };
 /** The ice of a drawing, in the layout of a picture of the sim: `W` sites wide, with the radius as the time that it froze. `share` is how much of it is plate. */
 export const shape = (strokes: Stroke[], W: number, scale = 1): Shape => {
-  const h = (W >> 1) + 1, on = new Uint8Array(W * h), line = new Uint8Array(W * h), all = strokes.filter((s) => s.length > 1).map((s) => walk(joined(s), scale)); let tip = 0;
+  const h = (W >> 1) + 1, on = new Uint8Array(W * h), hand = new Uint8Array(W * h), line = new Uint8Array(W * h), all = strokes.filter((s) => s.length > 1).map((s) => walk(joined(s), scale)); let tip = 0;
   const id = (i: number, j: number) => { if (j < 0) { i -= j; j = -j; } if (2 * j > i) j = i - j; return i < 0 || i >= W || j < 0 ? -1 : j * W + i; };
-  const dab = (u: number, v: number, wide: number) => { const x = u - v / 2, y = v * H, r = Math.ceil(wide * 1.2); for (let j = Math.round(v) - r; j <= v + r; j++) for (let i = Math.round(u) - r; i <= u + r; i++) if (Math.hypot(i - j / 2 - x, j * H - y) <= wide) { const k = id(i, j); if (k >= 0) { on[k] = 1; tip = Math.max(tip, k % W); } } };
+  const dab = (u: number, v: number, wide: number, own = false) => { const x = u - v / 2, y = v * H, r = Math.ceil(wide * 1.2); for (let j = Math.round(v) - r; j <= v + r; j++) for (let i = Math.round(u) - r; i <= u + r; i++) if (Math.hypot(i - j / 2 - x, j * H - y) <= wide) { const k = id(i, j); if (k >= 0) { on[k] = 1; if (own) hand[k] = 1; tip = Math.max(tip, k % W); } } };
   for (const s of all) {
-    let near = Infinity, root: [number, number] = [0, 0]; for (const [x, y] of s) { const p = fold(x * T, y * T), k = id(Math.round(p[0]), Math.round(p[1])); if (k >= 0) line[k] = 1; dab(...p, WIDE); if (p[1] < near) { near = p[1]; root = p; } }
+    let near = Infinity, root: [number, number] = [0, 0]; for (const [x, y] of s) { const p = fold(x * T, y * T), k = id(Math.round(p[0]), Math.round(p[1])); if (k >= 0) line[k] = 1; dab(...p, WIDE, true); if (p[1] < near) { near = p[1]; root = p; } }
     for (let t = 0; t < near; t++) dab(root[0] - t, near - t, THIN); // a side branch leaves its arm at 60 degrees
     for (let r = 0; r <= root[0] - near; r++) dab(r, 0, THIN);
   }
-  // What the outside cannot reach is inside a loop, and is ice.
-  const out = new Uint8Array(W * h), edge: number[] = []; for (let j = 0; 2 * j < W; j++) if (!on[j * W + W - 1]) { out[j * W + W - 1] = 1; edge.push(j * W + W - 1); }
-  for (let k = edge.pop(); k !== undefined; k = edge.pop()) { const i = k % W, j = (k - i) / W; for (const [a, b] of [[1, 0], [1, 1], [0, 1], [-1, 0], [-1, -1], [0, -1]]) { const n = id(i + a, j + b); if (n >= 0 && !on[n] && !out[n]) { out[n] = 1; edge.push(n); } } }
+  // What the outside cannot reach is inside a loop of the hand, and is ice. The stems that carry a line close nothing.
+  const out = new Uint8Array(W * h), edge: number[] = []; for (let j = 0; 2 * j < W; j++) if (!hand[j * W + W - 1]) { out[j * W + W - 1] = 1; edge.push(j * W + W - 1); }
+  for (let k = edge.pop(); k !== undefined; k = edge.pop()) { const i = k % W, j = (k - i) / W; for (const [a, b] of [[1, 0], [1, 1], [0, 1], [-1, 0], [-1, -1], [0, -1]]) { const n = id(i + a, j + b); if (n >= 0 && !hand[n] && !out[n]) { out[n] = 1; edge.push(n); } } }
   const a = new Float32Array(W * h * 4); let ice = 0, plate = 0;
-  if (all.length) for (let j = 0; 2 * j < W; j++) for (let i = 2 * j; i < W; i++) { const k = j * W + i; if (out[k]) continue; ice++; if (!on[k]) plate++; a[k * 4 + 2] = line[k] ? 1.5 : on[k] ? 1.15 : .8; a[k * 4 + 3] = Math.max(1, i); }
+  if (all.length) for (let j = 0; 2 * j < W; j++) for (let i = 2 * j; i < W; i++) { const k = j * W + i; if (out[k] && !on[k]) continue; ice++; if (!on[k]) plate++; a[k * 4 + 2] = line[k] ? 1.5 : on[k] ? 1.15 : .8; a[k * 4 + 3] = Math.max(1, i); }
   return { a, W, tip, share: ice ? plate / ice : 0 };
 };
 

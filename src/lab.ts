@@ -8,15 +8,15 @@ export type Dial = { name: string; what: string; from: number; to: number; less:
 const num = (d: number) => (v: number) => v.toFixed(d);
 export const DIALS: Record<Kind, Dial[]> = {
   cloud: [
-    { name: "Temperature", what: "Temperature of the cloud", from: -10, to: -22, less: "Warmer", more: "Colder", say: (v) => `−${(-v).toFixed(1)} °C` },
-    { name: "Moisture", what: "Water vapor in the cloud. 1 is a cloud with drops", from: .4, to: 1.2, less: "Drier", more: "Damper", say: num(2) },
+    { name: "Temperature", what: "How cold the cloud is", from: -10, to: -22, less: "Warmer", more: "Colder", say: (v) => `−${(-v).toFixed(1)} °C` },
+    { name: "Moisture", what: "How much water vapor the cloud has", from: .4, to: 1.2, less: "Drier", more: "Damper", say: num(2) },
   ],
   model: [
-    { name: "Vapor", what: "Water vapor in the air", from: .45, to: .7, less: "Less", more: "More", say: num(3) },
-    { name: "Flat side", what: "How hard it is to attach to a flat side", from: 1.1, to: 1.9, less: "Easier", more: "Harder", say: num(2) },
-    { name: "Loss", what: "Water that leaves the edge again", from: .02, to: .1, less: "Less", more: "More", say: num(3) },
+    { name: "Vapor", what: "How much water is in the air", from: .45, to: .7, less: "Less", more: "More", say: num(3) },
+    { name: "Flat side", what: "How hard it is for water to stick to a flat side", from: 1.1, to: 1.9, less: "Easier", more: "Harder", say: num(2) },
+    { name: "Loss", what: "How much water leaves the edge again", from: .02, to: .1, less: "Less", more: "More", say: num(3) },
     { name: "Gaps", what: "How easily narrow gaps fill with ice", from: 0, to: .1, less: "Less", more: "More", say: num(3) },
-    { name: "Direct freezing", what: "Vapor that freezes at once", from: 0, to: .01, less: "Less", more: "More", say: num(4), flat: true },
+    { name: "Direct freezing", what: "How much water vapor freezes at once", from: 0, to: .01, less: "Less", more: "More", say: num(4), flat: true },
   ],
 };
 /** Settings that make shapes like the ones grown in laboratories at `C` degrees. The model itself has no thermometer. `damp` is 1 in a cloud with drops. */
