@@ -41,11 +41,13 @@ float hash(float x){ return fract(sin(x * 12.9898) * 43758.5453); }
 float bump(float x){ float i = floor(x), f = x - i; f = f * f * (3. - 2. * f); return mix(hash(i), hash(i + 1.), f); }
 float level(float now){ float u = clamp(now / size, 0., 1.) * 23.; int i = min(22, int(u)); return mix(q[i], q[i + 1], u - float(i)); }
 // Each band of ice remembers the air that it froze in, so a change of weather leaves a step.
-float bands(float now){ float a = bump(now * .16 + 3.), b = bump(now * .42 + 9.); return .24 * smoothstep(.55, .8, a) + .1 * smoothstep(.5, .9, b) - 1.2 * level(now); }
-float height(vec2 p, float l){ vec4 t = textureLod(F, p / px, 0.); float in_ = smoothstep(.3, .8, t.r); return in_ * .3 + 1.5 * t.g - .55 * textureLod(F, p / px, l + 1.).g + in_ * bands(t.b) * .55 + 1.3 * wide(p, l) + 1.1 * wide(p, l + 1.); }
+float bands(float now){ return .2 * smoothstep(.6, .68, bump(now * .13 + 3.)) - 1.2 * level(now); }
+float height(vec2 p, float l){ vec4 t = textureLod(F, p / px, 0.); float in_ = smoothstep(.3, .8, t.r); return in_ * .3 + 1.5 * textureLod(F, p / px, max(0., l - .7)).g - .55 * textureLod(F, p / px, l + 1.).g + in_ * (bands(t.b) * .55 + .3 * (1. - smoothstep(4., 9., t.b)) + .14 * smoothstep(12., 14., t.b)) + 1.3 * wide(p, l) + 1.1 * wide(p, l + 1.); }
 vec2 way(vec2 p, float k){ vec2 w = vec2(textureLod(F, (p + vec2(k, 0.)) / px, 0.).b - textureLod(F, (p - vec2(k, 0.)) / px, 0.).b, textureLod(F, (p + vec2(0., k)) / px, 0.).b - textureLod(F, (p - vec2(0., k)) / px, 0.).b); return w / max(length(w), .4); }
 float spot(vec2 u){ vec2 i = floor(u), f = u - i; f = f * f * (3. - 2. * f); vec4 h = fract(sin(vec4(dot(i, vec2(12.9898, 78.233)), dot(i + vec2(1, 0), vec2(12.9898, 78.233)), dot(i + vec2(0, 1), vec2(12.9898, 78.233)), dot(i + 1., vec2(12.9898, 78.233)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
 float hair(float v, float at, float wide){ return 1. - smoothstep(wide * .5, wide * .5 + 1., abs(v - at) / max(fwidth(v), 1e-4)); }
+// The lamp behind the slide: a soft pool on the sky.
+vec3 lamp(vec2 c){ vec2 u = c - vec2(-.12, .16); return mix(sky0, sky1, min(1., smoothstep(-1.2, 1.2, dot(c, normalize(vec2(.35, 1.)))) + .16 * exp(-dot(u, u) * 2.))); }
 // Light from below, on black, as Bentley had it. Flat ice is bright. It is dark only where a face bends the light away.
 vec3 lantern(vec2 p, vec4 t, float l){
   float k = max(1.5, site * 1.4), w = max(1., site * .7), dark = 0.;
@@ -53,13 +55,14 @@ vec3 lantern(vec2 p, vec4 t, float l){
   float solid = smoothstep(.75, 1., t.r), deep = wide(p, l + 1.);
   dark = mix(.25, 1., smoothstep(.74, .92, deep)) * solid * smoothstep(.05, .32, 1. - min(dot(a, b), dot(c, d))) * smoothstep(.8, .95, wide(p, l + .5)); // ribs, where two faces meet
   for (int i = 0; i < 23; i++) dark = max(dark, .9 * smoothstep(.12, .3, abs(q[i + 1] - q[i])) * hair(t.b, (float(i) + .5) / 23. * size, w)); // the air changed here
+  dark *= smoothstep(6., 24., t.b); // ribs fade before the seed
   dark = max(dark, .8 * hair(t.b, 7., w)); dark = max(dark, .6 * hair(t.b, 15., w)); // the first small prism
   dark = max(dark, .75 * smoothstep(.6, .8, deep) * hair(deep, .84, w)); // the inner side of a bevel
   vec2 g = vec2(textureLod(F, (p + vec2(w, 0.)) / px, 1.).g - textureLod(F, (p - vec2(w, 0.)) / px, 1.).g, textureLod(F, (p + vec2(0., w)) / px, 1.).g - textureLod(F, (p - vec2(0., w)) / px, 1.).g);
   dark = max(dark, .42 * smoothstep(.16, .6, length(g)) * solid);
   float grain = hash(dot(floor(p / max(1., site * .5)), vec2(.7123, 1.317))), v = .98 + .1 * (grain - .5);
   // Real ice is uneven: frost, and light that is not the same from side to side. This does not repeat from arm to arm.
-  vec2 s = (p - .5 * px) / site; float own = 7. * (q[3] + 2. * q[9] + 3. * q[14] + 5. * q[20]), frost = .4 * spot(s * .04 + own) + .3 * spot(s * .15 + own) + .3 * spot(s * .5); v -= .26 * smoothstep(.25, .85, frost) * solid; v += .1 * dot(s, vec2(-.6, .8)) / size;
+  vec2 s = (p - .5 * px) / site; float own = 7. * (q[3] + 2. * q[9] + 3. * q[14] + 5. * q[20]), frost = .4 * spot(s * .04 + own) + .3 * spot(s * .15 + own) + .3 * spot(s * .5); v -= .15 * smoothstep(.25, .85, frost) * solid; v += .1 * dot(s, vec2(-.6, .8)) / size;
   dark *= .7 + .6 * spot(s * .2 + 11.);
   v = mix(v, .07, dark); v = mix(v, 1.04, (1. - smoothstep(.7, .97, t.r)) * (.45 + .55 * spot(s * .08 + 21.)));
   return mix(vec3(.9, .94, 1.04), vec3(.985, .99, 1.), smoothstep(.4, .95, v)) * v;
@@ -70,15 +73,16 @@ void main(){
   vec4 t = textureLod(F, p / px, 0.);
   float soft = max(fwidth(t.r), .02), ice = smoothstep(.5 - soft, .5 + soft, t.r), l = log2(site * 2.2), e = max(1., site * .55);
   if (t.r < .002 && !CUT) { // open sky, with the soft shadow of the ice
-    float far = dot(c, normalize(vec2(.35, 1.))); vec3 sky = mix(sky0, sky1, smoothstep(-1.2, 1.2, far)) * (1. - .064 * dot(c, c)); sky *= 1. - .18 * clamp(wide(p, l + 2.) * .8, 0., 1.);
+    vec3 sky = lamp(c) * (1. - .064 * dot(c, c)); sky *= 1. - .09 * clamp(wide(p, l + 2.) * .8, 0., 1.);
     o = vec4(sky + (fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))) - .5) / 255., 1.); return;
   }
   vec2 g = vec2(height(p + vec2(e, 0.), l) - height(p - vec2(e, 0.), l), height(p + vec2(0., e), l) - height(p - vec2(0., e), l));
   // A facet leans the way it grew.
-  float k = max(2., site * 1.6); vec2 way = vec2(textureLod(F, (p + vec2(k, 0.)) / px, 0.).b - textureLod(F, (p - vec2(k, 0.)) / px, 0.).b, textureLod(F, (p + vec2(0., k)) / px, 0.).b - textureLod(F, (p - vec2(0., k)) / px, 0.).b);
-  way = way / max(length(way), 1.) * smoothstep(.55, .95, t.r);
-  vec3 n = normalize(vec3(-g * depth + way * .42, 1.));
-  vec3 back = mix(sky0, sky1, smoothstep(-1.2, 1.2, dot(c, normalize(vec2(.35, 1.)))));
+  float rk = max(1., site * .9), rib = smoothstep(.05, .32, 1. - min(dot(way(p + vec2(rk, 0.), rk), way(p - vec2(rk, 0.), rk)), dot(way(p + vec2(0., rk), rk), way(p - vec2(0., rk), rk)))) * smoothstep(.85, .98, wide(p, l + .5));
+  float k = max(2., site * 1.6); vec2 lean = vec2(textureLod(F, (p + vec2(k, 0.)) / px, 0.).b - textureLod(F, (p - vec2(k, 0.)) / px, 0.).b, textureLod(F, (p + vec2(0., k)) / px, 0.).b - textureLod(F, (p - vec2(0., k)) / px, 0.).b);
+  lean = lean / max(length(lean), 1.) * smoothstep(.55, .95, t.r);
+  vec3 n = normalize(vec3(-g * depth + lean * .32, 1.));
+  vec3 back = lamp(c);
   back *= 1. - .16 * dot(c, c) * .4;
   // Color comes from where a face sends the light, as with a colored disc under a microscope.
   float d = dot(n.xy, sun), side = dot(n.xy, vec2(-sun.y, sun.x));
@@ -87,14 +91,18 @@ void main(){
   float thick = smoothstep(.1, 1.3, t.g);
   float line = height(p, l) - .25 * (height(p + vec2(e, e) * 1.6, l) + height(p + vec2(-e, e) * 1.6, l) + height(p + vec2(e, -e) * 1.6, l) + height(p + vec2(-e, -e) * 1.6, l));
   body = mix(body, ice2, clamp(line * 2.2, 0., .8)); body = mix(body, edge, clamp(-line * 2., 0., .6));
-  vec3 through = mix(back, body, clear + (1. - clear) * max(thick * .75, 1. - n.z));
+  // Clear ice shows the lamp, moved by the slope of its face. The steepest faces send the light past the eye, and go dark.
+  float tilt = length(n.xy), deep = wide(p, l + 1.);
+  vec3 seen = lamp(c - n.xy * (.7 + 1.3 * thick)) * 1.08, through = mix(seen, body, min(1., clear * 1.05 + .22 * thick + .5 * smoothstep(.08, .45, tilt)));
+  through = mix(through, edge, .4 * smoothstep(.6, .95, tilt)); through = mix(through, ice2, .5 * rib);
   float spec = pow(max(dot(n, normalize(vec3(sun * .75, 1.))), 0.), 42.);
   through += spec * .42 * mix(vec3(1.), ice2, .3) * smoothstep(.05, .35, length(n.xy));
   float rim = 1. - smoothstep(.5, .92, t.r);
-  through = mix(through, edge, rim * .62);
+  through += ice2 * rim * max(d + .25, 0.) * .3; through = mix(through, edge, rim * (.3 + .3 * smoothstep(.1, -.4, d)));
+  through = mix(through, edge, .34 * smoothstep(.6, .8, deep) * hair(deep, .84, max(1., site * .7)));
   if (glass) through = lantern(p, t, l);
   float halo = wide(p, l + 2.);
-  back = mix(back, back * .82, clamp(halo * .8, 0., 1.) * (1. - ice));
+  back = mix(back, back * .91, clamp(halo * .8, 0., 1.) * (1. - ice));
   float w = max(fwidth(t.b), .001), lost = max(t.a, ring > 0. ? smoothstep(-w, w, t.b - ring) : 0.);
   vec3 col = mix(back, through, ice * (1. - .58 * lost));
   if (ring > 0.) col = mix(col, vec3(1., .72, .2), (1. - smoothstep(w * .8, w * 2., abs(t.b - ring))) * ice); // the crystal as it was at one moment
