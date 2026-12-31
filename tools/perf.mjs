@@ -7,6 +7,7 @@ const [, , base = "http://localhost:5207/", size = "2560x1300@2", what = "storm"
 const b = await chromium.launch({ channel: "chrome", headless: !process.env.HEAD, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--use-mock-keychain", "--password-store=basic", "--enable-webgl-developer-extensions"] });
 const x = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr }), p = await x.newPage(); p.on("pageerror", (e) => console.log("ERR", e.message));
 await p.routeWebSocket(/./, () => {});
+if (what === "lab") await p.addInitScript(() => localStorage.setItem("snow-mode", "model"));
 await p.addInitScript((fence) => {
   let a = 12345; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; // the same storm each run
   const F = window.__f = { frames: [], gl: null, ext: null }, get = HTMLCanvasElement.prototype.getContext, NAMES = ["step (one)", "fields", "lit", "lit, cut out", "sky", "paste", "step (bed)", "tips"]; let pastes = 0, open = [], lastT = 0, made = 0, part = null, frame = null;

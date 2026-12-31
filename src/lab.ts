@@ -9,7 +9,7 @@ const num = (d: number) => (v: number) => v.toFixed(d);
 export const DIALS: Record<Kind, Dial[]> = {
   cloud: [
     { name: "Temperature", what: "How cold the cloud is", from: -10, to: -22, less: "Warmer", more: "Colder", say: (v) => `−${(-v).toFixed(1)} °C` },
-    { name: "Moisture", what: "How much water vapor the cloud has", from: .4, to: 1.2, less: "Drier", more: "Damper", say: num(2) },
+    { name: "Moisture", what: "How damp the cloud is", from: .4, to: 1.2, less: "Drier", more: "Damper", say: num(2) },
   ],
   model: [
     { name: "Vapor", what: "How much water is in the air", from: .45, to: .7, less: "Less", more: "More", say: num(3) },

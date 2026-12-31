@@ -46,6 +46,8 @@ export class Field {
   again(sky: Sky, ms = 4200) { const g = this.want(sky); g.born = performance.now(); g.low = 3; g.ms = ms; g.fresh = true; }
   /** Make room: crystals that are not finished start over when they are next in view. */
   halt() { for (const g of this.all.values()) if (g.seed && !g.seed.done) { this.bed.free(g.seed); g.seed = null; g.born = performance.now(); g.low = 3; } }
+  /** Stop crystals that nobody waits for any more. They start over when they are next in view. */
+  quit(all: Sky[]) { for (const k of all) { const g = this.get(k); if (g?.seed && !g.seed.done) { this.bed.free(g.seed); g.seed = null; g.born = performance.now(); } } }
   /** At most three seeds are planted in a frame: each one sends its own table of air to the GPU. */
   grow() {
     const now = performance.now(), queue = [...this.all.values()].filter((g) => !g.seed && g.born <= now && now - g.seen < 300).sort((a, b) => a.born - b.born);
