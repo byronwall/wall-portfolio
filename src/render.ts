@@ -46,7 +46,7 @@ vec2 way(vec2 p, float k){ vec2 w = vec2(textureLod(F, (p + vec2(k, 0.)) / px, 0
 float hair(float v, float at, float wide){ return 1. - smoothstep(wide * .5, wide * .5 + 1., abs(v - at) / max(fwidth(v), 1e-4)); }
 // Light from below, on black, as Bentley had it. Flat ice is bright. It is dark only where a face bends the light away.
 vec3 lantern(vec2 p, vec4 t, float l){
-  float k = site * 1.5, w = max(1., site * .7), dark = 0.;
+  float k = max(1.5, site), w = max(1., site * .7), dark = 0.;
   vec2 a = way(p + vec2(k, 0.), k), b = way(p - vec2(k, 0.), k), c = way(p + vec2(0., k), k), d = way(p - vec2(0., k), k);
   float solid = smoothstep(.75, 1., t.r), deep = wide(p, l + 1.);
   dark = mix(.25, .8, smoothstep(.74, .92, deep)) * solid * smoothstep(.12, .5, 1. - min(dot(a, b), dot(c, d))) * smoothstep(.8, .95, wide(p, l + .5)); // ribs, where two faces meet
@@ -55,7 +55,7 @@ vec3 lantern(vec2 p, vec4 t, float l){
   dark = max(dark, .75 * smoothstep(.6, .8, deep) * hair(deep, .84, w)); // the inner side of a bevel
   vec2 g = vec2(textureLod(F, (p + vec2(w, 0.)) / px, 1.).g - textureLod(F, (p - vec2(w, 0.)) / px, 1.).g, textureLod(F, (p + vec2(0., w)) / px, 1.).g - textureLod(F, (p - vec2(0., w)) / px, 1.).g);
   dark = max(dark, .55 * smoothstep(.12, .5, length(g)) * solid);
-  float grain = hash(dot(floor(p / max(1., site * .5)), vec2(.7123, 1.317))), v = .84 + .1 * smoothstep(.7, 1.6, t.g) + .12 * (bump(t.b * .11) - .5) + .06 * (grain - .5);
+  float grain = hash(dot(floor(p / max(1., site * .5)), vec2(.7123, 1.317))), v = .9 + .1 * smoothstep(.7, 1.6, t.g) + .12 * (bump(t.b * .11) - .5) + .06 * (grain - .5);
   v = mix(v, .07, dark); v = mix(v, 1.04, 1. - smoothstep(.7, .97, t.r));
   return vec3(.965, .98, 1.) * v;
 }
