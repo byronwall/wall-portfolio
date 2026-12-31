@@ -1,3 +1,6 @@
+import * as fit from "./fit";
+import { chance } from "./crystals";
+import { snap } from "./weather";
 import { CRYSTALS, says } from "./crystals";
 import { LIGHTS, Painter } from "./render";
 import { sky, weather } from "./weather";
@@ -32,4 +35,5 @@ let painter: Painter;
   return { url: c.toDataURL("image/webp", .86), name: k.name, says: says(k.sky), steps: sim.steps, radius: sim.radius, ms };
 };
 (window as any).count = CRYSTALS.length;
+Object.assign(window, { fit, chance, snap, gl });
 document.title = "ready";
