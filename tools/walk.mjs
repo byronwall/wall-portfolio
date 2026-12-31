@@ -46,6 +46,11 @@ const lab = async () => { // scientist mode: the same ice, one setting, undo, a 
   await p.locator(".rung button:not(:disabled)").first().click(); await p.waitForTimeout(400); await grown(p); const c = await now(), u = await hash(p); ok("a choice changes the ice", c !== a); const q = await open(1440, 900, 1, u); await grown(q); ok("its link grows the same crystal, and a new person stays in artist mode", await now(q) === c && await q.locator(".modes .lit").first().innerText() === "Artist" && !(await q.$(".rungs"))); await q.close();
   await p.keyboard.press("Meta+z"); await p.waitForTimeout(400); await grown(p); ok("undo of a setting", await now() === a && await hash(p) === h); await p.close();
 };
+const pan = async () => { // move one crystal, go closer, and the stop on the way out
+  const p = await open(1440, 900, 1, "#000000frrrrrrr7111111111000000000000000000000000.0"); await grown(p); const one = () => p.evaluate(() => document.querySelector("main").dataset.place === "one"), wheel = async (n, d) => { for (let i = 0; i < n; i++) { await p.mouse.wheel(0, d); await p.waitForTimeout(16); } await p.waitForTimeout(700); };
+  await p.mouse.move(900, 400); await p.mouse.down(); await p.mouse.move(1100, 550, { steps: 8 }); await p.mouse.up(); ok("a drag moves the crystal and offers nothing", await one() && !(await p.$(".offer")));
+  await wheel(20, -60); await p.screenshot({ path: "tmp/walk-19-close.png" }); await wheel(90, 60); ok("one push out stops at the whole crystal", await one()); await wheel(8, 50); ok("the next push leads to the snow", !(await one())); await p.close();
+};
 const draw = async () => { // a line, a loop, the answers, and back
   const p = await open(1440, 900, 1, "#draw.0"); await p.waitForSelector(".pad"); ok("six drawings to start from", await p.locator(".start").count() === 6); const c = await p.locator(".pad").boundingBox(), at = ([x, y]) => [c.x + c.width / 2 * (1 + x), c.y + c.height / 2 * (1 - y)];
   for (const l of [[[0, 0], [0, .6]], [[0, .6], [.14, .7], [.14, .88], [0, .98]]]) { await p.mouse.move(...at(l[0])); await p.mouse.down(); for (const q of l.slice(1)) await p.mouse.move(...at(q), { steps: 6 }); await p.mouse.up(); }
@@ -58,4 +63,4 @@ const files = async () => { const p = await open(1100, 700); while (!done) await
 let done = false;
 const small = async () => { const p = await open(390, 844, 2); await p.waitForTimeout(6000); await p.screenshot({ path: "tmp/walk-15-phone.png" }); ok("no sideways scroll on a phone", !await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)); };
 const wide = async () => { const p = await open(2560, 1300); await p.waitForTimeout(9000); await p.screenshot({ path: "tmp/walk-16-wide.png" }); };
-await Promise.all([clean(), draw()]); await lab(); await Promise.all([storm(), small()]); await desk().finally(() => { done = true; }); await Promise.all([wide(), files()]); ok(`no errors ${[...new Set(errors)].join(" | ")}`, !errors.length); await b.close();
+await Promise.all([clean(), draw()]); await Promise.all([lab(), pan()]); await Promise.all([storm(), small()]); await desk().finally(() => { done = true; }); await Promise.all([wide(), files()]); ok(`no errors ${[...new Set(errors)].join(" | ")}`, !errors.length); await b.close();
