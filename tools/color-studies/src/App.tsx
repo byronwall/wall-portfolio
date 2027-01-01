@@ -3,10 +3,10 @@ import { Side } from "./Side.tsx";
 import { Stage } from "./Stage.tsx";
 import { View } from "./View.tsx";
 import { Wall } from "./Wall.tsx";
-import { add, addColors, cur, note, stage, track } from "./state.ts";
+import { add, addColors, cur, note, stage, address } from "./state.ts";
 
 export function App() {
-  const [drag, setDrag] = createSignal(false); let deep = 0; track();
+  const [drag, setDrag] = createSignal(false); let deep = 0; address();
   onMount(() => {
     const has = (e: DragEvent) => e.dataTransfer?.types.includes("Files");
     const on: [string, (e: never) => void][] = [

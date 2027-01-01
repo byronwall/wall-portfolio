@@ -10,7 +10,7 @@ const head = `<title>${TITLE} | Byron Wall</title><meta name="description" conte
 <meta property="og:type" content="website"><meta property="og:site_name" content="Byron Wall"><meta property="og:title" content="${TITLE}"><meta property="og:description" content="${ABOUT}"><meta property="og:url" content="${SITE}${HOME}"><meta property="og:image" content="${IMG}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${TITLE}"><meta name="twitter:description" content="${ABOUT}"><meta name="twitter:image" content="${IMG}">
 <script type="application/ld+json">${JSON.stringify(ld)}</script>
-<script src="/ga.js" async></script>`;
+<script src="/ga.js" data-tool="color-studies" async></script>`;
 const below = `<footer class="about"><section><h2>What this does</h2><p>Each study measures one thing about the colors in your picture, such as how much of each there is, where it sits, or which ones touch. Then it draws it.</p></section>
 <section><h2>Using the pictures</h2><p>Load your own picture, drop it on the page, or paste it. Photos, paintings, film stills, screenshots and logos all work. Pictures with one small bright thing in them are often the best.</p><p>Open a study to change it, then save or copy it. Art page adds the picture and every color code. You can post what you save anywhere. Gradient also copies as CSS, Tailwind, SVG or canvas code.</p></section>
 <section><h2>Privacy</h2><p>The colors are found on your device. Your picture is not uploaded. A copied link holds only the colors and a rough map of where they sit.</p></section>

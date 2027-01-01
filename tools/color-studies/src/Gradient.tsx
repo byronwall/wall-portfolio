@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { hex, type RGB } from "./color.ts";
 import { angleOf, bent, CODE, colorAt, cssOf, gradOf, hexRgb, isSmooth, packLine, packStops, paint, svgOf, type Line, type Stop } from "./grad.ts";
-import { count } from "./blog.ts";
+import { track } from "../../track.ts";
 import { cur, model, say, stage } from "./state.ts";
 import { save } from "./save.ts";
 import { Pick } from "./Controls.tsx";
@@ -26,8 +26,8 @@ export function GradientEditor(p: { begin: () => void; put: (s: Set | undefined)
   /** The middle of the widest gap. */
   const gap = () => { const l = [0, ...stops().map((s) => s.at), 100]; let b = 0, v = 50; for (let i = 1; i < l.length; i++) if (l[i] - l[i - 1] > b) { b = l[i] - l[i - 1]; v = (l[i] + l[i - 1]) / 2; } return v; };
   const flash = (s: string) => { setDone(s); setTimeout(() => setDone((d) => (d === s ? "" : d)), 1200); };
-  const code = createMemo(() => CODE.find((c) => c.id === form())!), copy = async () => { try { await navigator.clipboard.writeText(code().of(g())); count("color_gradient_copy", form()); flash("code"); } catch { say("Can't copy here. Select the code instead."); } };
-  const plain = async () => { const [, , w, h] = SIZES.find((s) => s[0] === size())!, c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d")!, im = x.createImageData(w, h); paint(im.data, w, h, g()); x.putImageData(im, 0, 0); count("color_gradient_png", size()); const b = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/png")); if (b && (await save(`${p.file}-${w}x${h}.png`, b)) !== false) flash("png"); };
+  const code = createMemo(() => CODE.find((c) => c.id === form())!), copy = async () => { try { await navigator.clipboard.writeText(code().of(g())); track("save", "code", form()); flash("code"); } catch { say("Can't copy here. Select the code instead."); } };
+  const plain = async () => { const [, , w, h] = SIZES.find((s) => s[0] === size())!, c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d")!, im = x.createImageData(w, h); paint(im.data, w, h, g()); x.putImageData(im, 0, 0); const b = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/png")); if (b && (await save(`${p.file}-${w}x${h}.png`, b)) !== false) { flash("png"); track("save", "gradient_png", size()); } };
   const slide = (id: "a" | "bend" | "grain", name: string, v: () => number, top: number, unit: string) => <label class="slide"><span>{name}</span><input type="range" min="0" max={top} value={v()} onPointerDown={p.begin} onKeyDown={(e) => { if (e.key.startsWith("Arrow") && !e.repeat) p.begin(); }} onInput={(e) => { const n = e.currentTarget.value; soon(() => put({ [id]: n })); }} /><output>{v()}{unit}</output></label>;
   return <div class="grad">
     <div class="choice"><h3>Drag the line</h3>
@@ -48,7 +48,7 @@ export function GradientEditor(p: { begin: () => void; put: (s: Set | undefined)
     <div class="choice"><Pick name="Code" value={form()} items={CODE.map((c) => [c.id, c.name] as const)} set={setForm} />
       <pre tabindex="0">{code().of(g())}</pre>
       <Show when={code().flat && (bent(g()) || g().grain)}><p class="hint">{code().name} can't hold {[isSmooth(g()) ? "the shape" : bent(g()) && "the bend", g().grain && "the grain"].filter(Boolean).join(" or ")}. This is the {g().shape === "round" ? "smooth" : "straight, smooth"} version. Canvas and the image keep everything.</p></Show>
-      <div class="pair"><button class="act" onClick={copy}>{done() === "code" ? "Copied" : `Copy ${code().name}`}</button><button class="act" onClick={async () => { if ((await save(`${p.file}.svg`, new Blob([svgOf(g())], { type: "image/svg+xml" }))) !== false) flash("svg"); }}>{done() === "svg" ? "Saved" : "Save SVG"}</button></div>
+      <div class="pair"><button class="act" onClick={copy}>{done() === "code" ? "Copied" : `Copy ${code().name}`}</button><button class="act" onClick={async () => { if ((await save(`${p.file}.svg`, new Blob([svgOf(g())], { type: "image/svg+xml" }))) !== false) { flash("svg"); track("save", "gradient_svg"); } }}>{done() === "svg" ? "Saved" : "Save SVG"}</button></div>
       <div class="pair"><select aria-label="Image size" value={size()} onChange={(e) => setSize(e.currentTarget.value)}><For each={SIZES}>{([id, name]) => <option value={id}>{name}</option>}</For></select><button class="act" onClick={plain}>{done() === "png" ? "Saved" : "Save image only"}</button></div></div>
   </div>;
 }
