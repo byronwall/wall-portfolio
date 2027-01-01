@@ -3,6 +3,7 @@ import { Line, log, of, pick } from "./Line.tsx";
 import { print } from "./Sheet.tsx";
 import { pack, repeat, sized, tile, type Kind } from "./repeat.ts";
 import { kept, keep, look, plate, setView } from "./state.ts";
+import { track } from "../../track.ts";
 
 const DPI: [number, string][] = [[72, "72 dpi"], [150, "150 dpi"], [300, "300 dpi"], [600, "600 dpi"]], WIDE = log(0.5, 60);
 const THINGS: [Kind | "sheet", string, string, string][] = [["tile", "Repeat", "PNG", "Tiles edge to edge"], ["drawing", "Drawing", "SVG", "The same repeat, as editable shapes"], ["plates", "Separations", "PNG", "One black plate per ink"], ["swatches", "Swatches", "ASE", "For Illustrator, InDesign and Photoshop"], ["all", "All four", "ZIP", "Everything above"], ["sheet", "This sheet", "PNG", "What is on your screen, with the wear"]];
@@ -15,7 +16,7 @@ export function Keep() {
     x.save(); x.beginPath(); x.rect(m - bleed, m - bleed, w + 2 * bleed, h + 2 * bleed); x.clip(); x.globalAlpha = 0.35; for (let j = -Math.ceil(m / h); j <= Math.ceil(m / h); j++) for (let i = -Math.ceil(m / w); i <= Math.ceil(m / w); i++) x.drawImage(t, m + i * w, m + j * h); x.restore(); x.drawImage(t, m, m);
     x.strokeStyle = "#231f1b"; x.lineWidth = 1.5 * D; x.beginPath(); const o = m - bleed - 6 * D, l = 22 * D; for (const X of [m, m + w]) { x.moveTo(X, o - l); x.lineTo(X, o); x.moveTo(X, cv.height - o); x.lineTo(X, cv.height - o + l); } for (const Y of [m, m + h]) { x.moveTo(o - l, Y); x.lineTo(o, Y); x.moveTo(cv.width - o, Y); x.lineTo(cv.width - o + l, Y); } x.stroke();
   }));
-  const take = async (k: Kind | "sheet") => { if (busy()) return; setBusy(k); setSaid(""); await new Promise((q) => setTimeout(q, 30)); try { const [n, b] = k === "sheet" ? await print() : await pack(k, plate(), [...look.inks], r(), s()), a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 8000); setSaid(`Saved ${n}`); } catch (e) { setSaid((e as Error).message); } setBusy(undefined); };
+  const take = async (k: Kind | "sheet") => { if (busy()) return; setBusy(k); setSaid(""); await new Promise((q) => setTimeout(q, 30)); try { const [n, b] = k === "sheet" ? await print() : await pack(k, plate(), [...look.inks], r(), s()), a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 8000); setSaid(`Saved ${n}`); track("save", k, plate().id.startsWith("own-") ? "own" : plate().id); } catch (e) { track("error", "save", k); setSaid((e as Error).message); } setBusy(undefined); };
   const u = (v: number) => v.toFixed(v < 10 ? 1 : 0);
   return <div class="book keep"><main><figure><canvas ref={cv} /></figure><div class="side">
     <h1>{plate().name}</h1><p class="size">{r().blocks === 1 ? "1 block" : `${r().blocks} blocks`}, {u(s().cm[0])} × {u(s().cm[1])} cm<br />{s().W.toLocaleString()} × {s().H.toLocaleString()} px{s().dpi < dpi() ? `, held to ${s().dpi} dpi` : ""}{r().off > 0.004 ? <><br />Blocks shift up to {(r().off * 100).toFixed(1)}% so the edges meet</> : ""}</p>

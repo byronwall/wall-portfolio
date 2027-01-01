@@ -4,7 +4,8 @@ import { css, inkOn } from "./color.ts";
 import { CREDITS } from "./credits.ts";
 import { PICTURE } from "./studies/index.ts";
 import { cap, pct } from "./study.ts";
-import { add, addColors, choose, cur, drop, group, items, model, open, say, setShut, shut, source, stage, toggle, view } from "./state.ts";
+import { add, addColors, cur, drop, group, items, model, open, say, setShut, shut, source, stage, take, toggle, view } from "./state.ts";
+import { track } from "../../track.ts";
 
 const many = () => !!stage()?.study.many;
 /** The picture you are looking at, and its colors. Open, it also holds the other pictures; closed, they wait behind one button. */
@@ -33,7 +34,7 @@ function Shelf(p: { done?: () => void }) {
     <Show when={many()}><p class="hint">Click pictures to put them in this study, or take them out.</p></Show>
     <div class="items"><span class="item"><button class="add" aria-label="Add your own pictures" onClick={() => pick.click()}>+</button></span><For each={items()}>{(it) => {
       const lit = () => (many() ? group().includes(it.id) : cur() === it);
-      return <span class="item" classList={{ on: lit() }}><button aria-label={it.name} aria-pressed={lit()} onClick={() => { if (many()) return toggle(it); void choose(it); p.done?.(); }}><img src={it.thumb ?? it.src} alt="" /></button><Show when={it.own}><button class="x" aria-label={`Remove ${it.name}`} onClick={() => drop(it)}>×</button></Show></span>;
+      return <span class="item" classList={{ on: lit() }}><button aria-label={it.name} aria-pressed={lit()} onClick={() => { if (many()) return toggle(it); void take(it); p.done?.(); }}><img src={it.thumb ?? it.src} alt="" /></button><Show when={it.own}><button class="x" aria-label={`Remove ${it.name}`} onClick={() => drop(it)}>×</button></Show></span>;
     }}</For></div>
     <Show when={!many() && !(view() === "prints" && source() === "colors" && !stage())}><CodeBox done={p.done} /></Show>
   </div>;
@@ -46,6 +47,6 @@ export function CodeBox(p: { done?: () => void }) {
 function Colors() {
   const [done, setDone] = createSignal(-1), pal = createMemo(() => model()?.pal ?? []);
   createEffect(on(cur, () => setDone(-1)));
-  const copy = async (i: number) => { const s = pal()[i]; try { await navigator.clipboard.writeText(s.hex); setDone(i); setTimeout(() => setDone((d) => (d === i ? -1 : d)), 1100); } catch { say(`Can't copy here. The color is ${s.hex}.`); } };
+  const copy = async (i: number) => { const s = pal()[i]; try { await navigator.clipboard.writeText(s.hex); track("save", "hex"); setDone(i); setTimeout(() => setDone((d) => (d === i ? -1 : d)), 1100); } catch { say(`Can't copy here. The color is ${s.hex}.`); } };
   return <div class="colors"><For each={pal()}>{(s) => <button aria-label={`Copy ${s.name}, ${s.hex}, ${pct(s.share)}`} style={{ background: s.hex, color: css(inkOn(s.rgb)) }} onClick={() => copy(s.i)}><span>{done() === s.i ? "Copied" : s.hex}</span><em>{pct(s.share)}</em></button>}</For></div>;
 }
