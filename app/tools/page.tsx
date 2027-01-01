@@ -10,7 +10,14 @@ export const metadata = indexMetadata(
   "/tools",
 );
 
-const tools = [
+const tools: { title: string; description: string; permanentHref?: string; toolHref: string; image: string }[] = [
+  {
+    title: "Snow Studies",
+    description:
+      "Grow a snowflake, tap the ice, and choose how it grows back. Or draw one and find the closest snowflake that can grow. Save it as a picture, a cut file or a film.",
+    toolHref: "/tools/snow-studies",
+    image: "/images/tools/snow-studies.jpg",
+  },
   {
     title: "Pattern Studies",
     description:
@@ -96,7 +103,7 @@ export default function ToolsPage() {
                   <a href={tool.toolHref} target="_blank" rel="noreferrer">
                     Open tool <span aria-hidden="true">↗</span>
                   </a>
-                  <Link href={tool.permanentHref}>Read the story</Link>
+                  {tool.permanentHref && <Link href={tool.permanentHref}>Read the story</Link>}
                 </nav>
               </article>
             </li>
