@@ -22,7 +22,7 @@ const tools: { title: string; description: string; permanentHref?: string; toolH
   {
     title: "Pattern Studies",
     description:
-      "Start from 48 printed patterns or cut your own block and watch it fill the sheet. Change the inks, pull the layers apart, and save the repeat as SVG or PNG.",
+      "Start from 53 printed patterns or cut your own block and watch it fill the sheet. Change the inks, pull the layers apart, and save the repeat as SVG or PNG.",
     permanentHref: "/blog/pattern-studies",
     toolHref: "/tools/pattern-studies",
     image: "/images/posts/pattern-studies/tool.jpg",
