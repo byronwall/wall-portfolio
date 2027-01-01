@@ -1,0 +1,30 @@
+// Works the sheet on a phone, in the engine of Safari: the pattern shows first, the strip stays still, and two fingers change the size. Needs `pnpm exec playwright-core install webkit` once.
+import { webkit, devices } from "playwright-core";
+const b = await webkit.launch(), at = process.env.AT ?? "http://localhost:5191/", errs = []; let bad = 0; const ok = (n, v, x = "") => { if (!v) bad++; console.log(v ? "ok  " : "FAIL", n, x); };
+const page = async (width, height, q) => { const c = await b.newContext({ ...devices["iPhone 15"], viewport: { width, height }, screen: { width, height } }), p = await c.newPage(); p.on("pageerror", (e) => errs.push(e.message)); await p.goto(at + q); await p.waitForTimeout(1200); return p; };
+const box = (p, s) => p.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }, s);
+const one = async (width, height) => {
+  const t = `${width} by ${height}:`, p = await page(width, height, "?p=garden"), shot = (n) => p.screenshot({ path: `tmp/phone-${width}-${n}.png` }), q = async () => { await p.waitForTimeout(260); return new URL(p.url()).searchParams; }, tap = (n) => p.locator(".dock button", { hasText: n }).first().tap();
+  const share = async () => { const [, , w, h] = await box(p, ".dock"); return Math.round((100 * w * h) / width / height); };
+  await shot("first"); ok(t, (await share()) <= 20 && !(await p.locator(".label").count()), `the strip covers ${await share()}% of the pattern`);
+  // Safari shows its bars: the window is shorter than 100vh. The press must print at the size that you see.
+  await p.evaluate(() => { document.querySelector(".page").style.bottom = "90px"; }); await p.waitForTimeout(200); ok(t, await p.evaluate(() => { const c = document.querySelector(".sheet"), r = c.getBoundingClientRect(); return Math.abs(c.width / c.height - r.width / r.height) < 0.01 && Math.abs(r.height - innerHeight + 90) < 1; }), "the print is not stretched"); await p.evaluate(() => { document.querySelector(".page").style.bottom = ""; }); await p.waitForTimeout(200);
+  const still = await box(p, ".strip"); await tap("adjust"); const high = (await box(p, ".dock"))[3];
+  for (const n of ["layout", "print", "inks", "more"]) {
+    await tap(n); await p.waitForTimeout(80); await shot(n); const s = await box(p, ".strip"), h = (await box(p, ".dock"))[3], [x, y, w] = await box(p, ".dock");
+    const off = await p.evaluate(([x, y, w, h]) => [...document.querySelectorAll(".dock button, .dock .line, .dock .line > *, .dock .num")].filter((e) => { const r = e.getBoundingClientRect(); return r.left < x + 9 || r.right > x + w - 9 || r.top < y + 4 || r.bottom > y + h - 4 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline"; }).map((e) => e.textContent || e.ariaLabel), [x, y, w, h]), small = await p.evaluate(() => [...document.querySelectorAll(".dock button, .dock .line")].filter((e) => { const r = e.getBoundingClientRect(); return r.height < 43.5 || r.width < 33; }).map((e) => e.textContent || e.ariaLabel));
+    ok(t, String(s) === String(still) && h === high && !off.length && !small.length, `${n} fits, moves nothing and is large enough to touch. ${off} ${small}`);
+  }
+  await tap("inks"); await p.locator(".dock .dabs button").nth(1).tap(); await p.locator(".dock .shelf button").nth(6).tap(); ok(t, (await q()).get("i")?.includes("e2492f"), "an ink changes"); await tap("more"); await tap("undo"); ok(t, !(await q()).get("i"), "undo takes it back"); await tap("done");
+  const fingers = (to) => p.evaluate(async (to) => { const c = document.querySelector(".sheet"); c.setPointerCapture = () => {}; const f = (t, id, x) => c.dispatchEvent(new PointerEvent(t, { pointerId: id, pointerType: "touch", clientX: x, clientY: 150, bubbles: true })); f("pointerdown", 1, 150); f("pointermove", 1, 140); f("pointerdown", 2, 190); for (let i = 1; i <= 10; i++) { f("pointermove", 1, 140 - (i * to) / 10); f("pointermove", 2, 190 + (i * to) / 10); await new Promise(requestAnimationFrame); } f("pointerup", 1, 140 - to); f("pointermove", 2, 250); f("pointerup", 2, 250); }, to);
+  await fingers(25); const u = await q(); ok(t, Math.abs(+u.get("a") - 2.3 / 2) < 0.1 && !u.has("m") && !u.has("t"), `two fingers apart make it twice as large, and slide and turn nothing: ${u}`);
+  await p.locator(".sheet").tap({ position: { x: 100, y: 100 } }); await p.waitForTimeout(500); ok(t, (await q()).get("t") === "90", "one tap still turns it");
+  // Every name fits beside its maker.
+  const long = []; for (let i = 0; i < 48; i++) { await p.locator('.dock [aria-label="Next plate"]').tap(); const o = await p.evaluate(() => { const r = document.createRange(), w = (e) => { r.selectNodeContents(e); return r.getBoundingClientRect(); }, d = document.querySelector(".dock .name").getBoundingClientRect(), h = w(document.querySelector(".dock h1")), y = w(document.querySelector(".dock .by")); return y.right > d.right + 1 || h.right > y.left - 4 ? document.querySelector(".dock h1").textContent + " " + Math.round(y.right - d.right) : ""; }); if (o) long.push(o); } ok(t, !long.length, `all 48 names fit ${long}`);
+  await tap("adjust"); await tap("more"); await tap("hide"); await p.waitForTimeout(500); ok(t, !(await p.locator(".dock").count()) && (await q()).has("bare"), "hide puts the strip away"); await p.locator(".tab").tap(); ok(t, (await p.locator(".dock").count()) === 1, "and the tab brings it back"); await p.context().close();
+};
+try {
+  await Promise.all([one(393, 659), one(375, 553), one(430, 739), one(320, 480)]);
+  const p = await page(393, 659, "?p=garden&on=border"); await p.screenshot({ path: "tmp/phone-border.png" }); ok("border:", await p.evaluate(() => document.querySelector(".label").getBoundingClientRect().bottom < document.querySelector(".dock").getBoundingClientRect().top), "the frame ends above the strip");
+  ok("no page errors", !errs.length, errs.join("|"));
+} finally { await b.close(); } console.log(bad ? `${bad} failed` : "all passed"); process.exit(bad ? 1 : 0);
