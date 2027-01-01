@@ -5,16 +5,16 @@ import hand
 P={p["id"]:p for p in json.load(open("tmp/trace/plates.json"))}
 hexa=lambda h:np.float32([int(h[k:k+2],16) for k in (5,3,1)]); tohex=lambda c:"#%02x%02x%02x"%tuple(int(round(float(v))) for v in np.clip(c[::-1],0,255))
 L=lambda c:cv2.cvtColor(np.float32(c).reshape(1,-1,3)/255,cv2.COLOR_BGR2LAB)[0]
-ACROSS={"squares":10.4,"garden":2.3,"mills":7,"quilt":4.6,"tulips":4,"wheels":4.4,"coral":4.6,"sprigs":4.8,"baskets":3,"urns":1.9,"shells":4.6}; SIZE=1000
+ACROSS={"squares":10.4,"garden":2.3,"mills":7,"quilt":4.6,"tulips":4,"wheels":4.4,"coral":4.6,"sprigs":4.8,"baskets":3,"urns":1.9,"shells":4.6}; SIZE=1000; FINE={"hearts":2}   # papers whose lines need a finer grid
 OPT={}   # id: dict(seed={ink:hex}, turd=, soft=, thin=)
 try: from opt import OPT
 except ImportError: pass
 def shape(id,a,b):
-    k=SIZE/max(np.hypot(*a),np.hypot(*b)); a=a*k;b=b*k; sn=lambda v,w:0 if abs(v)<.035*w else v
+    k=SIZE*FINE.get(id,1)/max(np.hypot(*a),np.hypot(*b)); a=a*k;b=b*k; sn=lambda v,w:0 if abs(v)<.035*w else v
     if id=="squares": a=np.float64([250,250]);b=np.float64([0,1000])
     ay=sn(a[1],np.hypot(*a)); bx=sn(b[0],np.hypot(*b)); w,h=a[0],b[1]
     if abs(bx/w-.5)<.03: bx=w/2
-    if id in("wheels","boats"): bx=b[0];ay=a[1]
+    if id in("wheels","boats","spirals","cane","hatch"): bx=b[0];ay=a[1]
     return [float(round(v)) for v in (w,ay,bx,h)]
 def run(id):
     n=np.load(f"tmp/trace/{id}.npz"); o=OPT.get(id,{}); t=n["tile"]; w,ay,bx,h=shape(id,n["a"],n["b"]); lat=np.float64([[w,ay],[bx,h]]); skew=ay!=0 and bx!=0

@@ -13,7 +13,7 @@ const [open, setOpen] = createSignal(false), [tab, setTab] = createSignal<Tab>(s
 
 /** The label on a phone: a strip with the name and the next plate, and the rest of the controls above it when you ask for them. */
 export function Dock() {
-  const now = () => Math.min(ink(), look.inks.length - 1), show = (t: Tab) => { setTab(t); if (t === "layout" || t === "print") setSide(t); };
+  const by = () => plate().short ?? plate().by, now = () => Math.min(ink(), look.inks.length - 1), show = (t: Tab) => { setTab(t); if (t === "layout" || t === "print") setSide(t); };
   return <div class="dock">
     <Show when={open()}>
       <div class="tabs" role="tablist"><For each={TABS}>{(t) => <button class="word" role="tab" aria-selected={tab() === t} onClick={() => show(t)}>{t}</button>}</For></div>
@@ -28,7 +28,7 @@ export function Dock() {
         </Match>
       </Switch></div>
     </Show>
-    <div class="name"><h1 classList={{ long: plate().name.length + plate().by.length > 30 }}>{plate().name}</h1><p class="by"><Show when={plate().link} fallback={plate().by}><a href={plate().link} target="_blank" rel="noreferrer">{plate().by}</a></Show></p></div>
+    <div class="name"><h1 classList={{ long: plate().name.length + by().length > 30 }}>{plate().name}</h1><p class="by"><Show when={plate().link} fallback={by()}><a href={plate().link} target="_blank" rel="noreferrer">{by()}</a></Show></p></div>
     <div class="strip"><button class="word turn" aria-label="Plate before" onClick={() => go(-1)}>‹</button><button class="word turn" aria-label="Next plate" onClick={() => go(1)}>›</button><button class="door" onClick={reink}>{ICONS.mix()}<i>shuffle</i></button><button class="door" onClick={() => setView("book")}>{ICONS.book()}<i>patterns</i></button><button class="word" classList={{ open: open() }} aria-expanded={open()} onClick={() => { if (setOpen(!open())) track("view", "adjust"); }}>{open() ? "done" : "adjust"}</button></div>
   </div>;
 }

@@ -1,4 +1,4 @@
-import cv2,numpy as np,sys,os; sys.path.insert(0,"tmp/trace"); from cfg import C,B,ONLY,MID,FLOW,STIFF,BEST; from peaks import flat
+import cv2,numpy as np,sys,os; sys.path.insert(0,"tmp/trace"); from cfg import C,B,ONLY,MID,FLOW,STIFF,BEST,PAGE,HOLE; from peaks import flat
 from multiprocessing import Pool
 mon=lambda i,j,d:np.stack([i**p*j**q for p in range(d+1) for q in range(d+1-p)],-1)
 def miss(T):   # how much harder the block jumps at its own edges than it does next to them
@@ -11,6 +11,8 @@ def join(T,V):   # V is the same block cut half a repeat over, so it is whole wh
     f=fl*a; A=cv2.remap(wr(T),x+f[...,0]+e,y+f[...,1]+e,cv2.INTER_LINEAR); R=(A*(1-b)+V*b).astype(np.float32); u,v=miss(T),miss(R); print(f"   join {u:.2f} -> {v:.2f}",flush=True); return R if v<u*.9 and u>1.5 else T
 def run(id,save=True,ph=0):
     im,_=flat(id); H,W=im.shape[:2]; a,b,D=B[id]; a=np.float64(a);b=np.float64(b); K=min(8,max(2,640/max(np.hypot(*a),np.hypot(*b)))); nu,nv=int(round(np.hypot(*a)*K)),int(round(np.hypot(*b)*K))
+    page=np.uint8(id not in PAGE)*np.ones((H,W),np.uint8); cv2.fillPoly(page,[np.int32(PAGE.get(id,[(0,0)]))],1); [cv2.fillPoly(page,[np.int32(q)],0) for q in HOLE.get(id,[])]
+    def on(p): x,y=p[...,0],p[...,1]; return (x>=1)&(x<W-2)&(y>=1)&(y<H-2)&(page[np.clip(y,0,H-1).astype(int),np.clip(x,0,W-1).astype(int)]>0)   # on clean paper
     lab=cv2.cvtColor(im/255,cv2.COLOR_BGR2LAB); o=np.float64(MID.get(id,(W/2,H/2))); N=int(max(W,H)/min(np.hypot(*a),np.hypot(*b)))+3
     J,I=ONLY.get(id,(N,N)); cells=[(i,j) for i in range(-N,N) for j in range(-N,N) if abs(i)<=I and abs(j)<=J]
     fit=np.zeros((len(mon(np.float64(0),np.float64(0),1)),2)); fit[0]=o; fit[1]=b; fit[2]=a; d=1   # order: 1, j, i
@@ -20,7 +22,7 @@ def run(id,save=True,ph=0):
     def patch(i,j,fit,d,src,off=(0,0),g=(gu,gv)):
         p=pos(i+g[0],j+g[1],fit,d).astype(np.float32); return cv2.remap(src,p[...,0]+np.float32(off[0]),p[...,1]+np.float32(off[1]),cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
     def share(i,j,fit,d):
-        g=np.meshgrid(np.linspace(0,1,9),np.linspace(0,1,9)); p=pos(i+g[0],j+g[1],fit,d); return ((p[...,0]>=1)&(p[...,0]<W-2)&(p[...,1]>=1)&(p[...,1]<H-2)).mean()
+        g=np.meshgrid(np.linspace(0,1,9),np.linspace(0,1,9)); p=pos(i+g[0],j+g[1],fit,d); return on(p).mean()
     T=patch(-.5,-.5,fit,d,lab); 
     # the cell in hand is centred on the middle of the photo
     reach=1.6; res=9; few=.8 if sum(share(i-.5,j-.5,fit,1)>.8 for i,j in cells)>=16 else .45
@@ -51,7 +53,7 @@ def run(id,save=True,ph=0):
     S=[];Mk=[]
     for i,j in cells:
         if np.hypot(i,j)>2*N or share(i-.5+ph,j-.5+ph,fit,d)<.25: continue
-        p=pos(i-.5+ph+Us[0],j-.5+ph+Us[1],fit,d).astype(np.float32); S.append(cv2.remap(lab,p[...,0],p[...,1],cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)); Mk.append((p[...,0]>=1)&(p[...,0]<W-2)&(p[...,1]>=1)&(p[...,1]<H-2))
+        p=pos(i-.5+ph+Us[0],j-.5+ph+Us[1],fit,d).astype(np.float32); S.append(cv2.remap(lab,p[...,0],p[...,1],cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)); Mk.append(on(p))
     S=np.stack(S);Mk=np.stack(Mk); ref=np.nanmedian(np.where(Mk[...,None],S,np.nan),0)
     for k in range(len(S)):
         q=Mk[k]; S[k]+=np.median((ref-S[k])[q],0)   # even out the light on the page
