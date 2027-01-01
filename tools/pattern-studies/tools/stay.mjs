@@ -7,7 +7,7 @@ try {
   await pg.goto("http://localhost:5191/?p=garden"); await pg.waitForTimeout(400); const own = await dabs();
   ok("undo waits until there is a step", await foot("undo").isDisabled());
   await door("palettes"); await pg.locator(".swatch", { hasText: "Lamplight" }).first().click(); const lamp = (await q()).get("i"); ok("a palette is on", !!lamp);
-  // Through all 48 and around again: the palette is there on each, and the first plate looks as you left it.
+  // Through all 52 and around again: the palette is there on each, and the first plate looks as you left it.
   const LAMP = ["1d2233", "33507a", "d86f52", "e9b64f", "f4ead4"]; let off = [], n = +(await pg.locator(".ends .num").textContent()).split(" ").at(-1);
   for (let k = 0; k < n; k++) { await pg.keyboard.press("ArrowRight"); const u = await q(), i = (u.get("i") ?? "").split("-"); if (i.filter((c) => LAMP.includes(c)).length < Math.min(5, i.length)) off.push(u.get("p")); } ok(`the palette stays on all ${n} plates`, !off.length, off.join()); ok("and the first plate is as you left it", (await q()).get("i") === lamp);
   await pg.keyboard.press("ArrowRight"); const two = (await q()).toString(); await pg.reload(); await pg.waitForTimeout(400); ok("a reload keeps it", (await q()).toString() === two); await pg.keyboard.press("ArrowLeft"); ok("and the next plate still has it", (await q()).get("i") === lamp);

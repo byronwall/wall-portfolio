@@ -48,6 +48,12 @@ def join(ls):   # skia now and then loses a piece, so the result is compared wit
         if bad==0: break
     if best[0]>4: print("join",best[0])
     return best[1]
+def meet(r,clip):   # skia gives up on some outlines, so a cut that fails is tried again with every point a hair to the side
+    for t in range(12):
+        try:
+            rnd=np.random.default_rng(t); q=topath([[(c,[tuple(np.add(v,rnd.uniform(-.03,.03,2)*t)) for v in vs]) for c,vs in s] for s in r]); return frompath(pathops.op(q,clip,pathops.PathOp.INTERSECTION))
+        except pathops.PathOpsError: pass
+    raise ValueError("no cut")
 def num(v): v=round(v,1); return str(int(v)) if v==int(v) else str(v).replace("0.",".",1) if abs(v)<1 else str(v)
 def text(ss):
     d=""
@@ -99,7 +105,7 @@ def run(id):
             o=pathops.op(o,edge,pathops.PathOp.INTERSECTION)
             layers[0]=[base,frompath(o),0]; base=i
         shapes=[(k,i,r) for k,(i,ss,_) in enumerate(layers) for r in rings(ss)]
-        K=max(1.,900/max(w,h)) if min(w,h)>300 else 2.; R=max(260,.62*max(w,h)); x0,y0=-R,-R; W,H=int((w+2*R)*K),int((h+2*R)*K); far=[(m,n,m*lat[0,0]+n*lat[1,0],m*lat[0,1]+n*lat[1,1]) for m in range(-12,13) for n in range(-4,5)]; far=[c for c in far if c[2]>-w-R-60 and c[2]<w+R+60 and c[3]>-h-R-60 and c[3]<h+R+60]
+        K=max(1.,900/max(w,h)) if min(w,h)>300 else 2.; R=max(260,.62*max(w,h))+max(abs(lat[0,1]),h)*bool(lat[0,1] and lat[1,0]); x0,y0=-R,-R; W,H=int((w+2*R)*K),int((h+2*R)*K); far=[(m,n,m*lat[0,0]+n*lat[1,0],m*lat[0,1]+n*lat[1,1]) for m in range(-12,13) for n in range(-4,5)]; sx,sy=abs(lat[1,0]),abs(lat[0,1]); far=[c for c in far if c[2]>-w-R-60-sx and c[2]<w+R+60+sx and c[3]>-h-R-60-sy and c[3]<h+R+60+sy]   # a slanted block reaches past its own width and height
         def mask(r,all=False,lap=0):
             im=np.zeros((H,W),np.uint8); q=[flat(s) for s in r]
             for _,_,x,y in (far if all else [(0,0,0,0)]): fill(im,q,1,(x-x0,y-y0),K)
@@ -169,14 +175,14 @@ def run(id):
             else: ls,cs=np.unique(L[M],return_counts=True)
             big=[l for l,c in zip(ls,cs) if c>12*K*K]
             if len(big)<2: l=ls[cs.argmax()]; g,X,Y=keys[l]; add(g,k,r,X,Y); continue
-            src=topath(r); ys,xs=np.where(M); a=slice(max(0,ys.min()-9),ys.max()+10),slice(max(0,xs.min()-9),xs.max()+10)
+            ys,xs=np.where(M); a=slice(max(0,ys.min()-9),ys.max()+10),slice(max(0,xs.min()-9),xs.max()+10)
             for l in big:
                 own=np.uint8(L[a]==l); lap=ker if k==first else cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*int(np.ceil((LAP+1.5)*K))+1,)*2); near=cv2.dilate(np.uint8((L[a]==l)&M[a]),lap)&np.uint8(cv2.dilate(own,lap))&np.uint8((own>0)|(top[a]<=k)); cs_,_=cv2.findContours(near,cv2.RETR_CCOMP,cv2.CHAIN_APPROX_NONE); clip=pathops.Path()
                 for c in cs_:
                     c=cv2.approxPolyDP(c,.6*K,True)[:,0].astype(float)
                     if len(c)<3: continue
                     q=[((x+a[1].start+.5)/K+x0,(y+a[0].start+.5)/K+y0) for x,y in c]; clip.moveTo(*q[0]); [clip.lineTo(*v) for v in q[1:]]; clip.close()
-                cutp=frompath(pathops.op(src,clip,pathops.PathOp.INTERSECTION)); g,X,Y=keys[l]
+                cutp=meet(r,clip); g,X,Y=keys[l]
                 keep=[t for t in rings(cutp) if ((mask(t)>0)&(L==l)).sum()>3*K*K]; add(g,k,[s for t in keep for s in t],X,Y)
         out=[]; seq=([g0] if field else [])+[g for g in range(len(names)) if not(field and g==g0) and g not in {t[1] for t in tops}]+sorted({t[1] for t in tops}); new={g:j for j,g in enumerate(seq)}; names=[names[g] for g in seq]
         for (g,k),ss in sorted(got.items(),key=lambda q:(new[q[0][0]],q[0][1])):

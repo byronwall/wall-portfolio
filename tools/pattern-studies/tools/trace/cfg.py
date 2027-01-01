@@ -23,3 +23,18 @@ FLOW={"garden":.09,"sprigs":.06,"mills":.07,"baskets":.07,"shells":.07,"tulips":
 B["herring"]=((23,0),(0,94),1); FLOW.update({"urns":.02,"mills":.05}); STIFF={"mills":3}
 BEST={"wheels","baskets","sprigs","coral","garden","flames"}
 C["squares"]=(C["squares"][0],C["squares"][1],(228,1130)); B["squares"]=((51,49),(0,202),2); B["flames"]=((109,-24),(-3,260),1); FLOW.update({"flames":.03,"arrows":0}); del FLOW["arrows"]; ONLY.pop("flames"); ONLY.pop("waves"); B["waves"]=((30,0),(11,121),1)
+# Insel-Buecherei covers from @0xlenore's photos. The corners square the cover up, so the repeat is the same size all over it.
+# Her photos are in Display P3: turn them into sRGB before they go to tmp/orig, or the inks come out dull.
+# PAGE: the clean paper. HOLE: what lies on it (a label, a hand, writing in pen). Both in pixels of the flat photo.
+PAGE={}; HOLE={}
+C["hearts"]=("Ha3CLdDXIAAIJ4S",[(399.4, 399.4), (1179.1, 435.7), (1196.0, 1847.4), (383.8, 1838.3)],(865, 1560)); PAGE["hearts"]=[(-30, -5), (877, -24), (866, 1566), (-21, 1548)]; HOLE["hearts"]=[[(75, 235), (675, 227), (673, 659), (77, 661)], [(-112, 1016), (74, 1017), (75, 1390), (-109, 1387)]]
+C["spirals"]=("Ha3CLdFWkAA7_Sc",[(845.7, 671.9), (1409.8, 583.9), (1662.1, 1682.3), (880.7, 1702.2)],(769, 1241)); PAGE["spirals"]=[(-14, -9), (771, 10), (771, 646), (647, 1238), (-14, 1255)]; HOLE["spirals"]=[[(82, 182), (610, 191), (610, 524), (82, 522)], [(-49, 517), (751, 520), (751, 746), (-49, 750)]]
+C["ikat"]=("Ha3CLdDWEAAYVK8",[(381.3, 462.9), (1257.8, 434.0), (1293.1, 1947.5), (358.4, 1895.5)],(930, 1565)); PAGE["ikat"]=[(-12, -12), (939, -15), (923, 1554), (4, 1550)]; HOLE["ikat"]=[[(152, 236), (734, 235), (731, 662), (155, 662)]]
+C["cane"]=("Ha3CLdBWEAAxZN-",[(76.7, 1346.3), (473.9, 1228.4), (551.2, 1871.5), (64.5, 2044.0)],(570, 856)); PAGE["cane"]=[(-37, -46), (581, -2), (571, 375), (539, 631), (428, 674), (344, 937), (-12, 846)]; HOLE["cane"]=[[(61, 114), (466, 134), (462, 411), (66, 406)]]
+C["hatch"]=("Ha3CLdBWEAAxZN-",[(582.2, 1185.8), (1004.7, 1182.4), (1100.8, 1829.3), (535.7, 1825.8)],(721, 987)); PAGE["hatch"]=[(20,300),(150,345),(600,300),(600,255),(690,259),(712,760),(600,760),(470,715),(321,700),(232,668),(150,715),(31,720)]; HOLE["hatch"]=[[(141, 15), (583, 167), (590, 333), (155, 333)], [(527, 147), (704, 208), (706, 246), (529, 195)]]
+B.update({"hearts":((405,0),(204,200),3),"spirals":((111,-58),(2,159),3),"ikat":((681,0),(0,709),2),"cane":((114,7),(59,46),3),"hatch":((147,-59),(102,125),3)})
+MID.update({"hearts":(440,1130),"spirals":(390,1000),"ikat":(465,1110),"cane":(250,560),"hatch":(330,500)}); FLOW.update({"hearts":.03,"spirals":.06,"cane":.04,"hatch":.05}); BEST|={"spirals","hatch"}
+EVEN={"ikat":("#d9d0c9","#4b7a70")}; FUSE={"hearts":2,"spirals":3,"ikat":2,"cane":3,"hatch":3}   # paper and ink of a page with sun on it, and how much fuse.py enlarges each page
+ONE={"hatch":(390,470)}   # fuse.py keeps one print of these, the one at this place, not the average
+CROP={"hearts":(470,1060,780),"spirals":(400,995,480),"ikat":(465,1112,875),"cane":(200,604,380),"hatch":(420,505,340)}   # a clean square of each page, to set beside the print: its middle and its side
+STIFF["hatch"]=2.5

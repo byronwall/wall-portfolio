@@ -29,4 +29,9 @@ N={
 "herring":dict(marks=[q for r in range(0,16,4) for q in (("Bar",[r,r+1]),("Triangle",[r+2]),("Triangle",[r+3]))]),
 "flames":dict(other={0:"Spark","*":"Flame"},small=900,parts=[P("Flame",x,540) for x in(39,100,160,221,278,339,399)]),
 "keys":dict(marks=[("Key",[0]),("Key",[1]),("Stamp",[2,4]),("Stamp",[3,5])]),
+"hearts":dict(other="Leaf",small=2500,parts=[P("Heart",1304,907,1180,850,1430,850,1304,800,1304,1000,1120,930,1490,930,1304,1120),P("Scrolls",1092,547,1530,532,1288,608),P("Feathers",1122,729,1454,700),P("Thistle",296,426,296,638),P("Leaves and flower",296,941,33,759,577,759,124,850,457,850,1288,245),P("Flower",759,275,668,124,940,457)]),
+"spirals":dict(other="Leaf",parts=[P("Spiral",293,367)]),
+"ikat":dict(marks=[("Weave",list(range(13)))]),
+"cane":dict(other="Chip",small=60,parts=[P("Hexagon",487,204),P("Upright",215,-140,215,-70,215,0,215,70,215,140,215,210,215,280,215,350,215,420,215,490),P("Cross",-205,76,-145,123,-95,162,-45,201,5,240,55,279,105,318,155,357,215,404,-205,379,-145,340,-95,306,-45,273,55,207,105,174,155,140,215,101)]),
+"hatch":dict(other="Stroke",parts=[P("Strokes",427,182,300,60,705,716,876,180)],dots=[P("Flecks",270,560,480,850,810,60,170,120,930,560)]),
 }
