@@ -9,4 +9,5 @@ export const INSEL: Plate[] = [
   { id: "spirals", name: "Cut spirals", by: by(210), link, ...TRACED.spirals },
   { id: "cane", name: "Chair cane", by: by(290), link, ...TRACED.cane },
   { id: "ikat", name: "Green ikat", by: by(205), link, ...TRACED.ikat },
+  { id: "hatch", name: "Crossed strokes", by: by(931), link, ...TRACED.hatch },
 ];

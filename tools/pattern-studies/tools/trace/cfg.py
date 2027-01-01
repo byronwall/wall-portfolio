@@ -35,6 +35,6 @@ C["hatch"]=("Ha3CLdBWEAAxZN-",[(582.2, 1185.8), (1004.7, 1182.4), (1100.8, 1829.
 B.update({"hearts":((405,0),(204,200),3),"spirals":((111,-58),(2,159),3),"ikat":((681,0),(0,709),2),"cane":((114,7),(59,46),3),"hatch":((147,-59),(102,125),3)})
 MID.update({"hearts":(440,1130),"spirals":(390,1000),"ikat":(465,1110),"cane":(250,560),"hatch":(330,500)}); FLOW.update({"hearts":.03,"spirals":.06,"cane":.04,"hatch":.05}); BEST|={"spirals","hatch"}
 EVEN={"ikat":("#d9d0c9","#4b7a70")}; FUSE={"hearts":2,"spirals":3,"ikat":2,"cane":3,"hatch":3}   # paper and ink of a page with sun on it, and how much fuse.py enlarges each page
-ONE={"hatch":(390,470)}   # fuse.py keeps one print of these, the one at this place, not the average
+ONE={"hatch":(477,442)}   # fuse.py keeps one print of these, the one at this place, not the average
 CROP={"hearts":(470,1060,780),"spirals":(400,995,480),"ikat":(465,1112,875),"cane":(200,604,380),"hatch":(420,505,340)}   # a clean square of each page, to set beside the print: its middle and its side
 STIFF["hatch"]=2.5

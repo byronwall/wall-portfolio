@@ -33,5 +33,5 @@ N={
 "spirals":dict(other="Leaf",parts=[P("Spiral",293,367)]),
 "ikat":dict(marks=[("Weave",list(range(13)))]),
 "cane":dict(other="Chip",small=60,parts=[P("Hexagon",487,204),P("Upright",215,-140,215,-70,215,0,215,70,215,140,215,210,215,280,215,350,215,420,215,490),P("Cross",-205,76,-145,123,-95,162,-45,201,5,240,55,279,105,318,155,357,215,404,-205,379,-145,340,-95,306,-45,273,55,207,105,174,155,140,215,101)]),
-"hatch":dict(other="Stroke",parts=[P("Strokes",427,182,300,60,705,716,876,180)],dots=[P("Flecks",270,560,480,850,810,60,170,120,930,560)]),
+"hatch":dict(other="Stroke",small=1100,parts=[P("Strokes",464,160)],dots=[P("Flecks",160,108),P("Flecks",263,430),P("Flecks",440,610)]),
 }
