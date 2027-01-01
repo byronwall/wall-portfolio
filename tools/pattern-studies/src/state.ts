@@ -1,10 +1,11 @@
-import { batch, createEffect, createMemo, createRoot, createSignal } from "solid-js";
+import { batch, createEffect, createMemo, createRoot, createSignal, on } from "solid-js";
 import { createStore } from "solid-js/store";
 import { SETS, dress } from "./inks.ts";
 import type { Lay, Plate, Step } from "./plate.ts";
 import { PLATES } from "./plates/index.ts";
 import { apart, rgb, type Look } from "./press.ts";
 import type { Mark } from "./shapes.ts";
+import { track } from "../../track.ts";
 
 export type Setting = "cover" | "border";
 /** The sheet, or one of the things you can open from its label. */
@@ -67,20 +68,20 @@ export function open(p: Plate, to: View = "sheet") { batch(() => { const was = f
 export function blank() {
   const left = own().find((p) => !cutOf(p).marks.length); if (left) return open(left, "block");
   const inks = [...look.inks]; while (inks.length < 4) inks.push(SETS.flatMap((s) => s.inks).reduce((a, c) => { const far = (q: string) => Math.min(...inks.map((o) => apart(rgb(o), rgb(q)))); return far(c) > far(a) ? c : a; }));
-  const n = own().reduce((a, p) => Math.max(a, +p.id.slice(4)), 0) + 1, p: Plate = { id: `own-${n}`, name: n > 1 ? `My block ${n}` : "My block", by: "Cut by you", w: 200, h: 200, inks, marks: [], across: 5 }; setOwn([...own(), p]); keep("own", own()); open(p, "block");
+  const n = own().reduce((a, p) => Math.max(a, +p.id.slice(4)), 0) + 1, p: Plate = { id: `own-${n}`, name: n > 1 ? `My block ${n}` : "My block", by: "Cut by you", w: 200, h: 200, inks, marks: [], across: 5 }; setOwn([...own(), p]); keep("own", own()); as("block_new"); open(p, "block");
 }
 export const number = createRoot(() => createMemo(() => all().findIndex((p) => p.id === source().id) + 1));
 /** The plate before or after. The editor stays open, and so do the originals, which only the traced plates have. */
-export const go = (d: number) => { const v = view(), l = all(); let i = number() - 1; do i = (i + d + l.length) % l.length; while (v === "original" && !l[i].traced); open(l[i], v === "block" || v === "original" ? v : "sheet"); };
+export const go = (d: number) => { const v = view(), l = all(); let i = number() - 1; do i = (i + d + l.length) % l.length; while (v === "original" && !l[i].traced); as(d > 0 ? "pattern_next" : "pattern_previous", id(l[i])); open(l[i], v === "block" || v === "original" ? v : "sheet"); };
 type Dress = { name: string; inks: string[]; set?: string[] };
-export function wear(s: Dress) { batch(() => { setLook("inks", [...s.inks]); hold(s.set); setView("sheet"); setRun((n) => n + 1); }); }
+export function wear(s: Dress) { as("palette_pick", s.name); batch(() => { setLook("inks", [...s.inks]); hold(s.set); setView("sheet"); setRun((n) => n + 1); }); }
 /** Every set this plate can be printed in: its own, the mixed sets, then the inks of the other plates. */
 export function dresses(): Dress[][] { const p = cutOf(source()); return [[{ name: "Its own inks", inks: p.inks }, ...SETS.map((s) => ({ name: s.name, inks: dress(p.inks, s.inks), set: s.inks }))], PLATES.filter((o) => o.id !== p.id && o.inks.length >= p.inks.length).map((o) => ({ name: o.name, inks: dress(p.inks, o.inks), set: o.inks }))]; }
 /** Prints the same block in the next set of inks. */
-export function reink() { const l = dresses()[0], now = look.inks.join(), s = l[(l.findIndex((s) => s.inks.join() === now) + 1) % l.length]; batch(() => { setLook("inks", [...s.inks]); hold(s.set); setRun((n) => n + 1); }); }
+export function reink() { const l = dresses()[0], now = look.inks.join(), s = l[(l.findIndex((s) => s.inks.join() === now) + 1) % l.length]; as("ink_shuffle", s.name); batch(() => { setLook("inks", [...s.inks]); hold(s.set); setRun((n) => n + 1); }); }
 /** Puts the chosen inks away, so every plate has its own again. */
-export function bare() { batch(() => { setWorn(undefined); setLook("inks", [...cutOf(source()).inks]); }); }
-export function reset() { batch(() => { setWorn(undefined); setLook(fresh(cutOf(source()))); setRun((n) => n + 1); }); }
+export function bare() { as("palette_clear"); batch(() => { setWorn(undefined); setLook("inks", [...cutOf(source()).inks]); }); }
+export function reset() { as("reset"); batch(() => { setWorn(undefined); setLook(fresh(cutOf(source()))); setRun((n) => n + 1); }); }
 
 // One list of steps to take back, for every view. A step is what the press looked like: the plate, your cuts in it, the inks and the settings. One pull of a line or one roll of the wheel is one step.
 type Snap = { p: Plate; edit?: Edit; look: Look; setting: Setting; worn?: Worn };
@@ -95,17 +96,27 @@ let past: Snap[] = [], next: Snap[] = [], now: Snap, hand = { n: 0, down: false,
 /** How many steps you can take back, and a count that goes up when you take one back. */
 export { undos, turned };
 let settle = () => {}; /** Ends what still moves on the sheet, so a step is never half a turn. */ export const onHand = (f: () => void) => (settle = f);
+/** What to call the next step in Analytics, when the change alone does not say how it was made. It holds until the press of a key or button is over. */
+let why: [string, string?] | undefined; const as = (action: string, item?: string) => { why = [action, item]; queueMicrotask(() => (why = undefined)); };
+/** Blocks that a person made have no name in Analytics. */
+const id = (p: Plate) => (p.id.startsWith("own-") ? "own" : p.id);
+const STEPS: Record<string, () => [string, string?]> = { plate: () => ["pattern_open", id(source())], marks: () => ["block_edit", id(source())], inks: () => ["ink_mix"], step: () => ["repeat", look.step], lay: () => ["laid", look.lay], setting: () => ["set_as", setting()], turn: () => ["turn"], pull: () => ["pull"], across: () => ["scale"], reg: () => ["register"], wear: () => ["ink_wear"], cut: () => ["cut"] };
+// A step is sent when it is over, so a drag is one event with the value that it ended on.
+let told = 0, tell: (() => void) | undefined; const say = (d: string[], joined: boolean) => { clearTimeout(told); if (!joined) tell?.(); const w = why ?? STEPS[["plate", "marks", "step", "lay", "setting", "inks"].find((k) => d.includes(k)) ?? d[0]](); tell = () => { tell = undefined; track("action", ...w); }; const over = () => { if (hand.down) told = window.setTimeout(over, 300); else tell?.(); }; told = window.setTimeout(over, 600); };
+addEventListener("pagehide", () => tell?.());
 const touch = (down: boolean, key: boolean) => { settle(); hand = { n: hand.n + 1, down, key }; };
 addEventListener("pointerdown", () => touch(true, false), true); for (const n of ["pointerup", "pointercancel"]) addEventListener(n, () => (hand.down = false), true); addEventListener("keydown", () => touch(false, true), true);
 createRoot(() => createEffect(() => {
   const s = snap(), was = now; now = s; if (!was) return; const d = differs(was, s); if (!d.length) return; const what = d.join(), t = performance.now(), soon = t - last.t < 500, whole = d.includes("plate") || d.includes("marks");
   const joined = !whole && what === last.what && (hand.n === last.n ? hand.down || soon : hand.key && soon && d.every((k) => (NUMS as readonly string[]).includes(k))); last = { what, n: hand.n, t };
-  if (!joined) { past.push(was); if (past.length > 200) past.shift(); } next = []; setUndos(past.length);
+  say(d, joined); if (!joined) { past.push(was); if (past.length > 200) past.shift(); } next = []; setUndos(past.length);
 }));
 function back(from: Snap[], to: Snap[]) { settle(); let s = from.pop(); while (s && !differs(s, now).length) s = from.pop(); const q = s; if (q) { to.push(now); now = q; last.what = ""; batch(() => { clean(); put(q.p.id, q.edit); setSource(q.p); setLook({ ...q.look, pull: [...q.look.pull], inks: [...q.look.inks] }); setSetting(q.setting); setWorn(q.worn); setTurned((n) => n + 1); }); } setUndos(past.length); }
-export const undo = () => back(past, next), redo = () => back(next, past);
+export const undo = () => { track("action", "undo"); back(past, next); }, redo = () => { track("action", "redo"); back(next, past); };
 /** Takes a step back, or forward with shift, when the keys say so. */
 export const undoKey = (e: KeyboardEvent) => { if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return false; e.preventDefault(); if (e.shiftKey) redo(); else undo(); return true; };
+
+createRoot(() => { createEffect(on(view, (v) => { if (v !== "sheet") track("view", v); }, { defer: true })); createEffect(on(away, (a) => track("view", a ? "controls_hidden" : "controls_shown"), { defer: true })); });
 
 let later = 0;
 createRoot(() => createEffect(() => {
