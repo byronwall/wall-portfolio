@@ -1,0 +1,8 @@
+node_modules
+dist
+tmp
+.DS_Store
+dist-one/
+tools/video/video.mp4
+tools/video/video-cover.png
+.claude/worktrees/
