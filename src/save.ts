@@ -1,5 +1,10 @@
 // Files a person takes away: a picture, a cut file and a film.
-export const give = (blob: Blob, name: string) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+/** A phone gets its own share sheet, because the browser inside an app such as X cannot download a file. False: it needs a new tap first. */
+export const give = async (blob: Blob, name: string) => {
+  const f = new File([blob], name, { type: blob.type });
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [f] })) try { await navigator.share({ files: [f] }); return true; } catch (e) { return (e as Error).name !== "NotAllowedError"; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return true;
+};
 
 /** Closed outlines where field `ch` passes `level`, joined from marching squares. */
 const outlines = (a: Float32Array, n: number, level: number, ch: number, inside: (i: number) => boolean) => {

@@ -26,6 +26,7 @@ const BEST = [900, 893, 891, 892, 889, 898, 890, 895, 899, 872, 894, 897, 896].m
 const photoOf = (t: string) => PAIRS.some((q) => q.n === +t) ? +t : 0;
 
 const ICON: Record<string, string> = {
+  shape: "M5 4v16M12 4v16M19 4v16M3 9h4M10 15h4M17 7h4",
   pen: "M4 20l1-4.5L16.5 4 20 7.5 8.500 19zM14 6.500l3.500 3.500",
   book: "M12 6c-2-1.6-5-2-8-2v14c3 0 6 .4 8 2 2-1.6 5-2 8-2V4c-3 0-6 .4-8 2zM12 6v14",
   snow: "M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17", back: "M19 12H5M11 6l-6 6 6 6", keep: "M6 3h12v18l-6-5-6 5z", dice: "M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9 4l3 3 3-3M9 20l3-3 3 3M4 11l4-1-1-4M20 13l-4 1 1 4M7 18l1-4-4-1M17 6l-1 4 4 1",
@@ -51,6 +52,8 @@ function App() {
   const [guest, setGuest] = createSignal<string[] | null>(null);
   const [state, setState] = createSignal<State>({ sky: start.one ?? CRYSTALS[intro() ? OPENERS[Math.floor(Math.random() * OPENERS.length)] : 3].sky, photo: photoOf(start.detail) }), [past, setPast] = createSignal<State[]>([]), [next, setNext] = createSignal<State[]>([]);
   const [kept, setKept] = createSignal<string[]>(JSON.parse(localStorage.getItem("snow-kept") ?? "[]")), [ring, setRing] = createSignal(0), [open, setOpen] = createSignal<"" | "photos" | "save" | "science">(start.what === "photos" || start.what === "science" ? start.what : ""), [scene, setScene] = createSignal(start.what === "science" ? +start.detail || 0 : 0), [copied, setCopied] = createSignal(false), [filming, setFilming] = createSignal(false);
+  /** On a phone the curves and the settings are closed until a person asks for them, so that the crystal is large. `ready` is a film that waits for a tap. */
+  const [deep, setDeep] = createSignal(false), [ready, setReady] = createSignal<[Blob, string] | null>(null);
   const [draft, setDraft] = createSignal<Sky | null>(null), [fault, setFault] = createSignal(""), [over, setOver] = createSignal<{ s: Spot; x: number; y: number; r: number } | null>(null), [names, setNames] = createSignal<{ name: string; x: number; y: number }[]>([]);
   /** The controls: the artist's two curves, or temperature, moisture and gaps in scientist mode. Only a person turns one into the other. */
   const [mode, setMode] = createSignal<"artist" | "cloud">((localStorage.getItem("snow-mode") ?? "artist") === "artist" ? "artist" : "cloud"), [dial, setDial] = createSignal(0), [dry, setDry] = createSignal(false);
@@ -74,18 +77,18 @@ function App() {
   };
   /** On a phone the panel is short until a crystal is open. This is its height then, so that a crystal can fly to the right place before it opens. `brief` is for the way out of the first crystal, which never opened it. */
   let brief = false, tallest = { key: "", h: 0 };
-  const high = () => { if (side.classList.contains("open")) return side.offsetHeight; const key = `${innerWidth}.${!!kept().length}`; if (tallest.key !== key) { side.classList.add("open"); tallest = { key, h: side.offsetHeight }; side.classList.remove("open"); } return tallest.h; };
+  const high = () => { if (side.classList.contains("open")) return side.offsetHeight; const key = `${innerWidth}.${deep()}.${bench()}`; if (tallest.key !== key) { side.classList.add("open"); tallest = { key, h: side.offsetHeight }; side.classList.remove("open"); } return tallest.h; };
   /** The free part of the window, and the size of one crystal in it. `one` is for one crystal, which leaves a place for the grid of settings. */
   const room = (one = focus()) => {
-    const l = small() ? 0 : side.offsetWidth, b = !small() ? 0 : one && !intro() && !brief ? high() : side.offsetHeight, grid = one && !intro() && !!lab(), h = innerHeight - b, low = grid && small() ? 126 : 0, all = innerWidth - l, card = grid && !small() ? tiles().w + 14 : 0, y = (h - low) / 2;
-    const w = all - card; return { x: l + w / 2, y, w, h, fit: small() ? Math.min(w * .465, (h - (low ? 144 : 134)) / 2) : Math.min(w, h) * .465 };
+    const l = small() ? 0 : side.offsetWidth, b = !small() ? 0 : one && !intro() && !brief ? high() : side.offsetHeight, grid = one && !intro() && bench(), h = innerHeight - b, low = !small() || !one || intro() ? 0 : grid ? 126 : deep() ? 0 : 72, all = innerWidth - l, card = grid && !small() ? tiles().w + 14 : 0, y = (h - low) / 2;
+    const w = all - card; return { x: l + w / 2, y, w, h, fit: small() ? Math.max(40, Math.min(w * .465, (h - low - 20) / 2)) : Math.min(w, h) * .465 };
   };
   /** How far a person has moved one crystal from its place (in px), and how much closer it is. */
-  const HOME = { z: 1, x: 0, y: 0 }, CLOSEST = 4, [eye, setEye] = createSignal(HOME), moved = () => { const e = eye(); return e.z !== 1 || !!e.x || !!e.y; }; let gliding = 0;
+  const HOME = { z: 1, x: 0, y: 0 }, CLOSEST = 4, [eye, setEye] = createSignal(HOME), moved = () => { const e = eye(); return e.z !== 1 || !!e.x || !!e.y; }; let gliding = 0, goal = HOME; // `goal`: where a glide ends
   /** Where the one crystal is, and its reach. */
   const seat1 = () => { const q = room(true), e = eye(); return { x: q.x + e.x, y: q.y + e.y, fit: q.fit * e.z }; };
-  const aimAt = (z: number, x: number, y: number) => { cancelAnimationFrame(gliding); const q = room(true), w = q.w / 2 + q.fit * z * .5, h = q.h / 2 + q.fit * z * .5; setEye({ z, x: clamp(x, -w, w), y: clamp(y, -h, h) }); stir(); }; // some of the ice is always in view
-  const glide = (b = HOME, ms = 260) => { cancelAnimationFrame(gliding); const a = eye(), t0 = performance.now(), go = () => { const f = calmly() ? 1 : clamp((performance.now() - t0) / ms), g = ease(f); setEye(f < 1 ? { z: a.z + (b.z - a.z) * g, x: a.x + (b.x - a.x) * g, y: a.y + (b.y - a.y) * g } : b); stir(); if (f < 1) gliding = requestAnimationFrame(go); }; go(); };
+  const aimAt = (z: number, x: number, y: number) => { cancelAnimationFrame(gliding); const q = room(true), w = q.w / 2 + q.fit * z * .5, h = q.h / 2 + q.fit * z * .5; setEye(goal = { z, x: clamp(x, -w, w), y: clamp(y, -h, h) }); stir(); }; // some of the ice is always in view
+  const glide = (b = HOME, ms = 260) => { cancelAnimationFrame(gliding); goal = b; const a = eye(), t0 = performance.now(), go = () => { const f = calmly() ? 1 : clamp((performance.now() - t0) / ms), g = ease(f); setEye(f < 1 ? { z: a.z + (b.z - a.z) * g, x: a.x + (b.x - a.x) * g, y: a.y + (b.y - a.y) * g } : b); stir(); if (f < 1) gliding = requestAnimationFrame(go); }; go(); };
   /** The point under the pointer stays there. On the way out the crystal comes back to the middle. */
   const zoom1 = (x: number, y: number, by: number) => { const q = room(true), e = eye(), z = clamp(e.z * by, 1, CLOSEST), k = z / e.z, X = x - q.x, Y = y - q.y, back = z < e.z ? e.z > 1 ? (z - 1) / (e.z - 1) : 0 : 1; if (z === 1 && e.z === 1) return; aimAt(z, (X - (X - e.x) * k) * back, (Y - (Y - e.y) * k) * back); };
   const place1 = () => { const q = seat1(), m = Math.min(innerWidth, innerHeight); return { view: SIZE * m / 2 / q.fit, x: q.x, y: q.y, px: q.fit / SIZE, pan: [(q.x - innerWidth / 2) / (m / 2), (innerHeight / 2 - q.y) / (m / 2)] as [number, number] }; };
@@ -140,7 +143,7 @@ function App() {
       <header style={at(-HAND, HAND, wide() ? 3.8 : 3.25)}><h2>Draw on any arm</h2><p><span>A line grows an arm.</span> <span>A closed loop grows a plate.</span></p>
         <Btn of="undo" tip="Undo the last line" off={empty()} on={() => drawn1(strokes().slice(0, -1))} /><Btn of="close" tip="Clear the drawing" off={empty()} on={() => drawn1([])} /></header>
       <svg ref={el} class="pad" style={pad()} viewBox="-1 -1 2 2" onPointerDown={begin} role="img" aria-label="Drawing pad. A line is copied to all six arms."><path class="rule" d={`${Array.from({ length: 6 }, (_, i) => `M0 0L${Math.sin(i * Math.PI / 3)} ${Math.cos(i * Math.PI / 3)}`).join("")}M${Array.from({ length: 6 }, (_, i) => `${Math.sin(i * Math.PI / 3)} ${Math.cos(i * Math.PI / 3)}`).join("L")}Z`} /><Show when={line().length}><path class="ink" d={`M${line().map((p) => stood(p).join(" ")).join("L")}`} /></Show><circle ref={dot} class="hand" r=".022" /></svg>
-      <header style={wide() ? at(2.75, 6.95, 3.8) : at(-HAND, HAND, -2.35)}><h2>{empty() ? "Or start from one of these" : "The nearest crystals that can grow"}</h2><p>{empty() ? "" : hunting() ? "Growing closer ones…" : "Click one to open it."}</p></header>
+      <header style={wide() ? at(2.75, 6.95, 3.8) : at(-HAND, HAND, -2.35)}><h2>{empty() ? "Or start from one of these" : "The nearest crystals that can grow"}</h2><p>{empty() ? "" : hunting() ? "Growing closer ones…" : `${small() ? "Tap" : "Click"} one to open it.`}</p></header>
       <Show when={empty() && !line().length}><For each={STARTS}>{(q, i) => { const p = () => { const k = seat(i()); return { ...at(k.x - k.s, k.x + k.s, k.y + k.s) }; }; return <button class="start" style={p()} aria-label={q.name} onClick={() => drawn1(q.strokes.map((l) => Link.inkIn(Link.inkOut(l))))} />; }}</For></Show></div>;
   };
   /** The drawing as ice, or on an empty pad a hand that shows what to do. */
@@ -190,8 +193,8 @@ function App() {
     if (filming()) return; let rest = true;
     if (!playing) { const t = now - turned, f = clamp(t / MELT), g = clamp((t - MELT * .8) / GROW()); melt = f < 1 ? low + (tall - low) * (1 - f * f) : 0; until = g < 1 ? low + (SIZE + 4 - low) * g : 1e9; rest = done && g >= 1;
       const o = offer(); if (o) { const f = calmly() ? 1 : clamp((now - o.t0) / 520); bare = o.from + (ringAt(o.k) - o.from) * ease(f); if (f < 1) rest = drawn = false; } until = Math.min(until, bare); }
-    if (rest && done && !playing && intro() && !leaving) leaving = window.setTimeout(() => { if (intro() && focus()) { out(); setIntro(false); } }, 900);
-    if ((lab() || rest && done) && !playing && !intro() && !like().length) { const all = lab() ? ladder() : kin(sky()); field.quit(asked1.filter((k) => !all.some((q) => pack(q) === pack(k)))); asked1 = all; all.forEach((k) => { field.want(k, { ms: 1800 }); }); setLike(all); }
+    if (rest && done && !playing && intro() && !leaving) leaving = window.setTimeout(() => { if (intro() && focus()) { out(); setIntro(false); } }, knows().includes("ice") ? 900 : 4500); // a first visit has time to touch the crystal
+    if ((bench() || rest && done) && !playing && !intro() && !like().length) { const all = bench() ? ladder() : kin(sky()); field.quit(asked1.filter((k) => !all.some((q) => pack(q) === pack(k)))); asked1 = all; all.forEach((k) => { field.want(k, { ms: 1800 }); }); setLike(all); }
     const busy1 = !offer() && like().some((k, i) => boxes[i]?.dataset.is !== `${pack(k)}.${light()}.0`); if (offer() || busy1 && !playing) preview();
     canvas.dataset.grown = rest && done ? "1" : ""; iced = rest && done && !playing ? `${pack(sky())}.${bare}.${sim.held}` : ""; still = rest && done && !!offer(); if (!rest || !done || !drawn) { paint(); drawn = rest && done; } clearTimeout(calm);
     if (!rest || !done || offer() || busy1) ask(); else calm = window.setTimeout(() => { if (asked || filming() || playing || !focus()) return; still = true; paint(); }, 160);
@@ -201,7 +204,7 @@ function App() {
   /** Crystals like the one on the screen, offered when it is done. */
   const [like, setLike] = createSignal<Sky[]>([]); let asked1: Sky[] = [];
   /** In scientist mode: every setting, turned down and up. All other settings stay. */
-  const lab = () => mode() === "cloud", STEPS = [-.3, -.15, .15, .3], rowsOf = () => !lab() ? [] : small() ? [dial()] : DIALS.map((_, i) => i);
+  const lab = () => mode() === "cloud", bench = () => lab() && (!small() || deep()), STEPS = [-.3, -.15, .15, .3], rowsOf = () => !bench() ? [] : small() ? [dial()] : DIALS.map((_, i) => i);
   const ladder = () => rowsOf().flatMap((d) => STEPS.map((by) => other(sky(), "cloud", d, by * (d > 1 ? 1.7 : 1))));
   const ask = () => { asked ||= requestAnimationFrame(frame); }, stir = () => { drawn = false; ask(); };
   /** Grow what changed after `at`. A crystal that was finished before is there at once, or shows its new part growing. */
@@ -251,7 +254,7 @@ function App() {
       spot = { ...s, key: `s${s.key}`, sky: sky() }; swaps.set(spot.key, sky()); cams.snow = { x: spot.x, y: spot.y, z: whole().z };
     }
   };
-  const four = (base: Sky, ends: Sky[]): Spot[] => [{ key: `v${base.branch.join()}`, sky: base, x: 0, y: 0, s: .8, rot: 0 }, ...ends.map((e, i) => ({ key: `v${pack(e)}`, sky: e, x: i & 1 ? 2.45 : -2.45, y: i & 2 ? -1.12 : 1.12, s: 1, rot: 0 }))];
+  const four = (base: Sky, ends: Sky[]): Spot[] => [{ key: `v${base.branch.join()}`, sky: base, x: 0, y: 0, s: .8, rot: 0 }, ...ends.map((e, i) => ({ key: `v${pack(e)}`, sky: e, x: (i & 1 ? 1 : -1) * (small() ? 1.1 : 2.45), y: (i & 2 ? -1 : 1) * (small() ? 2 : 1.12), s: 1, rot: 0 }))];
   createEffect(() => localStorage.setItem("snow-kept", JSON.stringify(kept())));
   const isKept = (k: Sky) => kept().includes(pack(k)), hold = (k: Sky) => { const p = pack(k); setKept((a) => a.includes(p) ? a.filter((x) => x !== p) : [...a, p]); };
   /** Lift one moment of a curve, and the moments beside it with it. */
@@ -259,7 +262,7 @@ function App() {
 
   // ——— between the field and one crystal ———
   const enter = (s: Spot, photo = 0, more = false) => {
-    brief = false; cancelAnimationFrame(gliding); setEye(HOME); history.pushState({ in: true }, "", location.hash); const g = field.get(s.sky); setOver(null); setOpen(""); if (!more) { setPast([]); setNext([]); } else keep(); cams[place()] = cam; spot = s;
+    brief = false; cancelAnimationFrame(gliding); setEye(goal = HOME); history.pushState({ in: true }, "", location.hash); const g = field.get(s.sky); setOver(null); setOpen(""); if (!more) { setPast([]); setNext([]); } else keep(); cams[place()] = cam; spot = s;
     setState({ sky: s.sky, photo }); const rho = weather(s.sky, SIZE)(2).rho; stop(); melt = 0; bare = 1e9;
     if (g?.seed?.done) { sim.lend(pack(s.sky), g.seed.leaf); sim.recall(pack(s.sky), 0, rho); turned = -1e9; } else if (g?.seed) { field.bed.show(g.seed); sim.take(g.seed); turned = -1e9; } else { sim.held = 0; sim.seed(rho); turned = performance.now() + FLY - MELT; low = 3; tall = 3; }
     done = false; canvas.dataset.grown = ""; history.replaceState({ in: true }, "", `#${pack(s.sky)}.${light()}${photo ? `.${photo}` : ""}`); fly = { t0: performance.now(), a: cam, b: close(), into: true }; setMoving(true); ask();
@@ -334,7 +337,7 @@ function App() {
   const hover = (e: PointerEvent) => { if (playing || offer() || e.pointerType === "touch") return; if (!point(e.clientX, e.clientY)) sun = [clamp((e.clientX / innerWidth - .5) * 1.6, -.8, .8), .8 - e.clientY / innerHeight * .9]; };
   /** A click that was no drag. Off the ice it closes the offer, then brings the crystal back to its place, then leaves it. */
   const tap = (e: PointerEvent) => { const k = point(e.clientX, e.clientY); if (k) { shut(false); ask4(k, e.clientX, e.clientY); } else if (offer()) shut(); else if (moved()) glide(); else leave(); };
-  createEffect(() => { state(); focus(); mode(); dial(); setLike([]); boxes.forEach((c) => { delete c.dataset.on; }); ask(); }); createEffect(() => { state(); focus(); setDry(false); });
+  createEffect(() => { state(); focus(); mode(); dial(); deep(); setLike([]); boxes.forEach((c) => { delete c.dataset.on; }); ask(); }); createEffect(() => { state(); focus(); setDry(false); });
   /** Close the offer. The ice that melted for it grows back. */
   const shut = (all = true) => { if (offer()) { setOffer(null); setDraft(null); field.halt(); } if (all) { if (bare < 1e9) { low = bare; bare = 1e9; turned = performance.now() - MELT; } setRing(0); stir(); } };
   /** The ice from here on melts, and each ice that can take its place is offered. All of them start to grow at once, so that each picture is what a person gets. */
@@ -388,8 +391,9 @@ function App() {
 
   /** Whether the crystals like this one have room beside it. Without it they lie at the lower edge. */
   /** The panel of scientist mode takes some of the room, so the crystal moves over. */
-  const turn1 = (m: "artist" | "cloud") => { if (m === mode()) return; shut(); if (!focus()) return void setMode(m); const a = seat1(), e = eye(); setMode(m); const q = room(true); setEye({ z: a.fit / q.fit, x: a.x - q.x, y: a.y - q.y }); glide(e); };
-  const roomy = () => { const q = room(); return innerWidth - q.x - q.fit * .866 >= 205; };
+  const turn1 = (m: "artist" | "cloud") => { if (m === mode()) return; shut(); if (!focus()) return void setMode(m); reseat(() => setMode(m)); };
+  const reseat = (f: () => void) => { const a = seat1(), e = goal; f(); const q = room(true); setEye({ z: a.fit / q.fit, x: a.x - q.x, y: a.y - q.y }); glide(e); };
+  const lab1 = () => bench() || small() && deep(), roomy = () => { const q = room(); return innerWidth - q.x - q.fit * .866 >= 205; };
 
   // ——— files ———
   const name = () => (state().photo ? `after-bentley-${state().photo}` : (nameOf(sky()) ?? "snowflake").toLowerCase().replaceAll(" ", "-"));
@@ -400,7 +404,7 @@ function App() {
     setOpen(""); shut(); setFilming(true); const n = 1080, k = { light: LIGHTS[light()], pure: pure(), q: sky().branch, view: SIZE * 1.14 }; square(n, { until: 3 });
     const end = film(canvas); await replay(4200, () => painter.draw(sim, n, n, { ...k, until }));
     const t0 = performance.now(); await new Promise<void>((ok) => { const hold = (t: number) => { painter.draw(sim, n, n, k); t - t0 < 1400 ? requestAnimationFrame(hold) : ok(); }; requestAnimationFrame(hold); });
-    const [b, x] = await end(); give(b, `${name()}.${x}`); setFilming(false); stir();
+    const [b, x] = await end(), f = `${name()}.${x}`; if (!await give(b, f)) setReady([b, f]); setFilming(false); stir();
   };
   const copy = async () => { mark(); await navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 1400); };
 
@@ -425,7 +429,7 @@ function App() {
   /** Says what a click does, until a person has done it once. */
   const [knows, setKnows] = createSignal<string[]>(JSON.parse(localStorage.getItem("snow-knows") ?? "[]")), learn = (t: string) => { if (!knows().includes(t)) { setKnows((a) => [...a, t]); localStorage.setItem("snow-knows", JSON.stringify(knows())); } };
   createEffect(() => { if (focus() && !intro()) learn("open"); }); createEffect(() => { if (offer()) learn("ice"); });
-  const hint = () => { const tap = small() ? "Tap" : "Click"; return paged() || filming() || open() ? "" : intro() ? knows().includes("ice") ? "" : `${tap} the ice to change it` : focus() ? !lab() && !offer() && !knows().includes("ice") ? `${tap} the ice to regrow it from there` : "" : place() === "snow" && !knows().includes("open") ? `${tap} a snowflake to open it` : ""; };
+  const hint = () => { const tap = small() ? "Tap" : "Click"; return paged() || filming() || open() ? "" : intro() ? knows().includes("ice") ? "" : `${tap} the ice to change it` : focus() ? !bench() && !offer() && !knows().includes("ice") ? `${tap} the ice to regrow it from there` : "" : place() === "snow" && !knows().includes("open") ? `${tap} a snowflake to open it` : ""; };
   const lift1 = () => small() ? { bottom: `${size() && side.offsetHeight + 12}px` } : {}, making = () => alone() && !intro();
   const NAV = [["snow", "snow", "Snowfall"], ["draw", "pen", "Draw your own"], ["plate", "tray", "Gallery"], ["kept", "keep", "Saved"]] as const;
   /** The offer opens away from the center of the crystal, so that the ice that stays is in view. */
@@ -437,20 +441,21 @@ function App() {
     <Show when={!focus()}><For each={names()}>{(n) => <span class="name" classList={{ dark: LIGHTS[light()].name === "Paper" }} style={{ transform: `translate(${n.x}px, ${n.y}px) translateX(-50%)` }}>{n.name}</span>}</For></Show>
     <Show when={!focus() && over()}>{(o) => <div class="tag" style={below(o())} onPointerLeave={(e) => { if (e.relatedTarget !== canvas) setOver(null); }}>
       <Btn of="keep" tip={isKept(o().s.sky) ? "Remove from Saved" : "Save"} lit={isKept(o().s.sky)} on={() => hold(o().s.sky)} /><Btn of="play" tip="Watch it grow" on={() => field.again(o().s.sky)} /><Show when={place() === "snow"}><Btn of="again" tip="Another one here" on={() => { const s = { ...o().s, sky: chance() }; swaps.set(s.key, s.sky); field.want(s.sky, { ms: 3600 }); setOver({ ...o(), s }); }} /></Show></div>}</Show>
-    <Show when={!focus() && place() === "kept" && !held().length}><p class="none"><Icon of="keep" /><b>Nothing saved yet</b><span>Open a crystal, then press this bookmark in the sidebar.</span></p></Show>
+    <Show when={!focus() && place() === "kept" && !held().length}><p class="none"><Icon of="keep" /><b>Nothing saved yet</b><span>Open a crystal, then press this bookmark.</span></p></Show>
     <Show when={!focus() && place() === "vary"}><div class="more" style={lift1()}><Btn of="back" tip="Back to the crystal" on={home}>Back</Btn><Btn of="again" tip="Four more endings" on={() => from && vary4(from.sky, from.k)}>Four more</Btn></div></Show>
     <Show when={size() && !focus() && !moving() && place() === "draw" && !open()}><Pad /><Show when={over()}>{(o) => <svg class="traced" viewBox="-1 -1 2 2" style={{ left: `${o().x}px`, top: `${o().y}px`, width: `${o().r * 2}px` }}><path class="ink" d={inked(strokes().map((s) => s.map(([x, y]) => { const k = drawing(strokes()).scale; return [x * k, y * k] as [number, number]; })))} /></svg>}</Show></Show>
-    <Show when={!lab() && focus() && state().photo}>{(n) => <figure class="print"><img src={print(n())} alt={`Photo of a snow crystal, No. ${n()}`} /><figcaption>Wilson Bentley’s No. {n()}<Btn of="close" tip="Take it down" on={() => change({ photo: 0 })} /></figcaption></figure>}</Show>
-    <Show when={focus() && !intro() && !filming() && !offer() && !draft() && !open() && !lab() && like().length}><section class="like" classList={{ slim: !roomy(), away: moved() }} style={roomy() ? { right: `${innerWidth - room().x + room().fit * .866 + 18}px` } : small() ? { bottom: `${side.offsetHeight + 8}px` } : {}} aria-label="More like this"><h2>More like this</h2><div><For each={like()}>{(k, i) => <button aria-label={`Like this one, ${i() + 1}`} onClick={() => take(k)}><canvas ref={(c) => { boxes[i()] = c; }} width="256" height="256" /></button>}</For></div></section></Show>
-    <Show when={focus() && !intro() && !filming() && !open() && size() && lab()}><section class="rungs" classList={{ busy: !!draft() || !!offer(), tall: !small() }} style={small() ? { bottom: `${side.offsetHeight + 6}px` } : { "--tile-size": `${tiles().t}px` }} aria-label="This crystal with one setting changed">
+    <Show when={!bench() && focus() && state().photo}>{(n) => <figure class="print"><img src={print(n())} alt={`Photo of a snow crystal, No. ${n()}`} /><figcaption>Wilson Bentley’s No. {n()}<Btn of="close" tip="Take it down" on={() => change({ photo: 0 })} /></figcaption></figure>}</Show>
+    <Show when={focus() && !intro() && !filming() && !offer() && !draft() && !open() && !lab1() && like().length}><section class="like" classList={{ slim: !roomy(), away: moved() }} style={roomy() ? { right: `${innerWidth - room().x + room().fit * .866 + 18}px` } : small() ? { bottom: `${size() && side.offsetHeight + 8}px` } : {}} aria-label="More like this"><h2>More like this</h2><div><For each={like()}>{(k, i) => <button aria-label={`Like this one, ${i() + 1}`} onClick={() => take(k)}><canvas ref={(c) => { boxes[i()] = c; }} width="256" height="256" /></button>}</For></div></section></Show>
+    <Show when={focus() && !intro() && !filming() && !open() && size() && bench()}><section class="rungs" classList={{ busy: !!draft() || !!offer(), tall: !small() }} style={small() ? { bottom: `${size() && side.offsetHeight + 6}px` } : { "--tile-size": `${tiles().t}px` }} aria-label="This crystal with one setting changed">
       <For each={rowsOf()}>{(d, r) => <div class="rung"><p><b>{DIALS[d].name}</b> <em>{DIALS[d].what}</em></p><span>{small() ? "←" : "↑"} {DIALS[d].less}</span><i class="now">now</i><span>{DIALS[d].more} {small() ? "→" : "↓"}</span><For each={STEPS}>{(_, i) => <Rung r={r()} i={i()} d={d} />}</For></div>}</For></section></Show>
     <Show when={!focus() && place() === "kept" && guest()}><div class="more" style={lift1()}><Btn of="keep" tip="Save these too" on={() => { setKept((a) => [...new Set([...a, ...guest()!])]); setGuest(null); }}>Save these too</Btn></div></Show>
     <Show when={size() ? offer() : null}>{(o) => <svg class="out" aria-hidden="true" style={{ left: `${seat1().x}px`, top: `${seat1().y}px` }}><For each={[30, 90, 150, 210, 270, 330]}>{(a) => <g transform={`rotate(${a}) translate(${ringAt(o().k) * seat1().fit / SIZE + 12} 0)`}><path d="M0-7l7 7-7 7M9-7l7 7-7 7" /></g>}</For></svg>}</Show>
+    <Show when={ready()}>{(f) => <div class="more" style={lift1()}><Btn of="save" tip="Save the film" on={() => { void give(...f()); setReady(null); }}>Save the film</Btn></div>}</Show>
     <Show when={offer()}>{(o) => <section class="offer" classList={{ below: o().y >= 0 }} aria-label="Choose how it regrows" style={near()}><h2>Choose how it regrows</h2>
       <For each={o().all}>{(a, i) => <button onPointerEnter={() => setDraft(a.sky)} onPointerLeave={() => setDraft(null)} onFocus={() => setDraft(a.sky)} onClick={() => take(a.sky)}><canvas ref={(c) => { boxes[i()] = c; }} width="256" height="256" />{a.name}</button>}</For>
       <button class="four" onClick={() => vary4(sky(), o().k)}><Icon of="again" /><span>Grow four random endings<i> side by side</i></span></button></section>}</Show>
     <Show when={size() && !(small() && focus() && !intro()) && hint()}>{(t) => <p class="hint" classList={{ night: night() }} style={small() ? { bottom: `${size() && side.offsetHeight + 12}px` } : {}}>{t()}</p>}</Show>
-    <aside class="side" classList={{ open: focus() && !intro() }} ref={side} aria-label="Controls">
+    <aside class="side" classList={{ open: focus() && !intro(), deep: deep(), bench: bench() }} ref={side} aria-label="Controls">
       <header class="title"><b>Snow Studies</b><span>Open one. Make it yours.</span></header>
       <nav><For each={NAV}>{([p, icon, label]) => <Show when={p !== "kept" || kept().length || place() === p}><button class="go" classList={{ lit: place() === p && !focus() && !paged() }} onClick={() => go(p)}><Icon of={icon} />{label}<Show when={p === "kept"}><i>{kept().length || ""}</i></Show></button></Show>}</For>
         <button class="go real" classList={{ lit: paged() }} onClick={() => paged() ? shutPage() : turnPage("photos")}><Icon of="photo" />Real snowflakes</button></nav>
@@ -463,6 +468,7 @@ function App() {
           <div class="lanes"><For each={DIALS}>{(d, i) => <Lane of={i()} w={68} pad={8} tip={`${d.what}, from the center to the tips`} />}</For><span class="tips">tips</span><span class="mid">center</span></div>
           <p class="aside">{focus() && sky().lab?.kind !== "cloud" ? "This is the closest match in temperature, moisture and gaps. If you change it, all of the crystal changes." : "Temperatures are matched to laboratory crystals. The model itself has none."}</p></></Show></Show></div>
       <div class="tools" classList={{ off: !making() }}><Btn of="back" tip="Back (esc)" off={!making()} on={leave} /><Btn of="undo" tip="Undo" off={!alone() || !past().length} on={undo} /><Btn of="redo" tip="Redo" off={!alone() || !next().length} on={redo} /><Btn of="play" tip="Watch it grow" off={!alone()} on={() => { shut(); if (done) void replay(); }} />
+        <Btn of="shape" class="phone" tip="Shape it by hand" off={!alone()} lit={deep()} on={() => { shut(); reseat(() => setDeep(!deep())); }} />
         <Btn of="keep" tip={focus() && isKept(sky()) ? "Remove from Saved" : "Save"} off={!alone()} lit={alone() && isKept(sky())} on={() => hold(sky())} />
         <div class="saver"><Btn of="save" tip="Download" off={!alone()} lit={open() === "save"} on={() => setOpen(open() === "save" ? "" : "save")} />
           <Show when={open() === "save" && focus()}><div class="menu">
