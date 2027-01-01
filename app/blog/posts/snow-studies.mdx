@@ -1,0 +1,132 @@
+---
+title: How I made a tool that grows snowflakes
+publishedAt: 2026-12-31
+summary: 'Snow Studies started from a post of old snowflake photos. These are the pictures from along the way, from the first gray crystals to the finished tool, including the parts that did not work.'
+image: "/images/posts/snow-studies/card.jpg"
+ogImage: "/images/posts/snow-studies/card.jpg"
+type: tooling
+---
+
+On the evening of December 30 I was looking for posts that could turn into a small visual tool. One of them was this set of snowflake photos by Wilson Bentley, a farmer in Jericho, Vermont. He took his first photo of a snow crystal through a microscope in 1885, when he was 19, and took more than 5,000 before he died in 1931.
+
+<TweetEmbed id="2137818904403603502" url="https://x.com/ScienceArtHub/status/2137818904403603502" />
+
+I wanted to make a snowflake maker, and a good one. [Snow Studies](/tools/snow-studies) is what came out of it. You open a crystal, click the ice, and choose how it grows back. Claude wrote the code and ran the tests. I used each version, said what was wrong with it, and decided what stayed.
+
+The picture at the top is the same kind of crystal in one of the first tests and in the tool today.
+
+## The first crystals
+
+I asked for a search of what already existed before any code. There are some good snowflake makers out there. We did not find one that lets you go back into a finished crystal and change part of it. A snowflake grows from the center out, so you can go back to when it was smaller and have it grow differently from there.
+
+The crystals are grown, and nobody draws the shapes. The rules come from [a 2008 paper by Janko Gravner and David Griffeath](https://mk.bcgsc.ca/snowflakes/paper/modeling-snow-crystal-growth-2.pdf). Water vapor drifts in and freezes onto the edge. A corner sticks out into damper air, so it gets more vapor, grows faster, and sticks out even more. That is how the arms start. Drier air gives flat plates, and damper air gives branches.
+
+These 12 were the first ones, within ten minutes of starting. The labels under them are the settings.
+
+![Twelve gray test crystals on black, from plain hexagons to thin branched stars, with the test settings printed under each one.](/images/posts/snow-studies/first-crystals.jpg)
+
+The next test changed the air partway through the growth. A plate sprouts arms, and then the arms end in plates.
+
+![Eight gray test crystals grown in changing air. Several have a hexagon in the center, branches around it, and wide plates at the tips.](/images/posts/snow-studies/changing-air.jpg)
+
+## Making it look like ice
+
+Those pictures only show where the ice is and how thick it is. The first try at lighting it looked like plastic. A minute later the ridges caught the light, with too many stripes.
+
+![Two crystals, each shown twice. On the left they are flat and smooth like plastic. On the right the same kinds of crystal have lit ridges and many fine stripes.](/images/posts/snow-studies/first-light.jpg)
+
+There was a working page less than 20 minutes after we started. The strip at the bottom is the life of the crystal, from the center to the tips.
+
+![The first version of the page: a large blue crystal named Signet, with a strip of controls below it that runs from center to tips.](/images/posts/snow-studies/first-page.jpg)
+
+## Clicking on the ice
+
+The plan for that page was that you would pull on the ice to change it. A small pull took away most of the crystal, and then it grew back almost the same.
+
+![The same page after a pull on the ice. Only a small hexagon is left in the middle.](/images/posts/snow-studies/pull.jpg)
+
+My feedback was "It's pretty, but I have ZERO idea what happens or is supposed to happen when I click, it just feels glitched."
+
+So the pull went away. The next version had you pick a kind of ice first and then click. Another agent tried it without seeing the code and could explain how it worked. I still could not. It said "fern" and I did not know what that was. I asked for the choices to show up where you click, as pictures.
+
+![A large panel of choices over the crystal, with a picture for each: plate, broad, branches, fern, web, and four endings.](/images/posts/snow-studies/first-choices.jpg)
+
+That was closer, but the panel was huge and covered the crystal. Now the ice melts back to where you clicked, arrows show which way it will grow, and a small panel asks you to choose.
+
+![The click today. The crystal has melted back to a small hexagon with arrows pointing outward, and a small panel above it says Choose how it regrows.](/images/posts/snow-studies/regrow.jpg)
+
+I also asked for a slow snowstorm, where new crystals keep showing up and you can open any of them.
+
+![Snow crystals of many shapes drifting on a blue background.](/images/posts/snow-studies/snowfall.jpg)
+
+## Bentley's photos
+
+The black version is meant to look like Bentley's photos. He lit his crystals from behind, then scraped the background of the negative away by hand to make it black.
+
+The first try looked like gray metal. The light had to come through the ice instead of bouncing off it. One pass along the way looked burnt.
+
+![Four pictures. Top left is Bentley's photo No. 872. The other three are a grown crystal as flat gray, then with dark burnt patches, then as pale ice with thin dark lines.](/images/posts/snow-studies/bentley-light.jpg)
+
+Then we tried to match 13 of his photos from February 1902. The computer grew thousands of crystals and kept the ones with the closest outlines. In these pairs his photo is on the left and ours is on the right.
+
+![Four pairs of crystals, Nos. 900, 891, 892 and 896. The outlines are close in the first three. The grown No. 896 has a solid center where the photo has an open, branched one.](/images/posts/snow-studies/bentley-pairs.jpg)
+
+The outlines often agree. The insides almost never do. No. 896, at the bottom right, is the worst one, because his crystal is open in the middle and ours is a solid plate. Agents that reviewed the pairs cold said that none of the 13 would fool them.
+
+## Showing how they grow
+
+I wanted a part that explains the science too. The first version showed one crystal and a slider.
+
+![The first explainer: one white crystal on blue, with text beside it and a slider for water vapor.](/images/posts/snow-studies/explainer-slider.jpg)
+
+With a slider you only see one answer at a time, and you have to remember the others. I asked for all of them at once in a grid, which is an idea I know from Bret Victor's [Ladder of Abstraction](https://worrydream.com/LadderOfAbstraction/). Each row here starts in the same air. Halfway through, the air gets warmer or cooler, and the outer half of the crystal changes.
+
+![A grid of 25 crystals. Rows start at different temperatures, and columns show the air getting warmer or cooler halfway through.](/images/posts/snow-studies/explainer-grid.jpg)
+
+For a while there were also numbered notes on the crystal itself, saying what the air was doing at each point. I had asked for them, and then I took them out. When the main crystal is on screen I want art. The explaining has its own page now.
+
+![A blue crystal with three numbered notes beside it: dry air, the air got damper, the air got drier.](/images/posts/snow-studies/notes.jpg)
+
+## Draw one
+
+I wanted to be able to draw a snowflake and get the closest one that can grow. The first version was a white circle and a black line. I said it looked like a child made it, and the drawing in this picture is mine. I could not tell if I was drawing an outline or filling in a space.
+
+![The first drawing pad: a white circle with a black line drawing of loops and kite shapes, repeated on six arms.](/images/posts/snow-studies/drawing-before.jpg)
+
+Now the drawing is made of ice. A line grows an arm, and a closed loop fills in as a plate. The six on the right are the nearest ones it could grow. They are close and not exact, because a lot of what you can draw can't grow.
+
+![The drawing pad now: a hexagon plate with six forked arms, drawn as ice, beside six grown crystals with similar shapes.](/images/posts/snow-studies/drawing-after.jpg)
+
+## Scientist mode
+
+There is a mode with the settings of the model itself. It had five of them, with small pictures of what each change would do. The small pictures were wrong at first. Their lines had been thickened so you could see them, and that filled in the gaps, so many of them turned into white blobs.
+
+![Two copies of a panel with five settings and rows of small crystals. On the left many crystals are filled white shapes. On the right the same crystals show their fine branches.](/images/posts/snow-studies/small-pictures.jpg)
+
+The pictures got fixed, and later I had that whole panel removed anyway. There are three settings now: temperature, moisture and gaps.
+
+![A blue crystal beside a small panel with three columns of crystals: temperature, moisture and gaps.](/images/posts/snow-studies/three-settings.jpg)
+
+## Up close
+
+Zooming in showed lines with jagged, dotted edges, and some of them wobbled when you moved the picture. This is the same spot before and after that was fixed.
+
+![The same part of a crystal twice, zoomed in. On the left the dark lines have jagged, dotted edges. On the right they are smooth.](/images/posts/snow-studies/close-up.jpg)
+
+I also asked for a cleaner, more perfect version of the ice. The first one was flat color. Another one straightened the edges, which changed the shape of the crystal, and I wanted the exact same structure. What stayed is an illustration style that looks like pencil and keeps the outline as it grew.
+
+![The same crystal twice. On the left is the dropped version in flat pale blue. On the right is the illustration style, with fine pencil strokes inside the same outline.](/images/posts/snow-studies/illustration.jpg)
+
+On a phone, the controls took up about half of the screen. Now the crystal gets most of it.
+
+![Two phone screens. On the left the controls fill the lower half. On the right the crystal fills most of the screen with a short menu below it.](/images/posts/snow-studies/phone.jpg)
+
+## What it leaves out
+
+This is a simplified version of the Gravner and Griffeath model. It is flat, so it can't grow the needles and columns that real clouds make. It has no thermometer either. The temperatures were picked so the crystals look like ones grown in laboratories. All six arms are exact copies, and real ones never match perfectly. Some of the fine lines inside the plates come from the lighting and not from the growth.
+
+## Try it
+
+[Open Snow Studies](/tools/snow-studies) and click on the ice. There is no sign-in. You can save a crystal as a picture, a cut file or a short film, or copy a link that grows the same one again.
+
+The Bentley photos came from Wikimedia Commons: [No. 872](https://commons.wikimedia.org/wiki/File:Bentley_Snowflake_872.jpg) and [the plate with the other 12](https://commons.wikimedia.org/wiki/File:SnowflakesWilsonBentley.jpg). [This 1925 interview](https://snowflakebentley.com/mary-mullet-article) is a good place to read more about him.
