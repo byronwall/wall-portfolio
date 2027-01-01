@@ -1,8 +1,8 @@
 // Finds the weather that grows closest to each Bentley photo: many random crystals first, then small changes to the best.
 // A match counts the ice and the gaps between the arms alike. Star shapes are searched without web ice: it fills the gaps that make them.
 // node tools/fit.mjs [random count] [rounds] [numbers, such as 894,895] -> tmp/fit.json. Needs the dev server. With numbers, the other results stay.
-import { createRequire } from "node:module"; import { readFileSync, writeFileSync } from "node:fs";
-const { chromium } = createRequire(new URL("../../plan-viewer/package.json", import.meta.url))("playwright-core"), many = +(process.argv[2] ?? 240), rounds = +(process.argv[3] ?? 6);
+import { readFileSync, writeFileSync } from "node:fs";
+import { chromium } from "playwright-core"; const many = +(process.argv[2] ?? 240), rounds = +(process.argv[3] ?? 6);
 const b = await chromium.launch({ channel: "chrome", args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--use-mock-keychain", "--password-store=basic"] });
 const pages = await Promise.all([0, 1, 2].map(async () => { const p = await b.newPage(); p.on("pageerror", (e) => console.log("ERR", e.message)); await p.routeWebSocket(/./, () => {}); await p.goto("http://localhost:5207/lab.html"); await p.waitForFunction(() => document.title === "ready"); return p; }));
 const STARS = [872, 894, 895, 896, 897, 899], only = (process.argv[4] ?? "").split(",").filter(Boolean).map(Number), all = await pages[0].evaluate(() => window.fit.targets()), T = all.filter((t) => !only.length || only.includes(t.n)), old = only.length ? JSON.parse(readFileSync("tmp/fit.json", "utf8")) : []; for (const t of T) t.best = [];

@@ -1,6 +1,6 @@
 // node tools/lab.mjs <spec.json> <out.png>  — spec: {N,end,most,cols,tiles:[{name,air}]}. Needs the dev server.
-import { createRequire } from "node:module"; import { readFileSync } from "node:fs";
-const { chromium } = createRequire(new URL("../../plan-viewer/package.json", import.meta.url))("playwright-core");
+import { readFileSync } from "node:fs";
+import { chromium } from "playwright-core";
 const [, , spec, out] = process.argv, s = JSON.parse(readFileSync(spec, "utf8"));
 const b = await chromium.launch({ channel: "chrome", args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--use-mock-keychain", "--password-store=basic"] });
 const queue = s.tiles.map((t, i) => [t, i]), got = [];

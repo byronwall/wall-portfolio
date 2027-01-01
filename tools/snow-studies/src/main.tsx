@@ -47,7 +47,7 @@ const OPENERS = [3, 7, 11, 19, 21, 30, 35, 42];
 const FIRST = "000000fryyyyyyyyyyyyyyyy000000000000000000000000", opener = () => localStorage.getItem("snow-knows")?.includes("ice") ? CRYSTALS[OPENERS[Math.floor(Math.random() * OPENERS.length)]].sky : unpack(FIRST)!;
 
 function App() {
-  const start = Link.read(location.hash), [light, setLight] = createSignal(start.what ? clamp(start.light, 0, LIGHTS.length - 1) | 0 : lightOf("Bentley")), [place, setPlace] = createSignal<Place>(PLACES.find((p) => p === start.what) ?? "snow");
+  const start = Link.read(location.hash), [light, setLight] = createSignal(start.what ? clamp(start.light, 0, LIGHTS.length - 1) | 0 : 0), [place, setPlace] = createSignal<Place>(PLACES.find((p) => p === start.what) ?? "snow");
   /** A clean open: one crystal grows alone, then the view moves back to the storm around it. Any touch ends that. */
   const [intro, setIntro] = createSignal(!start.what), [focus, setFocus] = createSignal(!!start.one || intro()), [moving, setMoving] = createSignal(false); // `moving`: the camera flies to a crystal or back
   /** A set that somebody else kept, from a link. */

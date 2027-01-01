@@ -1,5 +1,7 @@
 # Snow Studies
 
+Live at https://byroni.us/tools/snow-studies (short link: https://byroni.us/snow).
+
 Grow a snow crystal, then change the air that it falls through.
 
 - **Snowfall:** crystals grow and fall. Click one to open it.
@@ -29,4 +31,5 @@ Start `pnpm dev` (port 5207) first.
 - `node tools/perf.mjs`: frame times for each view. Add `lab` for scientist mode.
 - `node tools/same.mjs`: the ice is the same on two servers.
 - `node tools/tiles.mjs`: the small pictures of scientist mode look like the crystals that they open, for each setting of the 48.
+- `pnpm publish:blog` builds the public version and replaces `public/tools/snow-studies`. `pnpm card` draws the link picture and the picture of the Tools page.
 - `pnpm one` builds `dist-one/index.html`, one file.

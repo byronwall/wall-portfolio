@@ -1,7 +1,7 @@
 // Do the small pictures of scientist mode look like the crystals that they open? node tools/tiles.mjs [url] [every nth crystal]
 // Every setting of the model, turned down and up, for each of the 48. "Filled" is the share of the open sky between the ice that a small picture shows as ice.
-import { createRequire } from "node:module"; import { mkdirSync, writeFileSync } from "node:fs";
-const { chromium } = createRequire(process.env.PW ?? new URL("../../plan-viewer/package.json", import.meta.url))("playwright-core");
+import { mkdirSync, writeFileSync } from "node:fs";
+import { chromium } from "playwright-core";
 const [, , base = "http://localhost:5207/", nth = "1"] = process.argv, b = await chromium.launch({ channel: "chrome", args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--use-mock-keychain", "--password-store=basic"] });
 const p = await b.newPage(); p.on("pageerror", (e) => console.log("ERR", e.message)); await p.routeWebSocket(/./, () => {}); await p.goto(base + "lab.html");
 const r = await p.evaluate(async (nth) => {

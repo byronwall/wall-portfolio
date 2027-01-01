@@ -3,6 +3,7 @@ dist
 tmp
 .DS_Store
 dist-one/
+dist-blog/
 tools/video/video.mp4
 tools/video/video-cover.png
 .claude/worktrees/

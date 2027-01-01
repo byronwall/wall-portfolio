@@ -1,0 +1,16 @@
+// Checks the public build as a visitor from the short link, in Chrome and in WebKit as an iPhone. node tools/live.mjs [site]
+import { chromium, webkit } from "playwright-core"; import { mkdirSync } from "node:fs";
+const site = process.argv[2] ?? "http://localhost:3010"; mkdirSync("tmp", { recursive: true });
+const run = async (tag, b, ctx) => {
+  const x = await b.newContext(ctx), p = await x.newPage(), bad = [], ok = (what, yes) => { console.log(yes ? "ok  " : "FAIL", tag, what); if (!yes) process.exitCode = 1; }; let bytes = 0;
+  p.on("pageerror", (e) => bad.push(e.message)); p.on("response", async (r) => { if (r.status() >= 400) bad.push(`${r.status()} ${r.url()}`); });
+  const grown = () => p.waitForFunction(() => document.querySelector("canvas.ice").dataset.grown === "1", null, { timeout: 30000 }), hash = () => p.evaluate(() => location.hash), touch = ctx.hasTouch, press = (l) => (touch ? l.tap({ timeout: 5000 }) : l.click({ timeout: 5000 }));
+  await p.goto(`${site}/snow`); ok("the short link opens the tool", new URL(p.url()).pathname === "/tools/snow-studies"); await grown(); await p.waitForTimeout(300); await p.screenshot({ path: `tmp/live-${tag}-1.jpg`, type: "jpeg" });
+  const at = await p.evaluate((t) => { const s = document.querySelector(".side")?.getBoundingClientRect(), w = innerWidth; return t ? [w / 2 + w * .18, s.top / 2 - 36 - w * .1] : [(s.right + w) / 2 + innerHeight * .13, innerHeight / 2 - innerHeight * .08]; }, touch), h = await hash();
+  touch ? await p.touchscreen.tap(...at) : await p.mouse.click(...at); await p.waitForTimeout(1200); await press(p.locator(".offer button:not(.four)").nth(4)); await p.waitForTimeout(400); await grown(); await p.waitForTimeout(300); ok("a press on the ice and a pick change the crystal", h !== await hash()); await p.screenshot({ path: `tmp/live-${tag}-2.jpg`, type: "jpeg" });
+  const mine = await hash(); await p.goto("about:blank"); await p.goto(`${site}/snow${mine}`); await grown(); ok("the short link keeps a crystal", await hash() === mine);
+  await p.locator('[aria-label^="Back"]').first().click(); await p.waitForTimeout(900); await press(p.locator("nav >> text=Real snowflakes")); await p.waitForTimeout(1500); ok("the photos load", await p.evaluate(() => { const a = [...document.querySelectorAll(".grid img")]; return a.length > 20 && a.slice(0, 4).every((i) => i.naturalWidth > 0); }));
+  await press(p.locator("text=How they grow")); await p.waitForTimeout(800); if (touch) { await p.locator('[aria-label="Close"]').last().tap({ timeout: 5000 }); await p.waitForTimeout(600); } await press(p.locator("nav >> text=Draw your own")); await p.waitForTimeout(800); ok("the drawing pad opens", await p.locator(".pad").isVisible()); ok(`no errors ${bad.join(" | ")}`, !bad.length); await b.close();
+};
+const iphone = { viewport: { width: 390, height: 664 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" };
+await Promise.all([run("desktop", await chromium.launch({ channel: "chrome", args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--use-mock-keychain", "--password-store=basic"] }), { viewport: { width: 1440, height: 900 } }), run("iphone", await webkit.launch(), iphone)]);

@@ -1,8 +1,8 @@
 // Times what a person feels, frame by frame. node tools/perf.mjs [url] [2560x1300@2] [storm|one|tray|lab] [fence]
 // Each frame: gap = time since the last frame, cpu = time in the frame's script, gpu = GPU time of its WebGL calls (timer query).
 // With "fence" each frame ends with a readPixels, so `cost` is script + GPU, and the gaps are not what a person sees.
-import { createRequire } from "node:module";
-const { chromium } = createRequire(process.env.PW ?? new URL("../../plan-viewer/package.json", import.meta.url))("playwright-core");
+
+import { chromium } from "playwright-core";
 const [, , base = "http://localhost:5207/", size = "2560x1300@2", what = "storm", fence = ""] = process.argv, [w, h, dpr] = size.split(/[x@]/).map(Number);
 const b = await chromium.launch({ channel: "chrome", headless: !process.env.HEAD, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--use-mock-keychain", "--password-store=basic", "--enable-webgl-developer-extensions"] });
 const x = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr }), p = await x.newPage(); p.on("pageerror", (e) => console.log("ERR", e.message));

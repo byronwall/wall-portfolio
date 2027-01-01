@@ -1,7 +1,7 @@
 // Is the ice the same, site for site, on two servers? node tools/same.mjs <old url> <new url> [random crystals]
 // Each crystal is grown alone, in a bed, at the pace of the screen, from a kept moment, and after a change of weather.
-import { createRequire } from "node:module";
-const { chromium } = createRequire(process.env.PW ?? new URL("../../plan-viewer/package.json", import.meta.url))("playwright-core");
+
+import { chromium } from "playwright-core";
 const [, , a = "http://localhost:5207/", z = "http://localhost:5217/", n = "50"] = process.argv;
 const b = await chromium.launch({ channel: "chrome", args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--use-mock-keychain", "--password-store=basic"] });
 const grow = async (url) => {

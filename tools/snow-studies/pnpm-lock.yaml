@@ -12,9 +12,15 @@ importers:
         specifier: ^1.9.21
         version: 1.9.21
     devDependencies:
+      '@fontsource/libre-bodoni':
+        specifier: ^6.0.2
+        version: 6.0.2
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
+      playwright-core:
+        specifier: 1.58.2
+        version: 1.58.2
       typescript:
         specifier: ^7.1.2
         version: 7.1.2
@@ -107,6 +113,9 @@ packages:
   '@babel/types@7.29.20':
     resolution: {integrity: sha512-Ba/6lOf3owPUZdMZL2e28M8VRCJ9MTC8Kni0sIdTAneihvp+frPRIuVDBMktmpx2Wpk74ZH7OYQ+SZq+KN58Kg==}
     engines: {node: '>=6.9.0'}
+
+  '@fontsource/libre-bodoni@6.0.2':
+    resolution: {integrity: sha512-HTEzvx5Lm8OspQWQyF3lQ4US8r/75ZW/wzGjHGwDNN2n4Q0qo5G7ctdtqrcAt6PjAVVNvD+hx3l/Pc4OBJjrpQ==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -576,6 +585,11 @@ packages:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
 
+  playwright-core@1.58.2:
+    resolution: {integrity: sha512-yZkEtftgwS8CsfYo7nm0KE8jsvm6i/PTgVtB8DL726wNf6H2IMsDuxCpJj59KDaxCtSnrWan2AeDqM7JBaultg==}
+    engines: {node: '>=18'}
+    hasBin: true
+
   postcss@8.5.35:
     resolution: {integrity: sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA==}
     engines: {node: ^10 || ^12 || >=14}
@@ -805,6 +819,8 @@ snapshots:
     dependencies:
       '@babel/helper-string-parser': 7.29.20
       '@babel/helper-validator-identifier': 7.29.20
+
+  '@fontsource/libre-bodoni@6.0.2': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
@@ -1103,6 +1119,8 @@ snapshots:
   picocolors@1.1.1: {}
 
   picomatch@4.0.7: {}
+
+  playwright-core@1.58.2: {}
 
   postcss@8.5.35:
     dependencies:

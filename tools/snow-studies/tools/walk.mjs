@@ -1,6 +1,6 @@
 // Walks the running app with a real mouse and saves tmp/walk-*.png. node tools/walk.mjs
-import { createRequire } from "node:module"; import { mkdirSync, statSync, readFileSync } from "node:fs";
-const { chromium } = createRequire(new URL("../../plan-viewer/package.json", import.meta.url))("playwright-core");
+import { mkdirSync, statSync, readFileSync } from "node:fs";
+import { chromium } from "playwright-core";
 const base = process.env.URL_ ?? "http://localhost:5207/"; mkdirSync("tmp", { recursive: true });
 const b = await chromium.launch({ channel: "chrome", args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--use-mock-keychain", "--password-store=basic"] });
 const errors = [], ok = (what, yes) => { console.log(yes ? "ok  " : "FAIL", what); if (!yes) process.exitCode = 1; }, grown = (p) => p.waitForFunction(() => document.querySelector("canvas.ice").dataset.grown === "1", null, { timeout: 60000 });

@@ -1,6 +1,6 @@
 // Writes src/bentley/: a round print of each Bentley photo and pairs.json, from tmp/fit.json (tools/fit.mjs). Also the pair sheet, tmp/pairs.jpg.
-import { createRequire } from "node:module"; import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-const { chromium } = createRequire(new URL("../../plan-viewer/package.json", import.meta.url))("playwright-core");
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chromium } from "playwright-core";
 const b = await chromium.launch({ channel: "chrome", args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--use-mock-keychain", "--password-store=basic"] });
 const p = await b.newPage(); p.on("pageerror", (e) => console.log("ERR", e.message)); await p.routeWebSocket(/./, () => {}); await p.goto("http://localhost:5207/lab.html"); await p.waitForFunction(() => document.title === "ready");
 const T = JSON.parse(readFileSync("tmp/fit.json", "utf8")), out = []; mkdirSync("src/bentley", { recursive: true });
