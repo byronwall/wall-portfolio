@@ -8,7 +8,8 @@ import { slide } from "./slide.ts";
 import { Themes } from "./Themes.tsx";
 import type { Study } from "./study.ts";
 import { PRESETS, type Preset, type Source } from "./studies/index.ts";
-import { add, ask, brief, choose, openPreset, source, startFrom, starters, setLayout, setPicks, cur, idsFor, model, open, setView, STUDIES, view, group, night, setNight, kept, big, setBig } from "./state.ts";
+import { add, ask, brief, openPreset, take, source, startFrom, starters, setLayout, setPicks, cur, idsFor, model, open, setView, STUDIES, view, group, night, setNight, kept, big, setBig } from "./state.ts";
+import { track } from "../../track.ts";
 import { Pick } from "./Controls.tsx";
 import { THEMES } from "./brief.ts";
 import { BLOG } from "./blog.ts";
@@ -34,7 +35,7 @@ export function Wall() {
     <main ref={box}>
       <nav>
         <div class="tabs"><button classList={{ on: view() === "studies" }} onClick={() => setView("studies")}>Studies <em>{STUDIES.length}</em></button><button classList={{ on: view() === "prints" }} onClick={() => setView("prints")}>Prints <em>{PRESETS.colors.length + PRESETS.picture.length}</em></button><Show when={!BLOG}><button classList={{ on: view() === "themes" }} onClick={() => setView("themes")}>Themes <em>{THEMES.length}</em></button><Show when={canRank()}><button classList={{ on: view() === "ranking" }} onClick={() => setView("ranking")}>Your ranking <em>{order().length + terrible().length}</em></button></Show></Show></div>
-        <Show when={view() === "studies" || view() === "prints"}><div class="looks"><Pick quiet name="Size" value={big()} items={[["S", "S"], ["M", "M"], ["L", "L"]]} set={(v) => setBig(v as "S")} /><Show when={view() === "studies" && STUDIES.some((s) => s.dark)}><Pick quiet name="Background" value={night() ? "dark" : "light"} items={[["light", "Light"], ["dark", "Dark"]]} set={(v) => setNight(v === "dark")} /></Show></div></Show>
+        <Show when={view() === "studies" || view() === "prints"}><div class="looks"><Pick quiet name="Size" value={big()} items={[["S", "S"], ["M", "M"], ["L", "L"]]} set={(v) => { track("action", "size", v); setBig(v as "S"); }} /><Show when={view() === "studies" && STUDIES.some((s) => s.dark)}><Pick quiet name="Background" value={night() ? "dark" : "light"} items={[["light", "Light"], ["dark", "Dark"]]} set={(v) => setNight(v === "dark")} /></Show></div></Show>
       </nav>
       <Show when={view() === "prints"}><Bring /></Show>
       <Show when={view() === "studies" || view() === "prints"} fallback={view() === "themes" ? <Themes w={w()} /> : <Ranking />}><Grid tiles={view() === "prints" ? prints[source()] : tiles()} w={w()} want={(w() < 700 ? { S: 180, M: 230, L: 320 } : { S: 200, M: 290, L: 440 })[big()]} /></Show>
@@ -47,7 +48,7 @@ function Bring() {
   return <div class="bring">
     <Pick quiet name="Start from" value={source()} items={[["colors", "From colors"], ["picture", "From your picture"]]} set={(v) => startFrom(v as Source)} />
     <Show when={source() === "colors"} fallback={<><input ref={pick} type="file" accept="image/*" multiple hidden onChange={(e) => { void add([...e.currentTarget.files!]); e.currentTarget.value = ""; }} /><button class="act main" onClick={() => pick.click()}>Use your own picture</button><p>Or drop or paste one anywhere. It stays in your browser.</p></>}>
-      <div class="pals" role="group" aria-label="Colors to begin with"><For each={starters}>{(s) => <button aria-label={`Use the colors ${s.name}`} aria-pressed={cur()?.flat && cur()!.name === s.name} onClick={() => void choose(s.item())}><For each={s.codes}>{(c) => <i style={{ background: c }} />}</For></button>}</For></div><CodeBox />
+      <div class="pals" role="group" aria-label="Colors to begin with"><For each={starters}>{(s) => <button aria-label={`Use the colors ${s.name}`} aria-pressed={cur()?.flat && cur()!.name === s.name} onClick={() => void take(s.item())}><For each={s.codes}>{(c) => <i style={{ background: c }} />}</For></button>}</For></div><CodeBox />
     </Show>
   </div>;
 }
