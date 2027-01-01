@@ -19,9 +19,9 @@ try {
     const f = join(root, extname(u.pathname) ? u.pathname : `${u.pathname}/index.html`);
     try { await route.fulfill({ body: await readFile(f), contentType: TYPE[extname(f)] ?? "application/octet-stream" }); } catch { await route.fulfill({ status: 404 }); }
   });
-  await page.goto(`https://byroni.us/tools/${tool}`); if (process.env.DEBUG_STEPS) console.log("loaded", performance.now() | 0); await page.waitForTimeout(2500);
+  await page.goto(`https://byroni.us/tools/${tool}`); await page.waitForTimeout(2500);
   await (await import(`./${tool}/tools/events.mjs`)).default(page);
   await page.waitForTimeout(6500); // Analytics holds hits for about 5 seconds
-} finally { await browser.close(); }
-for (const h of hits) console.log([h.getAll("en").at(-1), h.getAll("ep.tool").at(-1), h.getAll("ep.action").at(-1), h.getAll("ep.item").at(-1)].filter(Boolean).join(" · "), " ", (h.getAll("dl").at(-1) ?? "").replace("https://byroni.us", ""));
-console.log(`${hits.length} hits, ${hits.filter((h) => h.getAll("en").at(-1) === "page_view").length} page views`);
+  for (const h of hits) console.log([h.getAll("en").at(-1), h.getAll("ep.tool").at(-1), h.getAll("ep.action").at(-1), h.getAll("ep.item").at(-1)].filter(Boolean).join(" · "), " ", (h.getAll("dl").at(-1) ?? "").replace("https://byroni.us", ""));
+  console.log(`${hits.length} hits, ${hits.filter((h) => h.getAll("en").at(-1) === "page_view").length} page views`);
+} finally { await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 2000))]); process.exit(); } // Chrome can take long to close
