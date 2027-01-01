@@ -15,6 +15,7 @@ const tools: { title: string; description: string; permanentHref?: string; toolH
     title: "Snow Studies",
     description:
       "Grow a snowflake, tap the ice, and choose how it grows back. Or draw one and find the closest snowflake that can grow. Save it as a picture, a cut file or a film.",
+    permanentHref: "/blog/snow-studies",
     toolHref: "/tools/snow-studies",
     image: "/images/tools/snow-studies.jpg",
   },
