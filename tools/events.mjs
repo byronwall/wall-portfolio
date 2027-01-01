@@ -1,10 +1,10 @@
 // Shows what a tool sends to Analytics. Serves public/ as byroni.us to the real Analytics script, and stops every hit before it leaves.
-//   node tools/events.mjs <tool> [steps.mjs]     steps.mjs: export default async (page) => { ... }
+//   node tools/events.mjs <tool>     the steps are in tools/<tool>/tools/events.mjs: export default async (page) => { ... }
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { extname, join, resolve } from "node:path";
+import { extname, join } from "node:path";
 const { chromium } = createRequire(new URL("./pattern-studies/package.json", import.meta.url))("playwright-core");
-const [tool, steps] = process.argv.slice(2), root = new URL("../public", import.meta.url).pathname, hits = [];
+const tool = process.argv[2], root = new URL("../public", import.meta.url).pathname, hits = [];
 const TYPE = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png", ".woff2": "font/woff2" };
 setTimeout(() => { console.log("Stopped after 60 seconds"); process.exit(1); }, 60_000).unref();
 const browser = await chromium.launch({ channel: "chrome", args: ["--use-mock-keychain", "--password-store=basic", "--use-angle=metal", "--enable-gpu"] });
@@ -20,7 +20,7 @@ try {
     try { await route.fulfill({ body: await readFile(f), contentType: TYPE[extname(f)] ?? "application/octet-stream" }); } catch { await route.fulfill({ status: 404 }); }
   });
   await page.goto(`https://byroni.us/tools/${tool}`); if (process.env.DEBUG_STEPS) console.log("loaded", performance.now() | 0); await page.waitForTimeout(2500);
-  if (steps) await (await import(resolve(steps))).default(page);
+  await (await import(`./${tool}/tools/events.mjs`)).default(page);
   await page.waitForTimeout(6500); // Analytics holds hits for about 5 seconds
 } finally { await browser.close(); }
 for (const h of hits) console.log([h.getAll("en").at(-1), h.getAll("ep.tool").at(-1), h.getAll("ep.action").at(-1), h.getAll("ep.item").at(-1)].filter(Boolean).join(" · "), " ", (h.getAll("dl").at(-1) ?? "").replace("https://byroni.us", ""));
